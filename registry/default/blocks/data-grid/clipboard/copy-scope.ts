@@ -26,7 +26,13 @@ type RowRun = readonly [start: number, end: number];
 
 /** Resolves the copy scope; returns null when nothing is selected. Exported for direct unit testing; not part of the public hook surface. */
 export function resolveCopyScope(s: DataGridStoreState): CopyScope | null {
-  if (s.selection.current) return { kind: "rect", rect: s.selection.current.range };
+  if (s.selection.current) {
+    const { range } = s.selection.current;
+    // the spare row after the last view row holds nothing to copy
+    const height = Math.min(range.height, s.viewIndex.length - range.y);
+    if (height <= 0) return null;
+    return { kind: "rect", rect: height === range.height ? range : { ...range, height } };
+  }
   if (s.selection.rows.length > 0) return { kind: "rows", rows: s.selection.rows.runs() };
   // The column channel holds at most one member per visible column.
   const cols = s.selection.columns.toArray();

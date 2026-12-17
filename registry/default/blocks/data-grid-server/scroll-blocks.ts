@@ -155,6 +155,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   }, [canRunTimed, refreshFor]);
   const { onSave, wrapSave } = useSaveRefresh(options, refreshAfterSave);
   const plugins = useMountedPlugins(guardPlugins, options.plugins);
+  const atEnd = useResultEnd(rows, count, loading, held !== null);
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
       data: (held?.rows ?? rows) as readonly TData[], // unloaded rows are `undefined`; getRowId gives them hole ids
@@ -175,8 +176,9 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       headerClickBehavior: "sort",
       plugins,
       ...(held ? { serverHeld: true as const } : null),
+      ...(atEnd ? null : { atResultEnd: false as const }),
     }),
-    [held, rows, count, spec, getRowId, onDataChange, onSave, onRenderedRowsChange, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins],
+    [atEnd, held, rows, count, spec, getRowId, onDataChange, onSave, onRenderedRowsChange, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);
@@ -315,3 +317,11 @@ function createScrollEngine<TData, TCursor>(env: ScrollEnv<TData, TCursor>): Scr
 
 
 function noop() {}
+
+/** Whether the last row of the result is loaded. Once it was, a load keeps the end: the reload after an insert from the spare row fetches the new last row late. */
+function useResultEnd<TData>(rows: readonly (TData | undefined)[], count: number | null, loading: boolean, held: boolean): boolean {
+  const tailLoaded = count !== null && (count === 0 || rows[count - 1] !== undefined);
+  const [endSeen, setEndSeen] = useState(tailLoaded);
+  if (endSeen !== tailLoaded && (tailLoaded || !loading || held)) setEndSeen(tailLoaded);
+  return tailLoaded || (endSeen && loading && !held && count !== null);
+}

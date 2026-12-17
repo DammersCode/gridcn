@@ -110,3 +110,47 @@ describe("the spare row", () => {
     expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1000, row: { city: "Rome" } }]);
   });
 });
+
+describe("a checkbox on the spare row", () => {
+  type Task = { id: string; title: string; done: boolean };
+  const taskColumns = [
+    { id: "title", header: "Title", accessorKey: "title" as const, type: "text" as const, width: 160 },
+    { id: "done", header: "Done", accessorKey: "done" as const, type: "checkbox" as const, width: 90 },
+  ];
+  function Tasks({ changes }: { changes: DataChange<Task>[] }) {
+    const [data, setData] = useState<readonly Task[]>([{ id: "t0", title: "a", done: false }]);
+    return (
+      <DataGridProvider data={data} columns={taskColumns} getRowId={(r) => r.id} spareRow createRow={() => ({ id: `t${data.length}`, title: "", done: false })} onDataChange={(rows, change) => {
+        changes.push(change);
+        setData(rows);
+      }}>
+        <DataGridRoot className="h-75" aria-label="Tasks">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>
+    );
+  }
+  async function mountTasks() {
+    const changes: DataChange<Task>[] = [];
+    await render(<StrictMode><Tasks changes={changes} /></StrictMode>);
+    await vi.waitFor(() => expect(spareCell(1)).toBeTruthy());
+    return changes;
+  }
+
+  it("Space checks the box of a new row", async () => {
+    const changes = await mountTasks();
+    await userEvent.click(spareCell(1)!);
+    await userEvent.keyboard(" ");
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { id: "t1", done: true } }]);
+    expect(dataRows()).toHaveLength(2);
+  });
+
+  it("a double click checks the box of a new row", async () => {
+    const changes = await mountTasks();
+    await userEvent.dblClick(spareCell(1)!);
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { done: true } }]);
+  });
+});

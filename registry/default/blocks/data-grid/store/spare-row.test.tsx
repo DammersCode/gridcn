@@ -213,3 +213,48 @@ describe("keyboard actions on the spare row", () => {
     expect(g.store.getState().activeCell).toEqual({ row: 2, col: 1 });
   });
 });
+
+describe("a checkbox on the spare row", () => {
+  type Task = { id: string; title: string; done: boolean };
+  const taskColumns: ColumnDef<Task, unknown>[] = [
+    { id: "title", header: "Title", accessorKey: "title" },
+    { id: "done", header: "Done", accessorKey: "done", type: "checkbox" },
+  ];
+  function mountTasks() {
+    let api: StoreApi<DataGridStoreState> | null = null;
+    const createRow = vi.fn((): Task => ({ id: "t-new", title: "", done: false }));
+    const changes: DataChange<Task>[] = [];
+    function Probe() {
+      api = useDataGridRawStore();
+      return null;
+    }
+    render(
+      <DataGridProvider columns={taskColumns} defaultData={[{ id: "t0", title: "a", done: false }]} getRowId={(r: Task) => r.id} spareRow createRow={createRow} onDataChange={(_next, change) => changes.push(change)}>
+        <Probe />
+      </DataGridProvider>,
+    );
+    return { store: api!, createRow, changes };
+  }
+  const press = (store: StoreApi<DataGridStoreState>, action: GridAction) =>
+    act(() => dispatchGridAction({ action, actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} }));
+
+  it("Space creates the row with the box checked, as one insert, and keeps the cursor on it", () => {
+    const { store, createRow, changes } = mountTasks();
+    act(() => store.getState().actions.selectCellAt({ row: 1, col: 1 }));
+    press(store, "edit");
+    expect(createRow).toHaveBeenCalledTimes(1);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.ops).toEqual([{ type: "insert", rowId: "t-new", row: { id: "t-new", title: "", done: true }, index: 1 }]);
+    expect(store.getState().activeCell).toEqual({ row: 1, col: 1 });
+    expect(store.getState().spareDraft).toBeNull();
+    expect(store.getState().editing).toBeNull();
+  });
+
+  it("typing into the checkbox cell of the spare row creates no row", () => {
+    const { store, createRow, changes } = mountTasks();
+    act(() => store.getState().actions.startEditingAt({ row: 1, col: 1 }, "x"));
+    expect(createRow).not.toHaveBeenCalled();
+    expect(store.getState().editing).toBeNull();
+    expect(changes).toEqual([]);
+  });
+});

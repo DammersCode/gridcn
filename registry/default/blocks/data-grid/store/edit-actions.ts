@@ -66,6 +66,11 @@ export function createEditInternals(kit: StoreKit, writes: () => DataWriteAction
   return {
     _activateCellAt(coord) {
       const s = get();
+      if (isSpareRow(s, coord.row)) {
+        const activate = s.cellTypes[s.visibleColumns[coord.col]?.type ?? "text"]?.activate;
+        if (activate) startSpareEdit(kit, coord, undefined, commitActivation(kit, writes, activate));
+        return;
+      }
       const target = writableEditTarget(s, coord);
       const activate = target?.cellType.activate;
       if (!target || !activate) return;

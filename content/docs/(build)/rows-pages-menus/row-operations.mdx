@@ -41,14 +41,14 @@ function MyGrid() {
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `createRow` | `(index: number, ctx: { signal: AbortSignal; anchorRowId: string \| null; position: "above" \| "below"; parentId: string \| null; source: "insert" \| "paste" }) => TData \| Promise<TData>` | none |
+| `createRow` | `(index: number, ctx: { signal: AbortSignal; anchorRowId: string \| null; position: "above" \| "below"; parentId: string \| null; source: "insert" \| "paste" \| "spare" \| "fill" }) => TData \| Promise<TData>` | none |
 | `duplicateRow` | `(row: TData, index: number, ctx: { signal: AbortSignal; parentId?: string \| null }) => TData \| Promise<TData>` | none |
 | `enableRowDelete` | `boolean` | `true` |
 | `onBeforeDeleteRows` | `(payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean \| Promise<boolean>` | none |
 
 Without a factory, the operation does nothing, the context menu hides its item, and a programmatic call warns in development. `useDataGridRowOps()` from `data-grid-context-menu` returns `canCreateRow` and `canDuplicateRow`.
 
-`createRow` receives the data index of the new row. A tree places the row under its [parent](/docs/rows-pages-menus/tree-data#filter-sort). `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id. A tree also passes [`ctx.parentId`](/docs/rows-pages-menus/tree-subtree-checks#copies).
+`createRow` receives the data index of the new row. `ctx.source` names the gesture. A paste that adds rows passes `"paste"`. Typing and a fill into the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row) pass `"spare"` and `"fill"`. A tree places the row under its [parent](/docs/rows-pages-menus/tree-data#filter-sort). `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id. A tree also passes [`ctx.parentId`](/docs/rows-pages-menus/tree-subtree-checks#copies).
 
 Both factories can return a promise. The grid writes one change after every row settles. A newer insert or duplicate aborts the pending one and runs instead. A rejection cancels the operation. The grid drops a late result when it became `readOnly` or the anchor or source row is gone. `ctx.signal` aborts in those cases, when `gateTimeoutMs` runs out, and when the grid unmounts.
 

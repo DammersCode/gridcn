@@ -1,0 +1,55 @@
+import { act, render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { StoreApi } from "zustand/vanilla";
+import type { ColumnDef } from "../types";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
+import { spareRowShown } from "./spare-row-view";
+import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+
+type Row = { id: string; name: string };
+const columns: ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
+
+function mount(count: number): StoreApi<DataGridStoreState> {
+  let api: StoreApi<DataGridStoreState> | null = null;
+  let next = 0;
+  function Probe() {
+    api = useDataGridRawStore();
+    return null;
+  }
+  const data = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `n${i}` }));
+  render(
+    <DataGridProvider columns={columns} defaultData={data} getRowId={(r: Row) => r.id} spareRow createRow={() => ({ id: `new${next++}`, name: "" })}>
+      <Probe />
+    </DataGridProvider>,
+  );
+  return api!;
+}
+
+/** Types into the spare row and commits it: one `createRow`, one insert. */
+const typeIntoSpareRow = (store: StoreApi<DataGridStoreState>) => () =>
+  act(() => {
+    const { actions, viewIndex } = store.getState();
+    actions.startEditingAt({ row: viewIndex.length, col: 0 }, "x");
+    actions.commitEditing("x");
+  });
+
+describe("the spare row at scale", () => {
+  const small = mount(1_000);
+  const large = mount(100_000);
+
+  it("decides whether it shows in constant time: 100 times the rows take less than 4 times as long", () => {
+    const shown = (store: StoreApi<DataGridStoreState>) => () => {
+      const s = store.getState();
+      for (let i = 0; i < 20_000; i++) spareRowShown(s);
+    };
+    expect(spareRowShown(large.getState())).toBe(true);
+    expect(pairedMedian(shown(small), shown(large), (smallMs, largeMs) => largeMs / Math.max(smallMs, 0.05), 7)).toBeLessThan(4);
+  });
+
+  it("commits a typed row in at most linear time: 100 times the rows take less than 150 times as long", () => {
+    const before = large.getState().data.length;
+    // one data copy per commit grows 100 times; a scan per row would grow 10,000 times
+    expect(pairedMedian(typeIntoSpareRow(small), typeIntoSpareRow(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(150);
+    expect(large.getState().data.length).toBe(before + 7);
+  });
+});

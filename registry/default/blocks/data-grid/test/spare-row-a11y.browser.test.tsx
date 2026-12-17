@@ -1,0 +1,120 @@
+import { userEvent } from "vitest/browser";
+import { describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-react";
+import { StrictMode, useState } from "react";
+import axe from "axe-core";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, type HeaderEndRenderer } from "@/registry/default/blocks/data-grid/data-grid";
+import "@/app/global.css";
+
+type Row = { id: string; name: string; done: boolean };
+
+const columns = [
+  { id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 160 },
+  { id: "done", header: "Done", accessorKey: "done" as const, type: "checkbox" as const, width: 90 },
+];
+
+const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
+  addColumn ? (
+    <button type="button" aria-label={label} onClick={addColumn}>
+      +
+    </button>
+  ) : null;
+
+function Host({ rows, onRowRender }: { rows: number; onRowRender: (viewRowIndex: number) => void }) {
+  const [data, setData] = useState<readonly Row[]>(() => Array.from({ length: rows }, (_, i) => ({ id: `r${i}`, name: `Name ${i}`, done: false })));
+  return (
+    <main>
+      <DataGridProvider
+        data={data}
+        columns={columns}
+        getRowId={(r) => r.id}
+        rowMarkers="checkbox"
+        spareRow
+        createRow={() => ({ id: `n${data.length}`, name: "", done: false })}
+        columnActions={{ insert: () => {} }}
+        onDataChange={(next) => setData(next)}
+      >
+        <DataGridRoot
+          className="h-75 w-150"
+          aria-label="Spare row"
+          renderHeaderEnd={renderHeaderEnd}
+          getRowClassName={({ viewRowIndex }) => {
+            onRowRender(viewRowIndex);
+            return undefined;
+          }}
+        >
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>
+    </main>
+  );
+}
+
+const spare = () => document.querySelector<HTMLElement>("[data-spare-row]");
+const spareCell = (col: number) => spare()?.querySelectorAll<HTMLElement>('[role="gridcell"][aria-colindex]')[col] ?? null;
+const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+async function mount(rows = 3) {
+  const renders = { count: 0 };
+  await render(
+    <StrictMode>
+      <Host rows={rows} onRowRender={() => renders.count++} />
+    </StrictMode>,
+  );
+  await vi.waitFor(() => expect(spare()).toBeTruthy());
+  return renders;
+}
+
+async function violations(): Promise<string> {
+  const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+  return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`).join("\n");
+}
+
+describe("spare row and header end slot accessibility", () => {
+  it("has zero axe violations with the spare row and the header end slot", async () => {
+    await mount();
+    expect(document.querySelector('[data-grid-header-end][role="columnheader"]')).toBeTruthy();
+    expect(await violations()).toBe("");
+  });
+
+  it("has zero axe violations with the spare row editor open", async () => {
+    await mount();
+    await userEvent.click(spareCell(0)!);
+    await userEvent.keyboard("x");
+    await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
+    expect(await violations()).toBe("");
+  });
+
+  it("counts the spare row in aria-rowcount and gives it the last aria-rowindex", async () => {
+    await mount(3);
+    const grid = document.querySelector('[role="grid"]')!;
+    // one header row, three data rows, the spare row
+    expect(grid.getAttribute("aria-rowcount")).toBe("5");
+    expect(spare()!.getAttribute("aria-rowindex")).toBe("5");
+    const indexes = [...document.querySelectorAll('[role="row"][aria-rowindex]')].map((r) => Number(r.getAttribute("aria-rowindex")));
+    expect(new Set(indexes).size).toBe(indexes.length);
+  });
+});
+
+describe("rows re-rendered on the spare row", () => {
+  it("moving along it and typing into it re-render no data row, also under StrictMode", async () => {
+    const renders = await mount(50);
+    await userEvent.click(spareCell(0)!);
+    // the first key scrolls the rows above it to the end, which mounts them once
+    await userEvent.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(spareCell(1)?.hasAttribute("data-active")).toBe(true));
+    await frame();
+    const before = renders.count;
+    await userEvent.keyboard("{ArrowLeft}{ArrowRight}{ArrowLeft}");
+    await frame();
+    expect(renders.count - before, "arrow keys").toBe(0);
+    await userEvent.keyboard("abc");
+    await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
+    await frame();
+    expect(renders.count - before, "typing").toBe(0);
+    await userEvent.keyboard("{Escape}");
+    await frame();
+    expect(renders.count - before, "escape").toBe(0);
+  });
+});

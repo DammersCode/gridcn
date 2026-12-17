@@ -1,0 +1,91 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import { PlusIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DataGridProvider,
+  DataGridRoot,
+  DataGridHeader,
+  DataGridBody,
+  type ColumnDefOf,
+  type DataGridColumnActions,
+  type HeaderEndRenderer,
+} from "@/registry/default/blocks/data-grid/data-grid";
+
+type SheetRow = { id: string } & Record<string, string>;
+type SheetColumn = { id: string; title: string };
+
+const initialColumns: SheetColumn[] = [
+  { id: "item", title: "Item" },
+  { id: "owner", title: "Owner" },
+  { id: "status", title: "Status" },
+];
+
+const initialRows: SheetRow[] = [
+  { id: "r1", item: "Write the brief", owner: "Kim", status: "Done" },
+  { id: "r2", item: "Pick a venue", owner: "Lee", status: "Open" },
+  { id: "r3", item: "Send invites", owner: "Sam", status: "Open" },
+];
+
+function createRow(): SheetRow {
+  return { id: crypto.randomUUID() };
+}
+
+const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
+  addColumn ? (
+    <Button size="icon" variant="ghost" className="size-7" aria-label={label} onClick={addColumn}>
+      <PlusIcon />
+    </Button>
+  ) : null;
+
+/** A table editor: type into the last row to add a row, use "+" or the header menu to add, rename, delete and move columns. */
+export default function DataGridSpreadsheetDemo(): ReactNode {
+  const [sheetColumns, setSheetColumns] = useState(initialColumns);
+  const [lastAction, setLastAction] = useState("none yet");
+
+  const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => sheetColumns.map((c) => ({ id: c.id, header: c.title, accessorKey: c.id, type: "text", width: 160 })), [sheetColumns]);
+
+  const columnActions = useMemo<DataGridColumnActions<SheetRow>>(() => ({
+    insert: (at) => {
+      const id = at.column?.id ?? `col-${crypto.randomUUID().slice(0, 8)}`;
+      setSheetColumns((prev) => prev.toSpliced(at.index, 0, { id, title: at.column ? String(at.column.header) : `Column ${prev.length + 1}` }));
+      setLastAction(`insert ${id} at ${at.index}`);
+    },
+    rename: (columnId, title) => {
+      setSheetColumns((prev) => prev.map((c) => (c.id === columnId ? { ...c, title } : c)));
+      setLastAction(`rename ${columnId} to "${title}"`);
+    },
+    remove: (columnIds) => {
+      setSheetColumns((prev) => prev.filter((c) => !columnIds.includes(c.id)));
+      setLastAction(`remove ${columnIds.join(", ")}`);
+    },
+    move: (columnId, toIndex) => {
+      setSheetColumns((prev) => {
+        const column = prev.find((c) => c.id === columnId);
+        return column ? prev.filter((c) => c.id !== columnId).toSpliced(toIndex, 0, column) : prev;
+      });
+      setLastAction(`move ${columnId} to ${toIndex}`);
+    },
+  }), []);
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <DataGridProvider
+        defaultData={initialRows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        spareRow
+        createRow={createRow}
+        columnActions={columnActions}
+        enableColumnSelection
+      >
+        <DataGridRoot className="h-72" aria-label="Spreadsheet editing" renderHeaderEnd={renderHeaderEnd}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>
+      <p className="text-xs text-muted-foreground">Last column action: {lastAction}</p>
+    </div>
+  );
+}

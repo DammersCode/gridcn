@@ -9,6 +9,7 @@ import { pinnedInsetStyle } from "../columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "../layers";
 import type { GridColumnLayout, RenderedColumn } from "../layout-context";
 import { useDataGridLabels } from "../store/hooks";
+import { getInternalActions } from "../store/internal-actions";
 import { useDataGridRawStore, useDataGridStore } from "../store/provider";
 import { spareRowMode } from "../store/spare-row-view";
 import type { AnyColumnDef } from "../store/types";
@@ -30,7 +31,12 @@ function SpareCell({ column, index, colOffset, active, placeholder }: SpareCellP
     event.stopPropagation();
     if (event.button === 0) storeApi.getState().actions.selectCellAt({ row: storeApi.getState().viewIndex.length, col: index });
   };
-  const onDoubleClick = () => storeApi.getState().actions.startEditingAt({ row: storeApi.getState().viewIndex.length, col: index });
+  const onDoubleClick = () => {
+    const s = storeApi.getState();
+    const coord = { row: s.viewIndex.length, col: index };
+    if (s.cellTypes[column.type ?? "text"]?.activate) getInternalActions(storeApi)._activateCellAt(coord);
+    else s.actions.startEditingAt(coord);
+  };
   const style: CSSProperties = { gridColumnStart: index + colOffset, ...pinnedInsetStyle(column.pin, index), zIndex: cellLayer(Boolean(column.pin), active) };
   return (
     <div

@@ -8,6 +8,8 @@ icon: Sheet
 
 A table editor lets the user own the rows and the columns. Three opt-in props cover it. `spareRow` adds an empty row after the last row. `renderHeaderEnd` adds a track after the last column for an "Add column" control. `columnActions` adds the column gestures. The app keeps owning `data` and `columns` and applies each change.
 
+<ComponentPreview name="data-grid-spreadsheet-demo" />
+
 ## Spare row [#spare-row]
 
 The spare row is an empty row after the last row. It is not part of `data`. Typing into it, a paste on it, or a fill into it adds a row through `createRow`. This grid shows a spare row:
@@ -38,6 +40,7 @@ export function Sheet({ rows }: { rows: Row[] }) {
 - With `spareRow`, the row stays at the bottom of the viewport while the last row is out of view. With `spareRow="inline"`, it shows only after the last row.
 - The marker shows "+". The first editable cell shows `labels.spareRow.placeholder`.
 - A key that starts an edit calls `createRow(data.length, ctx)` with `ctx.source: "spare"`. The commit adds the row and its value as one change, so one undo step removes it. An empty value or Escape adds no row.
+- Space or a double-click on a checkbox cell creates the row with the box checked.
 - A paste adds every row it needs, with `ctx.source: "paste"`. A fill drag into the spare row adds one row, with `ctx.source: "fill"`.
 - Enter or Arrow Down on the last row moves the cursor to the spare row.
 - A row made from the spare row stays at the end under a sort, a filter, or a search. The next sort or filter change moves it.
@@ -49,7 +52,7 @@ The grid shows no spare row without `createRow` or on a read-only grid. A groupe
 
 ## Server rows [#server-rows]
 
-With `useDataGridServerRows`, the spare row shows after the last row of the result once the grid loads that row. A row made from it reaches `onSave` as an `insert` operation. If the server refuses the insert, the grid removes the row and the spare row stays.
+With `useDataGridServerRows`, the spare row shows after the last row of the result once the grid loads that row. In page mode, only the last page has it. In scroll mode, the spare row is always inline, because the grid does not know the bottom of the result before it loads it. A row made from it reaches `onSave` as an `insert` operation. If the server refuses the insert, the grid removes the row and the spare row stays.
 
 ## Add a column from the header [#header-end]
 
@@ -72,7 +75,7 @@ export const renderHeaderEnd: HeaderEndRenderer = ({ addColumn }) => (
 );
 ```
 
-`headerEndWidth` sets the width of the track in pixels. Header cells are not Tab stops, so the button is the first Tab stop of the grid.
+`ctx.label` holds `labels.headerEnd.addColumn` for the accessible name. `headerEndWidth` sets the width of the track in pixels. Tab moves into the grid cells first. Shift+Tab from the first cell reaches the button.
 
 ## Column actions [#column-actions]
 
