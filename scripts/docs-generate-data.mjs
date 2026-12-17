@@ -88,6 +88,7 @@ export const FEATURE_SINCE = {
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
   "2.2.0": ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode", "ignore-diacritics", "scroll-scaling"],
+  "2.3.0": ["spreadsheet-editing"],
 };
 
 /** Features older than every option their parity row lists: fill shipped in 1.0.0, `maxWriteCells` later. */
@@ -122,6 +123,7 @@ export const FEATURES = {
   print: F(["/docs/import-export/export"], ["/docs/add-options/import-export/export-options"], "data-grid-io"),
   "undo-redo": F(["/docs/clipboard-undo/undo-redo"], ["/docs/add-options/clipboard-undo/undo-redo-options"], "data-grid-history"),
   "row-ops": F(["/docs/rows-pages-menus/row-operations"], ["/docs/events-state/data-change-events"]),
+  "spreadsheet-editing": F(["/docs/editing-cells/spreadsheet-editing"], ["/docs/components-props/data-grid-props"]),
   validation: F(["/docs/editing-cells/validation"], ["/docs/events-state/edit-validation-events"]),
   "write-through": F(["/docs/save-server/save-edits"], ["/docs/events-state/data-change-events"]),
   streaming: F(["/docs/rows-live-data/stream-updates"], ["/docs/types-hooks/store-hooks"]),

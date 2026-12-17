@@ -1222,9 +1222,7 @@
         "autosizeOnMount",
         "enableColumnResize",
         "enableColumnReorder",
-        "enableColumnPinning",
-        "columnActions",
-        "onBeforeDeleteColumns"
+        "enableColumnPinning"
       ],
       "note": "Mode-neutral. Autosize measures loaded rows only on scroll data and on one page.",
       "cells": {
@@ -1738,8 +1736,7 @@
         "onBeforeDeleteRows",
         "gateTimeoutMs",
         "onGateAborted",
-        "onRowActionSkipped",
-        "spareRow"
+        "onRowActionSkipped"
       ],
       "cells": {
         "L": {
@@ -1801,6 +1798,67 @@
       },
       "doc": "/docs/rows-pages-menus/row-operations",
       "note": "The `move` operation carries `beforeRowId` and `afterRowId`, so a server receives the neighbors in `change.ops`."
+    },
+    {
+      "id": "spreadsheet-editing",
+      "feature": "Spreadsheet editing",
+      "options": [
+        "spareRow",
+        "columnActions",
+        "onBeforeDeleteColumns"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.spare-row.test.tsx"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/spreadsheet-editing.parity.test.tsx"
+          ]
+        }
+      },
+      "doc": "/docs/editing-cells/spreadsheet-editing"
     },
     {
       "id": "validation",

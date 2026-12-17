@@ -1,3 +1,4 @@
+import { stopRenameWait } from "./column-actions";
 import { claimPluginAttachments, mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList } from "./plugins";
 import { cancelSearchScan } from "./search-after-write";
 import { releaseDictionaries } from "./search-columns";
@@ -52,6 +53,7 @@ export function createLifecycleInternals(kit: StoreKit, syncPhase: ReturnType<ty
       releaseSortKeys(dataWrite);
       releaseSearchViews(dataWrite);
       dataWrite.abortConflicts?.();
+      stopRenameWait(kit);
       gates.abort();
       flashes.dispose();
     },

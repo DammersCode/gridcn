@@ -20,7 +20,8 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(() => request
 
 // Counts measured on 2.2, where the compiler build renders fewer rows: a grid without the new props must not exceed them.
 describe("a grid without the spreadsheet editing props", () => {
-  it("renders the 2.2 rows, tracks and render counts", async () => {
+  it("renders the 2.2 rows, tracks and render counts", async ({ task }) => {
+    const ceiling = task.file.projectName?.includes("compiled") ? COMPILED_RENDERS : RENDERS;
     let rowRenders = 0;
     const getRowClassName = (): undefined => {
       rowRenders++;
@@ -42,7 +43,7 @@ describe("a grid without the spreadsheet editing props", () => {
     expect(el.querySelectorAll("[data-spare-row], [data-grid-header-end]").length).toBe(0);
     expect(el.querySelectorAll('[role="columnheader"]').length).toBe(2);
     const mountRenders = rowRenders;
-    expect(mountRenders).toBeLessThanOrEqual(MOUNT_RENDERS);
+    expect(mountRenders).toBeLessThanOrEqual(ceiling.mount);
 
     await page.getByRole("gridcell", { name: "Beta" }).click();
     await frame();
@@ -58,7 +59,7 @@ describe("a grid without the spreadsheet editing props", () => {
     await expect.poll(editing).toBeNull();
     await expect.poll(active).toBe("x");
     await frame();
-    expect(rowRenders - before).toBeLessThanOrEqual(KEY_RENDERS);
+    expect(rowRenders - before).toBeLessThanOrEqual(ceiling.keys);
     expect(el.querySelectorAll('[role="row"]').length).toBe(4);
   });
 
@@ -73,5 +74,5 @@ describe("a grid without the spreadsheet editing props", () => {
   });
 });
 
-const MOUNT_RENDERS = 6;
-const KEY_RENDERS = 8;
+const RENDERS = { mount: 6, keys: 8 };
+const COMPILED_RENDERS = { mount: 3, keys: 1 };

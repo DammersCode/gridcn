@@ -41,6 +41,7 @@ A sort, a filter, a new `data` array, and a column move, hide, or pin all rebuil
 - In every other case, an active cell whose record or column leaves the view keeps its view position, clamped into the view.
 - A page change of a paged grid clears the active cell and drops the checks and the range of the rows that left the page. `checkedRowsLifetime="across-filters"` keeps the checks by row id. A column selection stays.
 - A range follows its records. It moves when rows above it come or go, and it loses the rows that leave the view. If the record of the active cell leaves, the active cell goes to the nearest record of the range.
+- The row operations, a push delete, and a `commitChange` that inserts, deletes, or moves rows follow their own rules. They can collapse the range onto the active cell.
 - When other records land between the records of a range, or its columns change, the grid collapses the range onto the active cell. A clamp that moves the active cell collapses the selection onto it. A clamp that leaves the cell in place drops the range.
 
 A row operation therefore never reaches a record that nobody selected. Delete rows after a sort deletes the same records you selected before the sort.

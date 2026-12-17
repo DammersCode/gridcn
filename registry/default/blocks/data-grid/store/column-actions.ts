@@ -227,15 +227,21 @@ export function requestColumnMoves(kit: StoreKit, movedId: string, order: readon
   }
 }
 
+const renameWaits = new WeakMap<object, () => void>();
+
+/** Ends the wait of `startColumnRename` for a column that `columns` does not hold yet. */
+export function stopRenameWait(kit: StoreKit): void {
+  renameWaits.get(kit.api)?.();
+}
+
 /** The public action that opens the inline rename. */
 export function createColumnRenameAction(kit: StoreKit): Pick<DataGridActions, "startColumnRename"> {
   const { get, set, api } = kit;
-  let stopWaiting = (): void => {};
   const shows = (s: DataGridStoreState, columnId: string): boolean => s.pivot === null && s.visibleColumns.some((c) => c.id === columnId);
   const canRename = (s: DataGridStoreState): boolean => s.columnActions?.rename !== undefined && !refused(s);
   return {
     startColumnRename(columnId) {
-      stopWaiting();
+      stopRenameWait(kit);
       const s = get();
       if (!canRename(s)) return;
       const open = (): void => {
@@ -244,16 +250,16 @@ export function createColumnRenameAction(kit: StoreKit): Pick<DataGridActions, "
       if (s.columns.some((c) => c.id === columnId)) return open();
       const off = api.subscribe((next, prev) => {
         if (next.columns === prev.columns || !next.columns.some((c) => c.id === columnId)) return;
-        stopWaiting();
+        stopRenameWait(kit);
         // the columns sync runs during a render
         queueMicrotask(open);
       });
-      const limit = setTimeout(() => stopWaiting(), COLUMN_SHOW_MS);
-      stopWaiting = () => {
+      const limit = setTimeout(() => stopRenameWait(kit), COLUMN_SHOW_MS);
+      renameWaits.set(api, () => {
         off();
         clearTimeout(limit);
-        stopWaiting = () => {};
-      };
+        renameWaits.delete(api);
+      });
     },
   };
 }

@@ -242,3 +242,55 @@ describe("a range after another user changes the rows", () => {
     expect(store.getState().selection.current?.range).toEqual({ x: 0, y: 1, width: 1, height: 100_000 });
   });
 });
+
+describe("a range after the grid's own changes", () => {
+  const getRowId = (row: Row) => row.id;
+  const setup = (overrides: Record<string, unknown> = {}) => {
+    const data = ["a", "b", "c", "d", "e"].map((id) => ({ id, name: `Name ${id}`, note: id < "c" ? "x" : "y" }));
+    const store = createDataGridStore({ data, columns, getRowId, onDataChange: () => {}, ...overrides } as InternalSyncProps);
+    const select = (from: number, to: number) => {
+      store.getState().actions.selectCellAt({ row: from, col: 0 });
+      store.getState().actions.extendToAt({ row: to, col: 0 });
+    };
+    const range = () => {
+      const r = store.getState().selection.current?.range;
+      return r ? [r.y, r.height] : null;
+    };
+    const update = (id: string, name: string) => {
+      const prev = (store.getState().data as Row[]).find((row) => row.id === id)!;
+      store.getState().actions.commitChange({ source: "app", ops: [{ type: "update", rowId: id, row: { ...prev, name }, prev, cells: [{ columnId: "name", value: name, prev: prev.name }] }] });
+    };
+    return { store, select, range, update };
+  };
+
+  it("an update-only commitChange that sorts another row above it moves it", () => {
+    const { select, range, update } = setup({ defaultSortState: [{ columnId: "name", direction: "asc" }] });
+    select(1, 2);
+    update("e", "Name 0");
+    expect(range()).toEqual([2, 2]);
+  });
+
+  it("an update that a filter hides leaves the range", () => {
+    const { select, range, update } = setup({ defaultFilterState: [{ filterId: "f", columnId: "name", operator: "contains", value: "Name" }] });
+    select(1, 3);
+    update("c", "gone");
+    expect(range()).toEqual([1, 2]);
+  });
+
+  it("a closed group inside the range leaves only the rows that stay next to each other", () => {
+    const { store, select, range } = setup({ defaultGroupBy: ["note"] });
+    store.getState().actions.setExpanded({ mode: "expanded", ids: [] });
+    // view: group x, a, b, group y, c, d, e
+    select(4, 5);
+    const groupX = store.getState().groupLayout!.rows[0]!.id;
+    store.getState().actions.toggleGroup(groupX);
+    expect(range()).toEqual([2, 2]);
+  });
+
+  it("a row-moving commitChange collapses it onto the active cell, as in 2.2", () => {
+    const { store, select, range } = setup();
+    select(1, 3);
+    store.getState().actions.commitChange({ source: "stream", ops: [{ type: "delete", rowId: "a", index: 0, row: (store.getState().data as Row[])[0] }] });
+    expect(range()).toEqual([0, 1]);
+  });
+});

@@ -63,10 +63,10 @@ function mount(extra: Partial<DataGridSyncProps<Row>> = {}, opts: { withMove?: b
     api = useDataGridRawStore();
     return null;
   }
-  render(opts.strict ? <StrictMode><App /></StrictMode> : <App />);
+  const { unmount } = render(opts.strict ? <StrictMode><App /></StrictMode> : <App />);
   const store = api!;
   const ids = () => store.getState().visibleColumns.map((c) => c.id);
-  return { store, calls, ids, setColumns, internal: () => getInternalActions(store) };
+  return { store, calls, ids, setColumns, unmount, internal: () => getInternalActions(store) };
 }
 
 describe("columnActions.insert", () => {
@@ -147,6 +147,17 @@ describe("startColumnRename", () => {
     expect(renaming(store)).toBeNull();
     await act(async () => setColumns((cs) => [...cs, col("late")]));
     expect(renaming(store)).toBe("late");
+  });
+
+  it("stops waiting when the grid unmounts", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { store, unmount } = mount();
+    const timers = vi.getTimerCount();
+    start(store, "late");
+    expect(vi.getTimerCount()).toBe(timers + 1);
+    unmount();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(timers);
+    vi.useRealTimers();
   });
 
   it("stops waiting after 5 seconds", async () => {
