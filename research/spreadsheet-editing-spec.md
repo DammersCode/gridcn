@@ -1,0 +1,96 @@
+# Spreadsheet editing: spare row, header end slot, column actions (2.3)
+
+Issue #111 is the contract. This spec records the open details and the deviations. Paths are under
+`registry/default/blocks/`.
+
+## Props and labels
+
+- `DataGridProvider`: `spareRow?: boolean | "inline"` (default `false`), `columnActions?: DataGridColumnActions`,
+  `onBeforeDeleteColumns?: (columnIds, ctx) => boolean | void | Promise<boolean | void>`.
+- `DataGridRoot`: `renderHeaderEnd?: (ctx: { addColumn?: () => void }) => ReactNode`, `headerEndWidth?: number` (36).
+- `createRow` ctx `source` widens to `"insert" | "paste" | "spare" | "fill"`.
+- `columnActions.insert(at)`: `at = { index, side, anchorColumnId, column? }`. `column` is set only when undo
+  restores a removed column; the app inserts that definition.
+- `onError` code `column-action-failed`. Plugin event `onColumnAction(record)`.
+- Labels: `spareRow` (`placeholder`, `rowName`, `addRow`), `headerEnd` (`addColumn`), `columnActions`
+  (`insertLeft`, `insertRight`, `rename`, `renameInput`, `delete`, `select`, `failed`).
+
+## Spare row
+
+- Not in `data` and not in `viewIndex`. The body draws it as view row N (`viewIndex.length`) in its own layer.
+- Shown when `spareRow`, `createRow`, not `readOnly`, not held by a server save, not `allMatching`, no group
+  or tree shape, no pivot, not server grouping, the end of the result is loaded, and (client pages) the last
+  page is shown.
+- `true`: the row sticks to the bottom of the viewport while the end is out of view, and sits after the last
+  row once the end scrolls in. The position is written in the per-tick scroll write; there is no scroll
+  handler. `"inline"`: always after the last row.
+- Server and scroll sources: the row shows only once the last row is loaded, and only inline (a stuck row
+  that appears and disappears with block loads would flicker). Parity matrix: `gap`.
+- The cursor is on the spare row when `activeCell.row === viewIndex.length`. View rebuilds keep it there
+  while the row shows, else it moves to the last row.
+- Typing, Enter, F2 or a checkbox toggle on it calls `createRow(data.length, { source: "spare" })` and
+  edits that draft. The commit writes one change with one `insert` op: one undo step, one `onSave` insert.
+  An empty or unchanged value, or Escape, drops the draft. `createRow` has no side effects.
+- While stuck, a key or a click that edits scrolls to the end first.
+- A paste on it creates all missing rows (`source: "paste"`), also without `enablePasteNewRows`. A fill drag
+  can reach it when it is inline and creates one row (`source: "fill"`). Both are one change.
+- A new row stays at the end of the view (`viewStale`) under sort, filter and search until the next sort,
+  filter or page change.
+- Left out of `aria-rowcount`, counts, select-all, checked rows, copy, cut, Delete, export, print, find and
+  replace, status bar, presence and every row operation. `renderMarker` is not called; the marker shows "+".
+- `aria-rowindex` follows the last data row; pinned bottom rows move one index down.
+
+## Header end slot
+
+- One extra grid track after the last column; it sits at the end like a column pinned to the end.
+- Body rows leave the track empty. It is never a column: copy, export, filter, sort list, columns menu, find,
+  autosize and presence do not see it.
+- The control is a button with `labels.headerEnd.addColumn`. Header cells are not tab stops, so it is the
+  first Tab stop of the grid.
+
+## Column actions
+
+- Each callback adds its header menu items: `column-insert-left`, `column-insert-right`, `column-rename`,
+  `column-delete`. `column-select` shows whenever column selection is on.
+- Rename: the menu item or a double-click on the title opens an input in the header. Enter and blur commit,
+  Escape cancels, an empty or unchanged title does not call `rename`. With `rename`, a click on the title
+  sorts after the double-click window; keyboard sort never waits.
+- Remove: `onBeforeDeleteColumns` gates it (sync `false` or a promise of `false` declines).
+- Move: with `move`, a header drag, the menu and the keyboard move call `move(columnId, toIndex)`, where
+  `toIndex` is the final index in `columns`. With `move`, the order of `columns` wins over a local order.
+- A pending callback holds the gesture. A throw or a rejection reaches `onError` with `column-action-failed`.
+- With `columnActions`, a column that leaves `columns` drops its sort, filter, width and hidden entry, and a
+  new column appears after its predecessor in `columns`. Without `columnActions`, 2.2 behaviour stays.
+
+## History records
+
+| Action | Record | Undo calls | Redo calls |
+| --- | --- | --- | --- |
+| insert | `{ kind: "insert", columnId, at }` | `remove([columnId])` | `insert(at)` |
+| rename | `{ kind: "rename", columnId, title, prev }` | `rename(id, prev)` | `rename(id, title)` |
+| remove | `{ kind: "remove", columns: [{ column, index, values }] }` | `insert({ ..., column })`, then the values | `remove(ids)` |
+| move | `{ kind: "move", columnId, from, to }` | `move(id, from)` | `move(id, to)` |
+
+- The new id of an insert is the first id that the next `columns` sync adds; no new id means no record.
+- Undo and redo skip `onBeforeDeleteColumns`. A rejected undo keeps the entry on its stack.
+- A spare-row insert is a normal data change on the same stack.
+
+## Modes
+
+| Mode | Spare row | Header end, column actions |
+| --- | --- | --- |
+| Client data | sticky or inline | yes |
+| Client pagination | last page only | yes |
+| Server pages, scroll, cursor | inline after the last row is loaded; insert through `onSave` | yes; no request change |
+| `sortMode="server"` | outside the server order; a new row stays last until the next fetch | yes |
+| Controlled `filterState` / `sortState` | unchanged | pruning a removed column emits the change once |
+| Tree, grouping, pivot | none | yes (pivot columns get no action items) |
+
+## Deviations from the issue
+
+- `spareRow: true` sticks (asked for "always visible"); `"inline"` keeps it after the last row only.
+- Server and scroll sources keep the inline rule.
+- `insert` takes `at.column` for undo of remove.
+- `column-select` is a visible change of the header menu.
+- A paste on the spare row grows rows without `enablePasteNewRows`.
+- The "+" is the first Tab stop of the grid, not the stop after the last header cell.
