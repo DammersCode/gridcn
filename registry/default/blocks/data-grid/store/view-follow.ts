@@ -3,6 +3,7 @@ import { selectCell as selectCellPure } from "../selection";
 import { warnDev } from "../is-dev";
 import { clampCursor, rectsKeepColumns, rectsKeepRecords, remapColumnChannel, remapRowChannel } from "./compute";
 import { MAX_HIDDEN_CHECKED_ROWS, carryCheckedRows, hiddenCheckedRowsActive, windowModeActive } from "./hidden-checked-rows";
+import { followRange } from "./follow-range";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
@@ -133,9 +134,10 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
    * a duplicated rowId resolves to the first row with that id. The active cell follows its record and
    * column; a record whose group left moves to the nearest parent group that stays, and only an active cell
    * that finds neither clamps. The row channel follows its records, the
-   * column channel its column ids. A range that now covers other records or columns collapses onto
-   * the followed active cell; a clamp that moves the cursor collapses onto it, and a clamp in place
-   * drops the range, so a row operation never reaches a record nobody selected.
+   * column channel its column ids. A range follows its rows while those left sit next to each other,
+   * and an active cell whose row is gone moves to the nearest one. Otherwise, and when its columns change, the
+   * range collapses onto the followed active cell; a clamp that moves the cursor collapses onto it, and a clamp
+   * in place drops the range, so a row operation never reaches a record nobody selected.
    */
   const followView = (
     s: DataGridStoreState,
@@ -164,15 +166,19 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
           return prevRow !== undefined && nextRow !== undefined && s.getRowId(prevRow, prevDataRow) === getRowId(nextRow, nextDataRow);
         }
       : undefined;
-    const followed = followActiveCell(s, viewIndex, visibleColumns, data, toNextDataRow, sameRecordAt);
+    const editRemap = remapEditing(s, viewIndex, visibleColumns, data, getRowId);
+    const rects = current ? [current.range, ...current.rangeStack] : [];
+    const columnsKept = rectsKeepColumns(rects, s.visibleColumns, visibleColumns);
+    const recordsKept = rectsKeepRecords(rects, s.viewIndex, viewIndex, toNextDataRow, sameRecordAt);
+    const moved = columnsKept && !recordsKept && !editRemap.selection ? followRange(s, { viewIndex, data, toNextDataRow }) : null;
+    const followed = moved ? moved.activeCell : followActiveCell(s, viewIndex, visibleColumns, data, toNextDataRow, sameRecordAt);
     const clamped = followed === undefined ? clampCursor(s, viewIndex.length, visibleColumns.length) : undefined;
     const clampedSelection = clamped?.selection;
-    const editRemap = remapEditing(s, viewIndex, visibleColumns, data, getRowId);
     let base: DataGridStoreState["selection"] = editRemap.selection ?? clampedSelection ?? s.selection;
-    const rects = current ? [current.range, ...current.rangeStack] : [];
-    if (!editRemap.selection && !clampedSelection && current) {
-      const rangeKept =
-        rectsKeepRecords(rects, s.viewIndex, viewIndex, toNextDataRow, sameRecordAt) && rectsKeepColumns(rects, s.visibleColumns, visibleColumns);
+    if (moved) {
+      base = { ...base, current: moved.current };
+    } else if (!editRemap.selection && !clampedSelection && current) {
+      const rangeKept = recordsKept && columnsKept;
       const anchorOnCursor = s.activeCell !== null && current.cell.row === s.activeCell.row && current.cell.col === s.activeCell.col;
       if (!rangeKept) {
         base = followed ? { ...selectCellPure(followed), rows: base.rows, columns: base.columns } : { ...base, current: null };

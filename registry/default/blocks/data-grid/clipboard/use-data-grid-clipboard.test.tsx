@@ -545,6 +545,31 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     ]);
   });
 
+  it("cut clears every copied row when a sort moves the whole range during the write", async () => {
+    let resolveWrite!: () => void;
+    const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));
+    vi.stubGlobal("navigator", { clipboard: { write } });
+    vi.stubGlobal("ClipboardItem", class {});
+    const onDataChange = vi.fn();
+    const data: Row[] = [
+      { id: "1", name: "b" },
+      { id: "2", name: "c" },
+      { id: "3", name: "a" },
+    ];
+    const result = setUpGrid(makeWrapper({ data, onDataChange }));
+    act(() => result.current.actions.extendToAt({ col: 0, row: 1 }));
+
+    await act(async () => {
+      const pending = result.current.clipboard.cut();
+      act(() => result.current.actions.toggleSort("name"));
+      resolveWrite();
+      await pending;
+    });
+
+    const [, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
+    expect(change.ops.map((op) => op.rowId).sort()).toEqual(["1", "2"]);
+  });
+
   it("cut does not delete when the selection is cleared while the write is in flight", async () => {
     let resolveWrite!: () => void;
     const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));

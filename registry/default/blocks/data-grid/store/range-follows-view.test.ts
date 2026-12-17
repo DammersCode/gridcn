@@ -106,3 +106,139 @@ describe("the active cell after a view rebuild", () => {
     expect(store.getState().activeCell).toEqual({ row: 0, col: 1 });
   });
 });
+
+describe("a range after another user changes the rows", () => {
+  const rowsOf = (...ids: string[]): Row[] => ids.map((id) => ({ id, name: `Name ${id}`, note: `Note ${id}` }));
+  const setup = (overrides: Partial<InternalSyncProps> = {}) => {
+    const onSelectionChange = vi.fn();
+    const base = { columns, getRowId: (row: Row) => row.id, onSelectionChange, ...overrides };
+    const store = createDataGridStore({ data: rowsOf("a", "b", "c", "d", "e"), ...base } as InternalSyncProps);
+    const swap = (...ids: string[]) => getInternalActions(store)._syncProps({ data: rowsOf(...ids), ...base } as InternalSyncProps);
+    const select = (from: number, to: number) => {
+      store.getState().actions.selectCellAt({ row: from, col: 0 });
+      store.getState().actions.extendToAt({ row: to, col: 1 });
+    };
+    const ranges = () => {
+      const { current } = store.getState().selection;
+      return current && [current.range, ...current.rangeStack].map(({ y, height }) => [y, height]);
+    };
+    return { store, swap, select, ranges };
+  };
+
+  it.each([
+    { name: "an insert above moves it", next: ["x", "a", "b", "c", "d", "e"], range: [2, 3], cursor: 2 },
+    { name: "an insert below leaves it", next: ["a", "b", "c", "d", "x", "e"], range: [1, 3], cursor: 1 },
+    { name: "a delete above moves it", next: ["b", "c", "d", "e"], range: [0, 3], cursor: 0 },
+    { name: "a delete below leaves it", next: ["a", "b", "c", "d"], range: [1, 3], cursor: 1 },
+    { name: "a delete inside shortens it", next: ["a", "b", "d", "e"], range: [1, 2], cursor: 1 },
+    { name: "a delete of its first row moves the cursor to the next row", next: ["a", "c", "d", "e"], range: [1, 2], cursor: 1 },
+    { name: "a delete above and of its first row does both", next: ["c", "d", "e"], range: [0, 2], cursor: 0 },
+    { name: "an insert inside shrinks it to the cursor", next: ["a", "b", "x", "c", "d", "e"], range: [1, 1], cursor: 1 },
+    { name: "a move that splits it shrinks it to the cursor", next: ["b", "a", "c", "d", "e"], range: [0, 1], cursor: 0 },
+    { name: "a move of the whole block moves it", next: ["a", "e", "b", "c", "d"], range: [2, 3], cursor: 2 },
+  ])("$name", ({ next, range, cursor }) => {
+    const { store, swap, select, ranges } = setup();
+    select(1, 3);
+
+    swap(...next);
+
+    expect(ranges()).toEqual([range]);
+    expect(store.getState().selection.current?.range.width).toBe(range[1] === 1 ? 1 : 2);
+    expect(store.getState().activeCell).toEqual({ row: cursor, col: 0 });
+    expect(store.getState().selection.current?.cell).toEqual({ row: cursor, col: 0 });
+  });
+
+  it("puts the cursor on the row above when the last row of the range held it", () => {
+    const { store, swap, select, ranges } = setup();
+    select(3, 1);
+
+    swap("a", "b", "c", "e");
+
+    expect(ranges()).toEqual([[1, 2]]);
+    expect(store.getState().activeCell).toEqual({ row: 2, col: 0 });
+  });
+
+  it("drops the range when all its rows are gone", () => {
+    const { store, swap, select, ranges } = setup();
+    select(1, 3);
+
+    swap("a", "e");
+
+    expect(ranges()).toBeNull();
+    expect(store.getState().activeCell).toEqual({ row: 1, col: 0 });
+  });
+
+  it("keeps each of several ranges on its rows and drops the split one", () => {
+    const { store, swap, ranges } = setup();
+    const { actions } = store.getState();
+    actions.selectCellAt({ row: 0, col: 0 });
+    actions.extendToAt({ row: 1, col: 0 });
+    actions.pushRangeAt({ row: 3, col: 0 });
+    actions.extendToAt({ row: 4, col: 0 });
+
+    swap("x", "a", "b", "c", "d", "e");
+    expect(ranges()).toEqual([[4, 2], [1, 2]]);
+
+    swap("x", "a", "y", "b", "c", "d", "e");
+    expect(ranges()).toEqual([[5, 2]]);
+  });
+
+  it("shortens to the rows a filter leaves and moves with a sort that keeps them together", () => {
+    const { store, select, ranges } = setup();
+    select(1, 2);
+
+    store.getState().actions.setSortState([{ columnId: "id", direction: "desc" }]);
+    expect(ranges()).toEqual([[2, 2]]);
+    expect(store.getState().activeCell).toEqual({ row: 3, col: 0 });
+
+    store.getState().actions.setFilterState([{ filterId: "f", columnId: "id", operator: "equals", value: "c" }]);
+    expect(ranges()).toEqual([[0, 1]]);
+    expect(store.getState().activeCell).toEqual({ row: 0, col: 0 });
+  });
+
+  it("never takes a row nobody selected: every cell a delete clears was in the range", () => {
+    const { store, swap, select } = setup({ onDataChange: vi.fn() });
+    select(1, 3);
+
+    swap("x", "a", "c", "d", "e");
+    store.getState().actions.deleteSelection();
+
+    expect((store.getState().data as readonly Row[]).filter((row) => row.name === "").map((row) => row.note)).toEqual(["Note c", "Note d"]);
+  });
+
+  it("falls back to the cursor when a row of the range is not loaded", () => {
+    const { store, ranges } = setup();
+    const getRowId = (row: Row) => row.id;
+    const loaded = rowsOf("a", "b", "c", "d", "e");
+    getInternalActions(store)._syncProps({ data: [loaded[0], loaded[1], undefined, loaded[3], loaded[4]], columns, getRowId, totalRowCount: 5 } as unknown as InternalSyncProps);
+    store.getState().actions.selectCellAt({ row: 1, col: 0 });
+    store.getState().actions.extendToAt({ row: 2, col: 0 });
+
+    getInternalActions(store)._syncProps({ data: [...rowsOf("x", "a", "b"), undefined, loaded[3]], columns, getRowId, totalRowCount: 5 } as unknown as InternalSyncProps);
+
+    expect(ranges()).toEqual([[2, 1]]);
+  });
+
+  it("does not report a selection change when the rows of the range stay in place", () => {
+    const onSelectionChange = vi.fn();
+    const { store, swap, select } = setup({ onSelectionChange });
+    select(1, 3);
+    const before = store.getState().selection;
+
+    swap("a", "b", "c", "d", "x");
+
+    expect(store.getState().selection).toBe(before);
+  });
+
+  it("moves a range over 100k rows in well under a second", () => {
+    const store = createDataGridStore({ data: makeRows(100_000), columns, getRowId: (row: Row) => row.id } as InternalSyncProps);
+    store.getState().actions.selectCellAt({ row: 0, col: 0 });
+    store.getState().actions.extendToAt({ row: 99_999, col: 0 });
+
+    const start = performance.now();
+    getInternalActions(store)._syncProps({ data: [{ id: "new", name: "", note: "" }, ...makeRows(100_000)], columns, getRowId: (row: Row) => row.id } as InternalSyncProps);
+
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(store.getState().selection.current?.range).toEqual({ x: 0, y: 1, width: 1, height: 100_000 });
+  });
+});
