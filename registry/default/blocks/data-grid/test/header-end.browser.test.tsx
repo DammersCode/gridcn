@@ -2,7 +2,7 @@ import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { StrictMode } from "react";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, type DataGridColumnActions, type HeaderEndRenderer } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGrid, DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, type DataGridColumnActions, type HeaderEndRenderer } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; city: string };
@@ -141,5 +141,29 @@ describe("renderHeaderEnd", () => {
     const scroller = document.querySelector<HTMLElement>('[role="grid"]')!;
     await vi.waitFor(() => expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth + 1));
     expect(slot().getBoundingClientRect().right).toBeLessThanOrEqual(scroller.getBoundingClientRect().left + scroller.clientWidth + 1);
+  });
+});
+
+describe("the header menu trigger", () => {
+  const opacityOf = (id: string) => {
+    const trigger = document.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${id}"] [data-grid-header-menu-trigger]`)!;
+    trigger.style.transition = "none";
+    return getComputedStyle(trigger).opacity;
+  };
+  const mountMenu = async (alwaysShowHeaderMenu?: boolean) => {
+    await render(
+      <DataGrid data={[{ id: "a", name: "Ada" }]} columns={[{ id: "name", header: "Name", accessorKey: "name" }]} getRowId={(r) => r.id} renderHeaderMenu={({ trigger }) => trigger} {...(alwaysShowHeaderMenu !== undefined && { alwaysShowHeaderMenu })} />,
+    );
+    await vi.waitFor(() => expect(document.querySelector("[data-grid-header-menu-trigger]")).toBeTruthy());
+  };
+
+  it("hides until a hover by default", async () => {
+    await mountMenu();
+    expect(opacityOf("name")).toBe("0");
+  });
+
+  it("stays visible with alwaysShowHeaderMenu", async () => {
+    await mountMenu(true);
+    expect(opacityOf("name")).toBe("1");
   });
 });

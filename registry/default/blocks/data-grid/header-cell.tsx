@@ -93,6 +93,8 @@ export type DataGridHeaderCellProps = {
   onSort: (columnId: string, options: { additive: boolean }) => void;
   /** Optional per-column header menu slot (root `renderHeaderMenu` prop) — renders a ghost chevron trigger when provided. */
   renderHeaderMenu?: HeaderMenuRenderer | undefined;
+  /** Keeps the menu trigger visible without hover or focus. */
+  alwaysShowHeaderMenu?: boolean | undefined;
   /** Optional per-column header filter slot (root `renderHeaderFilter` prop) — rendered for columns that offer a set filter. */
   renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Replaces the cell's contents; see {@link HeaderCellRenderer}. */
@@ -124,6 +126,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
     onSelect,
     onSort,
     renderHeaderMenu,
+    alwaysShowHeaderMenu = false,
     renderHeaderFilter,
     renderHeaderCell,
   } = props;
@@ -223,7 +226,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
               data-grid-header-menu-trigger=""
               tabIndex={viewIsEmpty && !showHeaderFilter ? 0 : -1}
               aria-label={labels.contextMenu.columnMenuAriaLabel(headerLabelText(column))}
-              className={cn("shrink-0 rounded-md p-0.5 text-muted-foreground opacity-0 outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-ring/50 hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100 pointer-coarse:p-1.5 pointer-coarse:opacity-100", !showHeaderFilter && "ms-auto")}
+              className={cn("shrink-0 rounded-md p-0.5 text-muted-foreground opacity-0 outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-ring/50 hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100 pointer-coarse:p-1.5 pointer-coarse:opacity-100", alwaysShowHeaderMenu && "opacity-100", !showHeaderFilter && "ms-auto")}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >

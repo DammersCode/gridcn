@@ -500,7 +500,7 @@ type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootSha
 
 /** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
 function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
-  const { renderHeaderMenu, renderHeaderFilter, renderHeaderEnd, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
+  const { renderHeaderMenu, alwaysShowHeaderMenu = false, renderHeaderFilter, renderHeaderEnd, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
   const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, errorRowCount, direction, labels, rowCount, spareRowCount } = shape;
   const pinnedTopCount = topBandRowCount + errorRowCount;
   const { template } = layout;
@@ -535,6 +535,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       interaction,
       direction,
       renderHeaderMenu,
+      alwaysShowHeaderMenu,
       renderHeaderFilter,
       renderHeaderEnd,
       renderMarker: stableRenderMarker,
@@ -569,6 +570,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       interaction,
       direction,
       renderHeaderMenu,
+      alwaysShowHeaderMenu,
       renderHeaderFilter,
       renderHeaderEnd,
       stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel,

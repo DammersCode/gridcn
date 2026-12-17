@@ -241,6 +241,7 @@ export type DataGridRootContextValue = {
   direction: GridDirection;
   /** Optional per-column header menu slot (ghost chevron trigger); undefined renders nothing. */
   renderHeaderMenu?: HeaderMenuRenderer | undefined;
+  alwaysShowHeaderMenu: boolean;
   /** Optional per-column header filter slot; undefined renders nothing. */
   renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Content of the track after the last column; undefined adds no track. */

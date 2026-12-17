@@ -1,11 +1,11 @@
 import { StrictMode, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DataGridProvider, useDataGridActions, useDataGridInternalActions, useDataGridStore, type DataGridProviderProps } from "../store";
+import { DataGridProvider, useDataGridActions, useDataGridInternalActions, useDataGridStore, type DataGridSyncProps } from "../store";
 import type { ColumnDef } from "../types";
 
 type Row = { id: string; name: string; done: boolean };
-type Props = Partial<DataGridProviderProps<Row>>;
+type Props = Partial<DataGridSyncProps<Row>>;
 
 const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "name", header: "Name", accessorKey: "name" },

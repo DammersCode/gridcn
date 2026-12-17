@@ -79,6 +79,7 @@ type DataGridSpareRowProps = {
 
 /** The empty row after the last row: typing, paste or fill into it creates a row through `createRow`. */
 export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, renderedColumns, layout, template, rowHeight, top, ariaRowIndex }: DataGridSpareRowProps): ReactNode {
+  const storeApi = useDataGridRawStore();
   const labels = useDataGridLabels().spareRow;
   const activeCol = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.row === s.viewIndex.length ? s.activeCell.col : -1));
   const editing = useDataGridStore((s) => (s.editing !== null && s.spareDraft !== null && s.editing.rowId === s.spareDraft.rowId ? s.editing : null));
@@ -101,6 +102,13 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
       transform: "translate3d(calc(var(--grid-dir, -1) * var(--grid-scroll-left, 0px)), 0, 0)",
     }),
   };
+  const focusFirstCell = () => {
+    if (placeholderCol === -1) return;
+    const { actions, viewIndex, scrollToCellImpl } = storeApi.getState();
+    const cell = { row: viewIndex.length, col: placeholderCol };
+    actions.selectCellAt(cell);
+    scrollToCellImpl?.(cell);
+  };
   const plus = <Plus aria-hidden="true" className="size-3.5 shrink-0" />;
   return (
     <div role="rowgroup" data-grid-spare-row-layer={placement} style={style} className={cn(placement === "sticky" && "bg-background")}>
@@ -109,7 +117,8 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
           <div
             role="gridcell"
             data-grid-marker-cell=""
-            className={cn("flex items-center justify-center border-b border-border bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-background))]", COLUMN_BORDER)}
+            onClick={focusFirstCell}
+            className={cn("flex cursor-pointer items-center justify-center border-b border-border bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-background))]", COLUMN_BORDER)}
             style={{ gridColumnStart: 1, position: "relative", insetInlineStart: "var(--grid-scroll-left, 0px)", zIndex: GRID_LAYER.markerCell }}
           >
             {plus}

@@ -14,13 +14,14 @@ const columns = [
 
 const makeRows = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `Name ${i}`, city: "Oslo" }));
 
-function Host({ start, spareRow = true, changes }: { start: Row[]; spareRow?: boolean; changes: DataChange<Row>[] }) {
+function Host({ start, spareRow = true, changes, markers = false }: { start: Row[]; spareRow?: boolean; changes: DataChange<Row>[]; markers?: boolean }) {
   const [data, setData] = useState<readonly Row[]>(start);
   let next = 0;
   return (
     <DataGridProvider
       data={data}
-      columns={columns}
+      columns={markers ? [{ ...columns[0]!, readOnly: true }, columns[1]!] : columns}
+      rowMarkers={markers ? "both" : "none"}
       getRowId={(r) => r.id}
       spareRow={spareRow}
       createRow={() => ({ id: `new${data.length}-${next++}`, name: "", city: "" })}
@@ -42,11 +43,11 @@ const spareCell = (col: number) => spare()?.querySelectorAll<HTMLElement>('[role
 const dataRows = () => document.querySelectorAll('[data-grid-rows-canvas] [role="row"]:not([data-spare-row])');
 const cellOf = (row: number, col: number) => document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${row + 2}"] [role="gridcell"][aria-colindex="${col + 1}"]`);
 
-async function mount(rows: number, spareRow = true) {
+async function mount(rows: number, spareRow = true, markers = false) {
   const changes: DataChange<Row>[] = [];
   await render(
     <StrictMode>
-      <Host start={makeRows(rows)} spareRow={spareRow} changes={changes} />
+      <Host start={makeRows(rows)} spareRow={spareRow} changes={changes} markers={markers} />
     </StrictMode>,
   );
   await vi.waitFor(() => expect(cellOf(0, 0)).toBeTruthy());
@@ -61,6 +62,19 @@ describe("the spare row", () => {
     expect(row.textContent).toContain("New row: type or paste");
     const last = cellOf(2, 0)!.getBoundingClientRect();
     expect(Math.abs(row.getBoundingClientRect().top - last.bottom)).toBeLessThan(1.5);
+  });
+
+  it("a click or tap on its + puts the cursor on the first editable cell, ready to type", async () => {
+    const changes = await mount(3, true, true);
+    const marker = spare()!.querySelector<HTMLElement>("[data-grid-marker-cell]")!;
+    await userEvent.click(marker);
+    await vi.waitFor(() => expect(document.activeElement).toBe(spareCell(1)));
+    expect(changes).toHaveLength(0);
+
+    await userEvent.keyboard("Rome{Enter}");
+
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", row: { city: "Rome" } }]);
   });
 
   it("renders nothing without spareRow", async () => {

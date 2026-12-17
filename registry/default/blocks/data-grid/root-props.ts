@@ -107,6 +107,8 @@ export type DataGridRootProps<TData = unknown> = {
    * intended renderer, reusing the same items as the header right-click menu.
    */
   renderHeaderMenu?: HeaderMenuRenderer | undefined;
+  /** Shows the `renderHeaderMenu` triggers at all times, not only on hover, focus, or a touch device. Default `false`. */
+  alwaysShowHeaderMenu?: boolean | undefined;
   /**
    * Per-column header filter slot: rendered inline-end in each header cell, only for columns that offer a
    * set filter (`isAnyOf` or `isNoneOf`) and are not `filterable: false`. The toolbar add-on's
@@ -161,6 +163,7 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "onRetry",
   "errorState",
   "renderHeaderMenu",
+  "alwaysShowHeaderMenu",
   "renderHeaderFilter",
   "renderMarker",
   "renderMarkerHeader",

@@ -64,7 +64,7 @@ export type DataGridHeaderProps = {
  * count (chosen over shifting every data cell's aria-colindex by one).
  */
 export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderProps): ReactNode {
-  const { columns, renderedColumns, template, layout, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, interaction, direction, renderHeaderMenu, renderHeaderFilter, renderHeaderEnd } =
+  const { columns, renderedColumns, template, layout, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, interaction, direction, renderHeaderMenu, alwaysShowHeaderMenu, renderHeaderFilter, renderHeaderEnd } =
     useDataGridRootContext();
   const rowMarkers = useDataGridRowMarkers();
   const actions = useDataGridActions();
@@ -194,6 +194,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       onSelect={interaction.onHeaderPointerDown}
       onSort={actions.toggleSort}
       renderHeaderMenu={renderHeaderMenu}
+      alwaysShowHeaderMenu={alwaysShowHeaderMenu}
       renderHeaderFilter={renderHeaderFilter}
       renderHeaderCell={renderHeaderCell}
     />
