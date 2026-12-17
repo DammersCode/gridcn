@@ -73,6 +73,7 @@ function RowOpsGrid() {
       getRowId={(row) => row.id}
       createRow={() => ({ id: crypto.randomUUID(), name: "New row" })}
       duplicateRow={(row) => ({ ...row, id: crypto.randomUUID() })}
+      enableRowDelete
       onDataChange={(_, change) => console.log(change.source, change.ops)}
     >
       <DeleteButton />

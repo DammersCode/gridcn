@@ -92,6 +92,7 @@ export default function DataGridRowActionResultsDemo(): ReactNode {
         defaultData={initialRows}
         columns={columns}
         readOnly={readOnly}
+        enableRowDelete
         onBeforeDeleteRows={onBeforeDeleteRows}
         gateTimeoutMs={{ onBeforeDeleteRows: GATE_TIMEOUT_MS }}
         onRowActionSkipped={({ action, reason }) => record(`onRowActionSkipped: ${action}, "${reason}"`)}

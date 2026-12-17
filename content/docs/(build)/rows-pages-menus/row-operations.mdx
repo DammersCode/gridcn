@@ -104,9 +104,7 @@ Remap or remove these keys in `keymap`, as [Shortcut remapping](/docs/selection-
 
 ## Confirm a delete
 
-`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds a `signal` that aborts when the grid turns `readOnly`, the rows change, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once.
-
-A bulk delete button calls `deleteRows`, so this check runs too. [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) builds the bar.
+`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds a `signal` that aborts when the grid turns `readOnly`, the rows change, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once. A [bulk delete button](/docs/recipes-custom-code/run-bulk-actions) calls `deleteRows`, so the check runs too.
 
 This sample resolves a promise from the buttons of a dialog:
 
@@ -128,7 +126,6 @@ type Ask = { count: number; answer: (ok: boolean) => void };
 const columns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name" },
 ]);
-
 const rows: Row[] = [{ id: "1", name: "Ada" }];
 
 function GridWithConfirm() {
@@ -149,6 +146,7 @@ function GridWithConfirm() {
       <DataGrid aria-label="Rows"
         defaultData={rows}
         columns={columns}
+        enableRowDelete
         onBeforeDeleteRows={confirmDelete}
       />
       <Dialog
