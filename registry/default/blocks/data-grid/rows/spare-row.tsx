@@ -48,10 +48,12 @@ function SpareCell({ column, index, colOffset, active, placeholder }: SpareCellP
       data-pinned={column.pin || undefined}
       data-active={active || undefined}
       className={cn(
-        "relative flex items-center overflow-hidden border-b border-border px-2 outline-none",
+        "relative flex items-center border-b border-border px-2 outline-none",
+        placeholder ? "overflow-visible" : "overflow-hidden",
         COLUMN_BORDER,
         column.pin && "bg-background",
-        active && "ring-2 ring-inset ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]",
+        // the ring sits on a layer above the overflowing placeholder
+        active && "after:pointer-events-none after:absolute after:inset-0 after:z-2 after:ring-2 after:ring-inset after:ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]",
       )}
       style={style}
       onPointerDown={onPointerDown}
@@ -137,7 +139,8 @@ export function DataGridSpareRow({ placement, renderedColumns, layout, template,
               active={index === activeCol}
               placeholder={
                 index === placeholderCol && editing === null ? (
-                  <span className="flex min-w-0 items-center gap-1.5 truncate">
+                  // runs on over the empty spare cells like spreadsheet overflow text, above their borders
+                  <span className="pointer-events-none absolute inset-y-px start-2 z-1 flex items-center gap-1.5 whitespace-nowrap bg-background pe-1">
                     {layout.markerWidth === 0 && plus}
                     {labels.placeholder}
                   </span>

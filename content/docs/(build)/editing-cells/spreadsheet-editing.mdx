@@ -54,6 +54,8 @@ The grid shows no spare row without `createRow` or on a read-only grid. A groupe
 
 With `useDataGridServerRows`, the spare row shows after the last row of the result once the grid loads that row. In page mode, only the last page has it. In scroll mode, the spare row is always inline, because the grid does not know the bottom of the result before it loads it. A row made from it reaches `onSave` as an `insert` operation. If the server refuses the insert, the grid removes the row and the spare row stays.
 
+<ComponentPreview name="data-grid-spreadsheet-server-demo" />
+
 ## Add a column from the header [#header-end]
 
 `renderHeaderEnd` renders one track after the last column. The track has no cells in the body, and copy, export, filters, the sort list, the columns menu, find, and autosize do not see it. `ctx.addColumn` exists when `columnActions.insert` exists:

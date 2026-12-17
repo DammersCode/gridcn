@@ -46,6 +46,7 @@ const EXAMPLES = {
   "data-grid-actions-demo": dynamic(() => import("@/registry/default/examples/data-grid-actions-demo")),
   "data-grid-row-ops-demo": dynamic(() => import("@/registry/default/examples/data-grid-row-ops-demo")),
   "data-grid-spreadsheet-demo": dynamic(() => import("@/registry/default/examples/data-grid-spreadsheet-demo")),
+  "data-grid-spreadsheet-server-demo": dynamic(() => import("@/registry/default/examples/data-grid-spreadsheet-server-demo")),
   "data-grid-large-data-demo": dynamic(() => import("@/registry/default/examples/data-grid-large-data-demo")),
   "data-grid-performance-demo": dynamic(() => import("@/registry/default/examples/data-grid-performance-demo")),
   "data-grid-pinned-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-pinned-rows-demo")),
