@@ -161,6 +161,24 @@ describe("a checkbox on the spare row", () => {
     expect(dataRows()).toHaveLength(2);
   });
 
+  it("a double tap checks the box of one new row, also when the browser sends a dblclick after it", async () => {
+    const changes = await mountTasks();
+    const cell = spareCell(1)!;
+    const box = cell.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, clientX: box.right - 4, clientY: box.top + 4 };
+    const touch = (target: Element | Document, type: string) => target.dispatchEvent(new PointerEvent(type, { ...at, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 }));
+    for (const detail of [1, 2]) {
+      touch(cell, "pointerdown");
+      touch(document, "pointerup");
+      cell.dispatchEvent(new MouseEvent("click", { ...at, detail }));
+    }
+    cell.dispatchEvent(new MouseEvent("dblclick", { ...at, detail: 2 }));
+    await vi.waitFor(() => expect(changes.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", row: { id: "t1", done: true } }]);
+  });
+
   it("a double click checks the box of a new row", async () => {
     const changes = await mountTasks();
     await userEvent.dblClick(spareCell(1)!);

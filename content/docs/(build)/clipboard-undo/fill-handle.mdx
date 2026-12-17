@@ -103,7 +103,7 @@ Pass these options to `useDataGridFill`. Each is optional:
 
 `processFill` runs on drag release and on both keyboard commands, before the grid applies the fill. It returns the text grid to write, or `false` to cancel the fill. The grid parses the returned text with the `fromText` of each column and validates it, like a paste. After `false`, a throw, or a rejection, the grid writes nothing and the selection does not expand.
 
-A promise holds the fill as the `processFill` gate. When it resolves, the selection expands and the cells write. A newer fill, `readOnly`, or a changed row set drops the answer. `useDataGridGatePending` and `gateTimeoutMs` cover the gate.
+A promise holds the fill as the `processFill` gate. Then the selection expands and the cells write. A newer fill, `readOnly`, or a changed set or order of rows or columns drops the answer. `useDataGridGatePending` and `gateTimeoutMs` cover the gate.
 
 This option cancels fills taller than 100 rows:
 

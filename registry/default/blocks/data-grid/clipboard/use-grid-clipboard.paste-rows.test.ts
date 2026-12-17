@@ -53,6 +53,16 @@ describe("paste past the last row", () => {
     expect(store.getState().data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "a2", "v", "w"]);
   });
 
+  it("selects inside the page after a paste into the spare row that is taller than a page", () => {
+    const { store } = setup({ spareRow: true, defaultPageSize: 3 });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "p\nq\nr\ns\nt", undefined, store);
+    const s = store.getState();
+    expect(s.data).toHaveLength(8);
+    expect(s).toMatchObject({ page: 2, activeCell: { row: 0, col: 0 } });
+    expect(s.selection.current?.range).toEqual({ x: 0, y: 0, width: 1, height: 3 });
+  });
+
   it("undoes the whole paste from the inverted change", () => {
     const { store, changes } = setup();
     store.getState().actions.selectCellAt({ col: 0, row: 2 });

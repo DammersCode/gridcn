@@ -51,7 +51,7 @@ const labels: DeepPartialLabels = {
 
 The merge goes through plain objects key by key. A function, an array, or a string that you set replaces the default as a whole.
 
-Setting `toolbar.searchPlaceholder` leaves every other `toolbar` string and every other group in English. A key that you set to `undefined` keeps the default.
+A key that you set to `undefined` keeps the default.
 
 ### Reading effective labels
 
@@ -78,6 +78,9 @@ function ClearFiltersButton() {
 | `contextMenu` | cut, copy, paste, row items, sort, pin, hide, autosize | `data-grid-context-menu` |
 | `keybindings` | shortcuts dialog and action names | `data-grid-keybindings` |
 | `markers` | select-all, row checkboxes, reorder handle and announcements | core |
+| `spareRow` | the placeholder and the row name | core |
+| `headerEnd` | the name of the "Add column" control | core |
+| `columnActions` | column menu items, the rename input, the error message | core, `data-grid-context-menu` |
 | `grouping` | group row text, toggle names, menu items, announcements | core |
 | `detail` | detail row toggle names, the detail cell name | core |
 | `pivot` | generated column headers, pivot menu items, the pivot column in the sort list | core |
@@ -210,7 +213,7 @@ export function LocaleGrid({ locale }: { locale: keyof typeof TRANSLATIONS }) {
 }
 ```
 
-Without `direction`, the grid reads the direction it inherits from the page at mount, and again when a `dir` attribute in the document changes. A grid inside `<html dir="rtl">` is right-to-left with no prop. Pass `direction` to force one direction. With server rendering, pass `direction`: the server HTML is left-to-right until the grid mounts. See [Server rendering](/docs/support-upgrades/server-rendering#hydration-rules).
+Without `direction`, the grid reads the direction it inherits from the page at mount, and again when a `dir` attribute in the document changes. Pass `direction` to force one direction. With server rendering, pass `direction`: the server HTML is left-to-right until the grid mounts. See [Server rendering](/docs/support-upgrades/server-rendering#hydration-rules).
 
 ### What mirrors [#what-mirrors]
 
@@ -226,7 +229,7 @@ Direction mirrors the column order, pinned zones, row marker column, pin shadows
 `DataGridRoot` sets `dir` on the grid element and wraps its subtree in the direction provider of Base UI. Menus, popovers, and dialogs of the add-ons then place and navigate correctly. Portaled content that you render yourself, outside the grid, needs `dir` passed to it.
 
 <Callout type="warn" title="Set dir on the document too">
-  The grid element carries its own `dir`. The page around it does not. Set `dir="rtl"` on `<html>` or on a layout wrapper so the rest of the page mirrors with the grid.
+  The grid sets `dir` only on its own element. Set `dir="rtl"` on `<html>` or on a layout wrapper so the rest of the page mirrors with the grid.
 </Callout>
 
 ## Related

@@ -15,7 +15,7 @@ export const GRID_ATTR = {
   spareRow: "data-spare-row",
   /** header.tsx: present (`""`) on the `renderHeaderEnd` track. */
   headerEnd: "data-grid-header-end",
-  /** header-cell.tsx: present (`""`) on the title of a string header; a double-click on it renames the column. */
+  /** header-cell.tsx: present (`""`) on the title of a string header while `columnActions.rename` is set; a double-click on it renames the column. */
   headerTitle: "data-grid-header-title",
   /** columns/column-rename.tsx: present (`""`) on the inline rename input of a header. */
   headerRenameInput: "data-grid-header-rename",

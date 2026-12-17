@@ -154,7 +154,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * `true` keeps it at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
    * It is not part of `data`: counts, selection, copy, export, find and row actions leave it out.
    * It needs `createRow` and does not show on a read-only, grouped, tree or pivot grid, or while every matching row is checked.
-   * With client pages, only the last page has it; a row typed on a full last page opens the next page.
+   * With client pages, only the last page has it. Without a sort or filter, a typed row or a paste into it on a full last page opens the next page.
    * `useDataGridServerRows` shows it after the last row once that row is loaded. If you fetch the pages yourself, pass it only on the last page.
    */
   spareRow?: boolean | "inline" | undefined;
@@ -208,7 +208,7 @@ export type DataGridSyncProps<TData = unknown> = {
   onRowActionSkipped?: ((ctx: { action: RowActionName; reason: RowActionSkipReason; count?: number | undefined }) => void) | undefined;
   /**
    * Fires once for every async gate the grid stopped waiting for, with the gate's name and why: `"timeout"` (see `gateTimeoutMs`),
-   * `"changed"` (the rows, the checked rows, or `readOnly` changed, the active cell moved during `onBeforeEditStart`, or an edit started during `processPaste`), `"superseded"` (a newer run replaced it), `"cancelled"` (the user pressed Escape), or `"reset"`.
+   * `"changed"` (the rows, the checked rows, or `readOnly` changed, the active cell moved during `onBeforeEditStart` or `createRow` of the spare row, or an edit started during `processPaste`), `"superseded"` (a newer run replaced it), `"cancelled"` (the user pressed Escape), or `"reset"`.
    */
   onGateAborted?: ((ctx: { gate: GateName; reason: GateAbortReason }) => void) | undefined;
   /**

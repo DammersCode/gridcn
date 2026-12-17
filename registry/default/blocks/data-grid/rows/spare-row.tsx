@@ -26,14 +26,17 @@ function SpareCell({ column, index, colOffset, active, placeholder }: SpareCellP
   const { interaction } = useDataGridCellContext();
   const cellRef = useRef<HTMLDivElement | null>(null);
   const coordNow = () => ({ row: storeApi.getState().viewIndex.length, col: index });
+  const pressedRowRef = useRef<number | null>(null);
   useCellFocus(cellRef, { isActive: active, isEditing: false, errorMessage: null });
   // A mouse press moves the cursor and never arms a range drag: the row holds no data yet.
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
+    pressedRowRef.current = coordNow().row;
     if (event.pointerType === "touch") interaction.onCellPointerDown(coordNow(), event);
     else if (event.button === 0) storeApi.getState().actions.selectCellAt(coordNow());
   };
-  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => interaction.onCellDoubleClick(coordNow(), event);
+  // a double tap can have added its row before the browser's `dblclick` arrives
+  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => interaction.onCellDoubleClick({ row: pressedRowRef.current ?? coordNow().row, col: index }, event);
   const style: CSSProperties = { gridColumnStart: index + colOffset, ...pinnedInsetStyle(column.pin, index), zIndex: cellLayer(Boolean(column.pin), active) };
   return (
     <div

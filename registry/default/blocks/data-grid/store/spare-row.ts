@@ -154,7 +154,7 @@ export function commitSpareActivation(env: WriteEnv, coord: ViewCoord, value: un
   return true;
 }
 
-/** Commits the edit of the spare row: one change whose one `insert` in `ops` carries the typed value. An unchanged value drops the draft. */
+/** Commits the edit of the spare row: one change whose one `insert` in `ops` carries the typed value. An empty or unchanged value drops the draft. */
 export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: number; dy: number } | undefined, { verdict, untouched = false }: CommitOptions = {}): void {
   const { get, set, ctx, endEditSession } = env;
   const s = get();

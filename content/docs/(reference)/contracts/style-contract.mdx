@@ -6,7 +6,7 @@ type: reference
 aliases: ["css variables", "theme tokens", "data attributes", "dom attributes"]
 ---
 
-The grid paints with your shadcn theme tokens and exposes state as data attributes. Tokens, CSS variables, and data attributes are the contract.
+The contract is the theme tokens, CSS variables, and data attributes.
 
 ## Theme tokens [#theme-tokens]
 
@@ -26,7 +26,7 @@ Every grid color is a shadcn token, so the grid follows your theme in light and 
 
 ## CSS variables [#css-variables]
 
-Set a variable on the grid or on any ancestor.
+Set a variable on the grid or any ancestor.
 
 | Variable | Effect | Default |
 |---|---|---|
@@ -109,7 +109,7 @@ Use these in CSS or with the Tailwind `data-[attr]:` variant.
 | `data-row-stale` | Row | A push changed the row in a column that the server sort or filter reads. The mark goes when the server sends the row again |
 | `data-gate-pending` | Root | The names of the async gates whose promise is pending, separated by spaces |
 
-Range, row, and column selection draw as overlays, not cell attributes, so a selection change does not re-render a cell. These rules style a cell by its state:
+Range, row, and column selection draw as overlays, not cell attributes. These rules style a cell by its state:
 
 ```css
 :is([role="grid"], [role="treegrid"]) [data-readonly] {
@@ -122,10 +122,10 @@ Range, row, and column selection draw as overlays, not cell attributes, so a sel
 
 ## Structural attributes [#structural-attributes]
 
-Each structural element carries one attribute for targeting:
+Each structural element carries one attribute:
 
 - Layers: `data-grid-header-layer`, `data-grid-rows-canvas`, `data-grid-selection-overlay`, `data-grid-active-cell-overlay`
-- Header: `data-grid-resize-handle`, `data-grid-header-menu-trigger`, `data-grid-column-reorder-handle`, `data-grid-header-filter-slot`, `data-grid-header-filter-trigger`, `data-grid-header-filter-popup`, `data-grid-header-menu-popup`, `data-grid-header-dropdown`, `data-grid-sort-indicator` (`"asc"` or `"desc"`)
+- Header: `data-grid-header-end`, `data-grid-resize-handle`, `data-grid-header-menu-trigger`, `data-grid-column-reorder-handle`, `data-grid-header-filter-slot`, `data-grid-header-filter-trigger`, `data-grid-header-filter-popup`, `data-grid-header-menu-popup`, `data-grid-header-dropdown`, `data-grid-sort-indicator` (`"asc"` or `"desc"`)
 - Drag: `data-grid-drop-indicator` (header, rows, sort list, filter menu) with `data-edge`
 - Touch: `data-grid-selection-handle` (`"start"` or `"end"`)
 - Row markers: `data-grid-marker-header`, `data-grid-marker-cell`, `data-grid-marker-number`, `data-grid-marker-checkbox`, `data-grid-reorder-handle`
@@ -133,12 +133,12 @@ Each structural element carries one attribute for targeting:
 - Loading and empty: `data-grid-loading-skeleton`, `data-grid-loading-bar`, `data-grid-loading-state`, `data-grid-empty-state`
 - Editors: `data-grid-cell-editor` on the portaled content of a cell editor
 - Root: `data-grid-unbounded` after the viewport held more rows than the render cap
-- Rows: `data-grid-group-toggle`, `data-grid-tree-toggle`, `data-grid-detail-toggle`, `data-grid-detail` on an open detail row, and `data-grid-detail-panel` in it
+- Rows: `data-spare-row`, `data-grid-group-toggle`, `data-grid-tree-toggle`, `data-grid-detail-toggle`, `data-grid-detail` on an open detail row, and `data-grid-detail-panel` in it
 - Cells: `data-grid-checkbox` on the box of a checkbox cell
 - Add-ons: `data-grid-fill-preview`, `data-grid-fill-handle`, `data-grid-presence-overlay`, `data-grid-presence-label`, `data-grid-pinned-row-band`, `data-grid-pinned-row-index`, `data-grid-context-menu`, `data-grid-pagination`, `data-grid-comment-marker` (with `data-unresolved` while a comment is unresolved), `data-grid-comments-popup`, `data-grid-find-replace-panel`
 - Toolbar: `data-grid-toolbar`, `data-grid-columns-menu`, `data-grid-search`, `data-grid-search-count`, `data-grid-filter-menu`, `data-grid-filter-count`, `data-grid-filter-row`, `data-grid-sort-list`, `data-grid-sort-row`, `data-grid-sort-count`
 
-A press on an outside element with `data-grid-keep-selection` keeps the cell range. See [Checked rows](/docs/selection-shortcuts/checked-rows). `data-grid-instance`, `data-grid-settled`, `data-grid-keyboard-open`, and `data-grid-keep-focus` are internal and can change in any release.
+A press on an outside element with `data-grid-keep-selection` keeps the cell range. See [Checked rows](/docs/selection-shortcuts/checked-rows). `data-grid-instance`, `data-grid-settled`, `data-grid-keyboard-open`, `data-grid-keep-focus`, `data-grid-spare-row-layer`, `data-grid-header-title`, and `data-grid-header-rename` are internal and can change in any release.
 
 ## Related
 

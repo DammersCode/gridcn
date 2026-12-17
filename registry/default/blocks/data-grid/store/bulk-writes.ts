@@ -146,12 +146,14 @@ function updatedRect(s: DataGridStoreState, updates: readonly CellUpdate[]): Pic
   };
 }
 
-/** `rect` moved by `by` rows, for a paste whose rows show on the next page. */
-function shiftedRect({ selection, activeCell }: ReturnType<typeof updatedRect>, by: number): ReturnType<typeof updatedRect> {
+/** `rect` moved by `by` rows and cut to the `rows` of the view, for a paste whose rows show on the next page or run past it. */
+function shiftedRect({ selection, activeCell }: ReturnType<typeof updatedRect>, by: number, rows: number): ReturnType<typeof updatedRect> {
   const { current } = selection;
   if (!current || !activeCell) return { selection, activeCell };
   const cell = { col: activeCell.col, row: activeCell.row + by };
-  return { selection: { ...selection, current: { ...current, cell, range: { ...current.range, y: current.range.y + by } } }, activeCell: cell };
+  const y = current.range.y + by;
+  const height = Math.max(1, Math.min(current.range.height, rows - y));
+  return { selection: { ...selection, current: { ...current, cell, range: { ...current.range, y, height } } }, activeCell: cell };
 }
 
 /** The write batch of `updates`, over the grid grown by `appended` rows when a paste appends them. */
@@ -182,15 +184,16 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   const rect = updatedRect(s, updates);
   const turned = grown && source === "paste" ? turnedPage(s, rect.activeCell?.row ?? 0) : null;
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
-  const cursor = "page" in page ? { ...page, ...shiftedRect(rect, -s.viewIndex.length) } : rect;
+  // rows grown at the spare row stay last, like a typed one
+  const grownView = grown && (viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData));
+  const cursor = grownView ? { ...page, ...shiftedRect(rect, "page" in page ? -s.viewIndex.length : 0, grownView.viewIndex.length) } : rect;
   writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
     set(withRenames(s, renames, withChecks(s, {
       data: batch.nextData,
       cellErrors,
       ...cursor,
       treeChecks: renames.state.treeChecks ?? s.treeChecks,
-      // rows grown at the spare row stay last, like a typed one
-      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...(viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData)) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
+      ...(grownView ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...grownView } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
     }, (next) => dropShownChecks(next, s)))),
   );
   if (turned !== null) emitAfterWrites(ctx, ["onPageChange", () => s.onPageChange?.(turned)]);

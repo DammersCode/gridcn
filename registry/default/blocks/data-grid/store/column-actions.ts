@@ -132,7 +132,7 @@ function restoreColumnValues(kit: StoreKit, entry: RemovedColumns[number], colum
   if (ops.length > 0) s.actions.commitChange({ ops, source: "history" });
 }
 
-/** How long an undo of a multi-column remove waits for one column to show before it stops. */
+/** How long an undo of a multi-column remove waits for each column but the last to show before it stops. */
 const COLUMN_SHOW_MS = 5000;
 
 /** How a replay ended: `"unavailable"` when the grid has no callback for it, so it can never run. */
@@ -205,7 +205,7 @@ function columnsAfterMove(current: readonly string[], members: readonly string[]
   return [...rest.slice(0, at), ...order.filter((id) => moving.has(id)), ...rest.slice(at)];
 }
 
-/** Calls `columnActions.move` for a header drag, the menu, or a key: one call for a column, one per displaced column for a group block. `toIndex` is an index in `columns`, pinned and hidden columns included. */
+/** Calls `columnActions.move` for a header drag, the menu, or a key: one call for a column, one per column of a group block that changes its place. `toIndex` is an index in `columns`, pinned and hidden columns included. */
 export function requestColumnMoves(kit: StoreKit, movedId: string, order: readonly string[]): void {
   const s = kit.get();
   const move = s.columnActions?.move;

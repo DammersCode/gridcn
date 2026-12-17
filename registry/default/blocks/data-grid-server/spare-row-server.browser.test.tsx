@@ -31,8 +31,11 @@ describe("the spare row of a scroll source", () => {
     await expect.poll(() => container.querySelector("[role=row][aria-rowindex='2']")?.textContent).toContain("Person 0");
     expect(container.querySelector("[data-spare-row]")).toBeNull();
     const scroller = container.querySelector<HTMLElement>("[role=grid]")!;
-    scroller.scrollTop = scroller.scrollHeight;
-    await expect.poll(() => container.querySelector("[data-spare-row]"), { timeout: 5000 }).not.toBeNull();
+    const atEnd = () => {
+      scroller.scrollTop = scroller.scrollHeight;
+      return container.querySelector("[data-spare-row]");
+    };
+    await expect.poll(atEnd, { timeout: 5000 }).not.toBeNull();
     await expect.poll(() => container.textContent).toContain(`Person ${COUNT - 1}`);
     const spare = container.querySelector<HTMLElement>("[data-spare-row]")!;
     const last = [...container.querySelectorAll<HTMLElement>("[role=row]")].find((row) => row.textContent?.includes(`Person ${COUNT - 1}`))!;

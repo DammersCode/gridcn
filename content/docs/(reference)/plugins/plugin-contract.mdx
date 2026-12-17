@@ -49,7 +49,7 @@ The grid calls `onDataChange(next, change, ctx)` after the store write, your `on
 
 ### onColumnAction [#oncolumnaction]
 
-The grid calls `onColumnAction(record, ctx)` after a `columnActions` callback applied a column change. `record` is a `ColumnActionRecord`. An `insert` holds the new `columnId`, and a `rename` holds `title` and `prev`. A `remove` holds each column, its index, and its loaded cell values. A `move` holds `from` and `to`.
+The grid calls `onColumnAction(record, ctx)` after a `columnActions` callback applied a column change. `record` is a `ColumnActionRecord`. An `insert` holds the new `columnId` and its definition in `at.column`. A `rename` holds `title` and `prev`. A `remove` holds each column, its index, and its loaded cell values. A `move` holds `from` and `to`.
 
 An insert reports once the next `columns` adds the new column. Undo and redo report nothing. The throw of an observer goes to `reportError`. See [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#column-actions).
 
