@@ -14,6 +14,7 @@ Each row is a callback prop of the grid. Add-on callbacks are on [Options A to Z
 | Callback | Purpose | Page |
 | --- | --- | --- |
 | `onActiveCellChange` | The active cell becomes a different cell, or clears. | [Selection and cell events](/docs/events-state/selection-cell-events#onactivecellchange) |
+| `onBeforeDeleteColumns` | Confirms a column delete before `columnActions.remove` runs. `false`, or a promise of `false`, cancels it. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `onBeforeDeleteRows` | Runs before a row delete and can cancel it. | [Data change events](/docs/events-state/data-change-events#onbeforedeleterows) |
 | `onBeforeEditStart` | An editor is about to open. | [Edit and validation events](/docs/events-state/edit-validation-events#onbeforeeditstart) |
 | `onCellClick` | A click lands on a cell. | [Selection and cell events](/docs/events-state/selection-cell-events#oncellclick) |

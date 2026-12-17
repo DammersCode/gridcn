@@ -20,6 +20,7 @@ export type GridErrorCode =
   | "aggregate-failed"
   | "filter-values-load-failed"
   | "paste-resolve-failed"
+  | "column-action-failed"
   | (string & {});
 
 /** What the grid's `onError` receives for one failed operation: a load, a save, or an add-on request. */

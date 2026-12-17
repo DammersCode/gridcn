@@ -24,7 +24,7 @@ import { DataGridBody } from "./body";
 
 /** Public entry point — the only module consumers/docs import from. */
 export { DataGridRoot } from "./root";
-export type { DataGridRootProps, EmptyStateReason, EmptyStateRenderer, LoadingStateReason, LoadingStateRenderer, ErrorStateContext, ErrorStateRenderer } from "./root-props";
+export type { DataGridRootProps, EmptyStateReason, EmptyStateRenderer, HeaderEndRenderer, LoadingStateReason, LoadingStateRenderer, ErrorStateContext, ErrorStateRenderer } from "./root-props";
 export type { GridErrorCode, GridErrorEvent } from "./store/grid-error";
 export type { DataGridDetailFeature, DataGridTreeFeature } from "./store/feature-slots";
 export { DataGridHeader, type DataGridHeaderProps, type HeaderCellRenderCtx, type HeaderCellRenderer } from "./header";
@@ -115,6 +115,8 @@ export {
   useDataGridPendingSaveCount,
   useDataGridGatePending,
   type DataGridSyncProps,
+  type DataGridColumnActions,
+  type ColumnInsertAt,
   type DataGridSelectedRows,
   type RowSaveStatus,
   type GateContext,

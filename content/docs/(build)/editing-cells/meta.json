@@ -8,6 +8,7 @@
     "cancel-async-gates",
     "display-override",
     "edit-rows-forms",
+    "spreadsheet-editing",
     "lock-cells-role"
   ]
 }

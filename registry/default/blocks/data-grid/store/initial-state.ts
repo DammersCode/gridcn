@@ -98,6 +98,7 @@ export function initialStoreState(scope: StoreScope): Omit<DataGridStoreState, "
     // Seeded from the sync props so SSR and the first client paint already see them.
     readOnly: Boolean(init.readOnly),
     serverHeld: Boolean(init.serverHeld),
+    atResultEnd: init.atResultEnd ?? true,
     locale: seed.locale,
     labels: seed.labels,
     rowMoveAnnouncement: "",

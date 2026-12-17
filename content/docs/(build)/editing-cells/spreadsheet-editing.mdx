@@ -1,0 +1,112 @@
+---
+title: Spreadsheet editing
+description: Add rows from an empty row at the end, add a column from the header, and insert, rename, delete, or move columns.
+type: feature
+aliases: ["spare row", "add row", "add column", "rename column", "delete column", "insert column", "table editor"]
+icon: Sheet
+---
+
+A table editor lets the user own the rows and the columns. Three opt-in props cover it. `spareRow` adds an empty row after the last row. `renderHeaderEnd` adds a track after the last column for an "Add column" control. `columnActions` adds the column gestures. The app keeps owning `data` and `columns` and applies each change.
+
+## Spare row [#spare-row]
+
+The spare row is an empty row after the last row. It is not part of `data`. Typing into it, a paste on it, or a fill into it adds a row through `createRow`. This grid shows a spare row:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Row = { id: string; name: string };
+
+const columns = defineColumns<Row>()([
+  { id: "name", header: "Name", accessorKey: "name" },
+]);
+
+export function Sheet({ rows }: { rows: Row[] }) {
+  return (
+    <DataGrid
+      aria-label="Sheet"
+      defaultData={rows}
+      columns={columns}
+      getRowId={(row) => row.id}
+      spareRow
+      createRow={() => ({ id: crypto.randomUUID(), name: "" })}
+    />
+  );
+}
+```
+
+- With `spareRow`, the row stays at the bottom of the viewport while the last row is out of view. With `spareRow="inline"`, it shows only after the last row.
+- The marker shows "+". The first editable cell shows `labels.spareRow.placeholder`.
+- A key that starts an edit calls `createRow(data.length, ctx)` with `ctx.source: "spare"`. The commit adds the row and its value as one change, so one undo step removes it. An empty value or Escape adds no row.
+- A paste adds every row it needs, with `ctx.source: "paste"`. A fill drag into the spare row adds one row, with `ctx.source: "fill"`.
+- Enter or Arrow Down on the last row moves the cursor to the spare row.
+- A row made from the spare row stays at the end under a sort, a filter, or a search. The next sort or filter change moves it.
+- Row counts, `aria-rowcount`, select all, checked rows, copy, export, and print leave the spare row out. Find and replace, the status bar, `onSave`, and the row operations also skip it.
+
+`createRow` runs when the edit starts. If the user cancels the edit, the grid drops the row. Keep `createRow` free of side effects and save the row in `onSave`.
+
+The grid shows no spare row without `createRow` or on a read-only grid. A grouped, tree, or pivot grid has none, and neither has a grid while the user checks every matching row. Development mode warns about `spareRow` without `createRow`.
+
+## Server rows [#server-rows]
+
+With `useDataGridServerRows`, the spare row shows after the last row of the result once the grid loads that row. A row made from it reaches `onSave` as an `insert` operation. If the server refuses the insert, the grid removes the row and the spare row stays.
+
+## Add a column from the header [#header-end]
+
+`renderHeaderEnd` renders one track after the last column. The track has no cells in the body, and copy, export, filters, the sort list, the columns menu, find, and autosize do not see it. `ctx.addColumn` exists when `columnActions.insert` exists:
+
+```tsx
+import { PlusIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { HeaderEndRenderer } from "@/components/data-grid/data-grid";
+
+export const renderHeaderEnd: HeaderEndRenderer = ({ addColumn }) => (
+  <Button
+    size="icon"
+    variant="ghost"
+    aria-label="Add column"
+    onClick={addColumn}
+  >
+    <PlusIcon />
+  </Button>
+);
+```
+
+`headerEndWidth` sets the width of the track in pixels. Header cells are not Tab stops, so the button is the first Tab stop of the grid.
+
+## Column actions [#column-actions]
+
+`columnActions` (type `DataGridColumnActions`) holds up to four callbacks. `insert` takes a `ColumnInsertAt`. Each callback you pass adds its items to the header menu:
+
+| Callback | Menu item id | Called with |
+| --- | --- | --- |
+| `insert` | `column-insert-left`, `column-insert-right` | `({ index, side, anchorColumnId, column? }, { signal })` |
+| `rename` | `column-rename` | `(columnId, title, { signal })` |
+| `remove` | `column-delete` | `(columnIds, { signal })` |
+| `move` | none: a header drag, the menu, and the keyboard call it | `(columnId, toIndex, { signal })` |
+
+- The header menu also has `column-select`, which selects the column, while `enableColumnSelection` is on. `getHeaderMenuItems` can reorder or remove every item.
+- A double-click on the header title opens an input. Enter or a click outside commits, Escape cancels. An empty or unchanged title does not call `rename`.
+- `onBeforeDeleteColumns(columnIds, ctx)` confirms a delete. If it returns `false`, or a promise of `false`, the grid does not call `remove`.
+- With `move`, `toIndex` is the index in `columns` after the move. The order of `columns` then wins over a column order that the user dragged before.
+- A promise holds the gesture until it settles. A throw or a rejection reaches `onError` with code `column-action-failed`.
+- With `columnActions`, a column that leaves `columns` also leaves the sort and the filters, and a new column shows after its neighbor in `columns`.
+
+With [undo and redo](/docs/clipboard-undo/undo-redo), each column action is one undo step. Undo calls the inverse callback: undo of a delete calls `insert` with `at.column` and then writes the deleted values back.
+
+## Props [#props]
+
+| Prop | Component | Type | Default |
+| --- | --- | --- | --- |
+| `spareRow` | `DataGridProvider` | `boolean \| "inline"` | `false` |
+| `columnActions` | `DataGridProvider` | `DataGridColumnActions` | none |
+| `onBeforeDeleteColumns` | `DataGridProvider` | `(columnIds, ctx) => boolean \| void \| Promise<boolean \| void>` | none |
+| `renderHeaderEnd` | `DataGridRoot` | `HeaderEndRenderer` | none |
+| `headerEndWidth` | `DataGridRoot` | `number` | `36` |
+
+## Related
+
+- [Row operations](/docs/rows-pages-menus/row-operations)
+- [Change copy and paste](/docs/clipboard-undo/change-copy-paste)
+- [Column headers and groups](/docs/columns/column-headers-groups)
+- [Labels](/docs/theme-style-language/labels-i18n)

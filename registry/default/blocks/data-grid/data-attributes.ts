@@ -11,6 +11,12 @@ export const GRID_ATTR = {
   pinned: "data-pinned",
   /** cell.tsx: present (`""`) on a `data-grid-pinned-rows` band cell (rendered via `DataGridCell`'s `pinned` mode). */
   pinnedRow: "data-grid-pinned-row",
+  /** rows/spare-row.tsx: present (`""`) on the spare row and its cells. */
+  spareRow: "data-spare-row",
+  /** rows/spare-row.tsx: present (`""`) on the spare row while it sits at the bottom of the viewport. */
+  spareRowStuck: "data-spare-row-stuck",
+  /** header.tsx: present (`""`) on the `renderHeaderEnd` track. */
+  headerEnd: "data-grid-header-end",
   /** cell.tsx: present (`""`) on the focused cell. */
   active: "data-active",
   /** cell.tsx: present (`""`) while the cell is in edit mode. */

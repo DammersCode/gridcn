@@ -1222,7 +1222,9 @@
         "autosizeOnMount",
         "enableColumnResize",
         "enableColumnReorder",
-        "enableColumnPinning"
+        "enableColumnPinning",
+        "columnActions",
+        "onBeforeDeleteColumns"
       ],
       "note": "Mode-neutral. Autosize measures loaded rows only on scroll data and on one page.",
       "cells": {
@@ -1736,7 +1738,8 @@
         "onBeforeDeleteRows",
         "gateTimeoutMs",
         "onGateAborted",
-        "onRowActionSkipped"
+        "onRowActionSkipped",
+        "spareRow"
       ],
       "cells": {
         "L": {

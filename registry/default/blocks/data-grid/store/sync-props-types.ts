@@ -150,6 +150,18 @@ export type DataGridSyncProps<TData = unknown> = {
   /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. */
   enablePasteNewRows?: boolean | undefined;
   /**
+   * One empty row after the last row; typing, a paste or a fill into it adds a row through `createRow`. Default `false`.
+   * `true` keeps it at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
+   * It is not part of `data`: counts, selection, copy, export, find and row actions leave it out.
+   * It needs `createRow` and does not show on a read-only, grouped, tree or pivot grid, or while every matching row is checked.
+   * A server source shows it after the last row once that row is loaded.
+   */
+  spareRow?: boolean | "inline" | undefined;
+  /** The column gestures the grid offers; each callback adds its header menu items. The app keeps owning `columns` and applies each change. */
+  columnActions?: DataGridColumnActions<TData> | undefined;
+  /** Confirms a column delete before `columnActions.remove` runs; `false`, or a promise of `false`, cancels it. Undo and redo skip it. */
+  onBeforeDeleteColumns?: ((columnIds: readonly string[], ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
+  /**
    * How long the checked rows last. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` when `rowMarkers` shows a checkbox, else `'until-click'`; an explicit value always wins. `useDataGridSelectionConfig` returns the value that applies.
    * - `'until-click'`: a cell or column selection (click, arrows, Shift or Ctrl click, a header click, Ctrl+Space) clears the checked rows.
    * - `'until-cleared'`: the checked rows stay across those gestures, and row operations (delete, duplicate, move, the cell menu's
@@ -252,13 +264,13 @@ export type DataGridSyncProps<TData = unknown> = {
   locale?: string | undefined;
   /**
    * Builds a new row for `insertRowsAt` (`index` is the data index at request time); absent makes `insertRowsAt` a dev-warning no-op (duplicateRows/deleteRows don't need it).
-   * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side. `ctx.source` is `"paste"` for a row that a paste past the last row adds, else `"insert"`.
+   * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side. `ctx.source` is `"paste"` for a row that a paste past the last row adds, `"spare"` for a row that typing into the spare row adds, `"fill"` for a row that a fill into the spare row adds, else `"insert"`. A spare-row row is built when the edit starts and dropped when the edit is cancelled, so `createRow` must have no side effects.
    * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
    * A promise holds the insert until every row settles; a newer insert aborts a pending one (`"superseded"`)
    * and a throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
    */
-  createRow?: ((index: number, ctx: GateContext & { anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => TData | Promise<TData>) | undefined;
+  createRow?: ((index: number, ctx: GateContext & { anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" | "spare" | "fill" }) => TData | Promise<TData>) | undefined;
   /**
    * Builds a duplicated row's identity for `duplicateRows`: given the
    * source row and its new data index, returns the row to insert (with a distinct id, e.g. a fresh
@@ -490,3 +502,18 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   onColumnResizing?: ((ctx: { columnId: string; width: number }) => void) | undefined;
 } & DataGridFeatureProps<TData> & DataGridKeyProps<TData>;
+
+/** Where `columnActions.insert` adds a column. `index` is the position in `columns` the new column takes. `column` is set only when undo restores a removed column: insert that definition. */
+export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; column?: ColumnDefOf<TData> | undefined };
+
+/** The column gestures of `columnActions`. A promise holds the gesture until it settles; a throw or a rejection reaches `onError` with code `"column-action-failed"`. `ctx.signal` aborts when the grid stops waiting. */
+export type DataGridColumnActions<TData = unknown> = {
+  /** Adds a column at `at.index`; the new column is the first id the next `columns` adds. */
+  insert?: ((at: ColumnInsertAt<TData>, ctx: GateContext) => void | Promise<void>) | undefined;
+  /** Sets the header title of `columnId`; never called with an empty or unchanged title. */
+  rename?: ((columnId: string, title: string, ctx: GateContext) => void | Promise<void>) | undefined;
+  /** Removes the columns, after `onBeforeDeleteColumns` agrees. */
+  remove?: ((columnIds: string[], ctx: GateContext) => void | Promise<void>) | undefined;
+  /** Moves `columnId` so that it ends at `toIndex` in `columns`. A header drag, the menu and the keyboard call it instead of changing the local column order. */
+  move?: ((columnId: string, toIndex: number, ctx: GateContext) => void | Promise<void>) | undefined;
+};

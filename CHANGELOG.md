@@ -7,6 +7,10 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Added the `createRow` sources `"spare"` and `"fill"` to `ctx.source`, for rows that typing or a fill into the spare row adds.
+
 ## 2.2.0 - 2026-12-16
 
 - Fixed drag reorder in the sort list: as in the filter menu, the other rows stay in place during a drag, and a line shows where the row lands. No row goes blank or changes its values on drop. The sort changes once, on drop.

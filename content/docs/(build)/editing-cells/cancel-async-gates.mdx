@@ -47,6 +47,8 @@ The grid drops an aborted gate result. A rejection after an abort adds no warnin
 | `createRow` | `(index, { signal, anchorRowId, position, parentId, source })` |
 | `duplicateRow` | `(row, index, { signal })` |
 | `onBeforeDeleteRows` | `({ rowIds, hiddenCount }, { signal })` |
+| `onBeforeDeleteColumns` | `(columnIds, { signal })` |
+| `columnAction` | the last argument of each `columnActions` callback: `insert(at, { signal })` |
 | `processReplace` | `({ plan }, { signal })` |
 | `mapColumn` | `(header, index, { signal })` |
 | `processFill` | `({ source, target, cells }, { signal })` |

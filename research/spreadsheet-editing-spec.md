@@ -11,6 +11,7 @@ Issue #111 is the contract. This spec records the open details and the deviation
 - `createRow` ctx `source` widens to `"insert" | "paste" | "spare" | "fill"`.
 - `columnActions.insert(at)`: `at = { index, side, anchorColumnId, column? }`. `column` is set only when undo
   restores a removed column; the app inserts that definition.
+- Each `columnActions` callback takes a last `ctx: { signal }`, like the other gates (gate name `columnAction`).
 - `onError` code `column-action-failed`. Plugin event `onColumnAction(record)`.
 - Labels: `spareRow` (`placeholder`, `rowName`, `addRow`), `headerEnd` (`addColumn`), `columnActions`
   (`insertLeft`, `insertRight`, `rename`, `renameInput`, `delete`, `select`, `failed`).

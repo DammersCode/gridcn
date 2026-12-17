@@ -216,6 +216,9 @@ function configCallbacks(props: InternalSyncProps) {
     copyHeaders: props.copyHeaders,
     enableMultiSort: props.enableMultiSort,
     createRow: props.createRow,
+    spareRow: props.spareRow,
+    columnActions: props.columnActions,
+    onBeforeDeleteColumns: props.onBeforeDeleteColumns,
     duplicateRow: props.duplicateRow,
     onSortStateChange: props.onSortStateChange,
     onGroupByChange: props.onGroupByChange,
@@ -244,6 +247,7 @@ function configCallbacks(props: InternalSyncProps) {
     onRenderedRowsChange: props.onRenderedRowsChange,
     readOnly: Boolean(props.readOnly),
     serverHeld: Boolean(props.serverHeld),
+    atResultEnd: props.atResultEnd ?? true,
     announceResults: props.announceResults ?? false,
   };
 }
