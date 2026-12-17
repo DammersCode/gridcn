@@ -281,6 +281,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         warnAsyncSlots(props, deps.warnStoreOnce);
         warnMouseHandlerArity(props, deps.warnStoreOnce);
         warnCellTypeValidateArity(props, deps.warnStoreOnce);
+        if (props.spareRow && !props.createRow) deps.warnStoreOnce("spareRow createRow", "spareRow needs createRow: pass createRow so the spare row can make a row; no spare row renders until then");
       }
       warnShadowedCommands(memory, props);
       const merge = mergeConfigSlots(env, props);

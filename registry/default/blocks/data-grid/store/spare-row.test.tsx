@@ -5,6 +5,8 @@ import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { getInternalActions } from "./internal-actions";
 import { spareRowShown } from "./spare-row-view";
+import { dispatchGridAction } from "../interaction/use-grid-interaction";
+import type { GridAction } from "../types";
 
 type Row = { id: string; name: string; n: number };
 const columns: ColumnDef<Row, unknown>[] = [
@@ -53,6 +55,13 @@ describe("spareRowShown", () => {
 });
 
 describe("the spare row", () => {
+  it("warns once in development when createRow is missing", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mount({ createRow: undefined });
+    expect(warn.mock.calls.filter(([m]) => String(m).includes("spareRow needs createRow"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it("takes the cursor after the last row, and no further", () => {
     const { store, internal } = mount();
     act(() => store.getState().actions.selectCellAt({ row: 2, col: 0 }));
@@ -170,5 +179,37 @@ describe("the spare row across a view rebuild", () => {
     act(() => g.actions().commitEditing("d"));
     expect(g.changes).toHaveLength(0);
     expect(g.store.getState().data).toHaveLength(3);
+  });
+});
+
+describe("keyboard actions on the spare row", () => {
+  const press = (store: StoreApi<DataGridStoreState>, action: GridAction) =>
+    act(() => dispatchGridAction({ action, actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} }));
+  it.each<GridAction>(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "extendUp", "extendRight", "extendRowsToStart"])("%s changes nothing", (action) => {
+    const g = mount();
+    act(() => g.actions().selectCellAt({ row: 3, col: 0 }));
+    const before = g.store.getState();
+    press(g.store, action);
+    const s = g.store.getState();
+    expect(g.changes).toHaveLength(0);
+    expect(s.data).toBe(before.data);
+    expect(s.selection.rows.length).toBe(0);
+    expect(s.selection.current?.range).toEqual({ x: 0, y: 3, width: 1, height: 1 });
+  });
+
+  it("selectAll covers the data rows only", () => {
+    const g = mount();
+    act(() => g.actions().selectCellAt({ row: 3, col: 0 }));
+    press(g.store, "selectAll");
+    press(g.store, "selectAll");
+    const range = g.store.getState().selection.current?.range;
+    expect(range && range.y + range.height).toBeLessThanOrEqual(3);
+  });
+
+  it("moveUp leaves it for the last row", () => {
+    const g = mount();
+    act(() => g.actions().selectCellAt({ row: 3, col: 1 }));
+    press(g.store, "moveUp");
+    expect(g.store.getState().activeCell).toEqual({ row: 2, col: 1 });
   });
 });

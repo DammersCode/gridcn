@@ -55,6 +55,7 @@ import { hasHeaderButton } from "./header-cell";
 import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 import { hasActiveFilters } from "./sort-filter/filter-tree";
+import { useSpareRowMode } from "./rows/spare-row";
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
@@ -152,6 +153,8 @@ type RootStatusProps = Pick<DataGridRootProps<unknown>, "emptyState" | "errorSta
   hasError: boolean;
   emptyReason: EmptyStateReason;
   emptyStateLabel: ReactNode;
+  /** The spare row shows, so an empty grid takes typing instead of the empty state. */
+  spareShown: boolean;
   gridLabels: ReturnType<typeof useDataGridLabels>["grid"];
   insetBlockStart: number;
   rowHeight: number;
@@ -211,7 +214,7 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
   return (
     <>
       {/* the empty state never shows while loading — a zero-row loading grid renders the skeleton below instead */}
-      {rowCount === 0 && !loading && !hasError && (
+      {rowCount === 0 && !props.spareShown && !loading && !hasError && (
         <div
           data-grid-empty-state=""
           className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground *:pointer-events-auto"
@@ -229,8 +232,8 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
 }
 
 /** The header, data, detail and band rows: every row of the grid but the error row. */
-function dataAndBandRowCount({ rowGeometry, rowCount, headerRowCount, topBandRowCount, bottomBandRowCount }: Pick<RootShape, "rowGeometry" | "rowCount" | "headerRowCount" | "topBandRowCount" | "bottomBandRowCount">): number {
-  return rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount;
+function dataAndBandRowCount({ rowGeometry, rowCount, headerRowCount, topBandRowCount, bottomBandRowCount, spareRowCount }: Pick<RootShape, "rowGeometry" | "rowCount" | "headerRowCount" | "topBandRowCount" | "bottomBandRowCount" | "spareRowCount">): number {
+  return rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount + spareRowCount;
 }
 
 type ScrollEdgeProps = {
@@ -376,10 +379,13 @@ function useRootShape<TData>(props: DataGridRootProps<TData>) {
   // Over rows, the error bar takes space of its own, so it covers no data row.
   const errorSlot = rowCount > 0 ? errorRowCount * Math.max(rowHeight, errorBarHeight) : 0;
   const pinnedTopHeight = topBandRowCount * rowHeight + errorSlot;
-  const pinnedBottomHeight = bottomBandRowCount * rowHeight;
+  const spareMode = useSpareRowMode();
+  const spareRowCount = spareMode === null ? 0 : 1;
+  // The stuck spare row reserves its height like a pinned-bottom band.
+  const pinnedBottomHeight = (bottomBandRowCount + (spareMode === "sticky" ? 1 : 0)) * rowHeight;
   // Where data row 0 starts: the header track plus the pinned-top band and the error bar.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
-  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
+  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, spareMode, spareRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
 }
 
 type RootShape = ReturnType<typeof useRootShape>;
@@ -449,13 +455,14 @@ const usableOverscan = (overscan: number | undefined): number | undefined => (ov
 
 /** The rendered columns, the content height, and the styles of the scroll box and the viewport. */
 function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
-  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction } = shape;
+  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction, spareMode } = shape;
   const { widths, pins, totalWidth } = layout;
   const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: enableVirtualization ? usableOverscan(columnOverscan) : Infinity }, visibleColumns.length);
 
   const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useScaledContentHeight(scrollRef, enableScrollScaling, {
     effectiveHeaderHeight,
-    pinnedBottomHeight,
+    // an inline spare row adds its height after the last row
+    pinnedBottomHeight: pinnedBottomHeight + (spareMode === "inline" ? rowHeight : 0),
     rowCount,
     rowHeight,
     rowGeometry,
@@ -570,7 +577,7 @@ type RootViewportProps<TData> = { props: DataGridRootProps<TData>; shape: RootSh
 /** The sticky viewport's layers: the children, the plugin mounts, the row bands, the status layers, and the scroll edges. */
 function RootViewport<TData>({ props, shape, interaction: { interactionLayout, hasPinnedLeft, hasPinnedRight, storeApi, layout }, extent }: RootViewportProps<TData>): ReactNode {
   const { children, loading = false, error, onRetry, emptyState, errorState, loadingState } = props;
-  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, errorRowCount, statusTop, setErrorBarHeight, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns } = shape;
+  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, errorRowCount, statusTop, setErrorBarHeight, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns, spareRowCount } = shape;
   const bandShared = { renderedColumns: extent.renderedColumns, layout, rowHeight, template: layout.template, headerHeight };
   return (
     <div ref={viewportRef} style={extent.viewportStyle}>
@@ -579,7 +586,7 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         <Mount key={name} />
       ))}
       <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
-      <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + errorRowCount + rowGeometry.ariaIndexOf(rowCount)} shared={bandShared} />
+      <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + errorRowCount + rowGeometry.ariaIndexOf(rowCount) + spareRowCount} shared={bandShared} />
       <RootStatusLayers
         rowCount={rowCount}
         loading={loading}
@@ -589,6 +596,7 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         emptyState={emptyState}
         emptyReason={emptyReason}
         emptyStateLabel={emptyStateLabel}
+        spareShown={spareRowCount > 0}
         errorState={errorState}
         loadingState={loadingState}
         gridLabels={gridLabels}
@@ -606,7 +614,7 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         pinnedRightWidth={interactionLayout.pinnedRightWidth}
         topInset={tuckUnderBand(effectiveHeaderHeight)}
         bottomInset={tuckUnderBand(pinnedBottomHeight)}
-        pinned={{ start: hasPinnedLeft, end: hasPinnedRight, top: topBandRowCount > 0, bottom: bottomBandRowCount > 0 }}
+        pinned={{ start: hasPinnedLeft, end: hasPinnedRight, top: topBandRowCount > 0, bottom: bottomBandRowCount > 0 || shape.spareMode === "sticky" }}
       />
     </div>
   );

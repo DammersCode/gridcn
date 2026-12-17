@@ -14,6 +14,12 @@ export function spareRowShown(s: DataGridStoreState): boolean {
   return pageStartOf(s.viewIndex) + s.viewIndex.length === fullViewOf(s.viewIndex).length;
 }
 
+/** How the spare row draws while it shows; a scroll source (`totalRowCount`) draws it after the last row only. */
+export function spareRowMode(s: DataGridStoreState): "sticky" | "inline" | null {
+  if (!spareRowShown(s)) return null;
+  return s.spareRow === "inline" || s.totalRowCount !== undefined ? "inline" : "sticky";
+}
+
 /** Whether view row `row` is the spare row. */
 export const isSpareRow = (s: DataGridStoreState, row: number): boolean => row === s.viewIndex.length && spareRowShown(s);
 

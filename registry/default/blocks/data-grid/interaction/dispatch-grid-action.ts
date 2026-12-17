@@ -28,6 +28,7 @@ import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
+import { isSpareRow } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -480,6 +481,8 @@ function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
  * actions that would preventDefault in-grid.
  * Not part of the public hook surface.
  */
+const SPARE_ROW_SKIPS: ReadonlySet<string> = new Set(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "toggleDetail", "openLink", "openCellMenu"]);
+
 export function dispatchGridAction(args: GridActionDispatch): void {
   const state = args.storeApi.getState();
   const d: Dispatch = {
@@ -490,6 +493,8 @@ export function dispatchGridAction(args: GridActionDispatch): void {
     pageInset: args.layout ? args.layout.dataRowTop + args.layout.pinnedBottomHeight : 0,
   };
   if (runCommand(d) || !hasHandler(args.action)) return;
+  // the spare row holds no data, so a row or range action has nothing to act on
+  if (state.activeCell !== null && isSpareRow(state, state.activeCell.row) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
   if (d.rowCount === 0 && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);

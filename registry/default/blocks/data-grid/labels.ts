@@ -641,6 +641,14 @@ export type DataGridFindReplaceLabels = {
   replaceCancelled: string;
 };
 
+/** Text of the spare row (`spareRow`). */
+export type DataGridSpareRowLabels = {
+  /** Muted text in the first editable cell of the spare row. */
+  placeholder: string;
+  /** Accessible name of the spare row. */
+  rowName: string;
+};
+
 /** Text of the column actions (`columnActions`) and the column select item of the header menu. */
 export type DataGridColumnActionsLabels = {
   insertLeft: string;
@@ -703,6 +711,7 @@ export interface DataGridLabels {
   statusBar: DataGridStatusBarLabels;
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
+  spareRow: DataGridSpareRowLabels;
   columnActions: DataGridColumnActionsLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
   comments?: Partial<DataGridCommentsLabels> | undefined;

@@ -643,6 +643,11 @@
           "target": "components/data-grid/rows/marker-cell.tsx"
         },
         {
+          "path": "registry/default/blocks/data-grid/rows/spare-row.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/spare-row.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid/rows/marker-header.tsx",
           "type": "registry:component",
           "target": "components/data-grid/rows/marker-header.tsx"

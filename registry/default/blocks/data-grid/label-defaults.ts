@@ -563,6 +563,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
     statusBar: statusBarLabels(fmt),
     views: viewsLabels(fmt),
     findReplace: findReplaceLabels(fmt),
+    spareRow: { placeholder: "New row: type or paste", rowName: "New row" },
     columnActions: {
       insertLeft: "Insert column left",
       insertRight: "Insert column right",
