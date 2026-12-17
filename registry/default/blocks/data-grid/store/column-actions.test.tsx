@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, SortSpec } from "../types";
@@ -15,17 +15,22 @@ const rows: Row[] = [{ id: "1", a: "x", b: "y", c: "z" }];
 type Calls = { insert: unknown[][]; rename: unknown[][]; remove: unknown[][]; move: unknown[][] };
 
 /** An app that owns `columns` and applies each column action. */
-function mount(extra: Partial<DataGridSyncProps<Row>> = {}, opts: { withMove?: boolean; start?: Col[] } = {}) {
+function mount(extra: Partial<DataGridSyncProps<Row>> = {}, opts: { withMove?: boolean; start?: Col[]; strict?: boolean; onInsert?: (id: string, store: StoreApi<DataGridStoreState>) => void } = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   const calls: Calls = { insert: [], rename: [], remove: [], move: [] };
   let next = 0;
+  let setColumns!: Dispatch<SetStateAction<Col[]>>;
   function App() {
-    const [columns, setColumns] = useState<Col[]>(opts.start ?? [col("a"), col("b"), col("c")]);
+    const [columns, set] = useState<Col[]>(opts.start ?? [col("a"), col("b"), col("c")]);
+    useEffect(() => {
+      setColumns = set;
+    }, []);
     const actions: DataGridColumnActions<Row> = {
       insert: (at) => {
         calls.insert.push([at]);
         const added = at.column ?? col(`n${next++}`);
         setColumns((cs) => [...cs.slice(0, at.index), added, ...cs.slice(at.index)]);
+        opts.onInsert?.(added.id, api!);
       },
       rename: (id, title) => {
         calls.rename.push([id, title]);
@@ -58,10 +63,10 @@ function mount(extra: Partial<DataGridSyncProps<Row>> = {}, opts: { withMove?: b
     api = useDataGridRawStore();
     return null;
   }
-  render(<App />);
+  render(opts.strict ? <StrictMode><App /></StrictMode> : <App />);
   const store = api!;
   const ids = () => store.getState().visibleColumns.map((c) => c.id);
-  return { store, calls, ids, internal: () => getInternalActions(store) };
+  return { store, calls, ids, setColumns, internal: () => getInternalActions(store) };
 }
 
 describe("columnActions.insert", () => {
@@ -116,6 +121,63 @@ describe("columnActions.rename", () => {
     expect(store.getState().renamingColumnId).toBe("b");
     act(() => internal()._renameColumn("b", "Total"));
     expect(store.getState().renamingColumnId).toBeNull();
+  });
+});
+
+describe("startColumnRename", () => {
+  const renaming = (store: StoreApi<DataGridStoreState>) => store.getState().renamingColumnId;
+  const start = (store: StoreApi<DataGridStoreState>, id: string) => act(() => store.getState().actions.startColumnRename(id));
+
+  it("opens the rename of a column that shows", () => {
+    const { store } = mount();
+    start(store, "b");
+    expect(renaming(store)).toBe("b");
+  });
+
+  it.each([false, true])("names a new column when insert calls it (StrictMode %s)", async (strict) => {
+    const { store, internal } = mount({}, { strict, onInsert: (id, s) => s.getState().actions.startColumnRename(id) });
+    await act(async () => internal()._insertColumn("a", "right"));
+    expect(renaming(store)).toBe("n0");
+  });
+
+  it("waits through other column changes, then opens", async () => {
+    const { store, setColumns } = mount();
+    start(store, "late");
+    await act(async () => setColumns((cs) => cs.slice(1)));
+    expect(renaming(store)).toBeNull();
+    await act(async () => setColumns((cs) => [...cs, col("late")]));
+    expect(renaming(store)).toBe("late");
+  });
+
+  it("stops waiting after 5 seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { store, setColumns } = mount();
+    start(store, "late");
+    act(() => void vi.advanceTimersByTime(5000));
+    await act(async () => setColumns((cs) => [...cs, col("late")]));
+    expect(renaming(store)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("lets a newer call replace the one that waits", async () => {
+    const { store, setColumns } = mount();
+    start(store, "late");
+    start(store, "b");
+    await act(async () => setColumns((cs) => [...cs, col("late")]));
+    expect(renaming(store)).toBe("b");
+  });
+
+  it("does nothing without the rename callback, on a read-only grid, and for a hidden column", () => {
+    const without = mount({ columnActions: { insert: () => {} } });
+    start(without.store, "b");
+    expect(renaming(without.store)).toBeNull();
+    const readOnly = mount({ readOnly: true });
+    start(readOnly.store, "b");
+    expect(renaming(readOnly.store)).toBeNull();
+    const hidden = mount();
+    act(() => hidden.store.getState().actions.setColumnHidden("b", true));
+    start(hidden.store, "b");
+    expect(renaming(hidden.store)).toBeNull();
   });
 });
 

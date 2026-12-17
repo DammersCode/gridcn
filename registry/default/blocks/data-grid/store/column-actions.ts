@@ -1,6 +1,7 @@
 import { isThenable } from "./async-gate";
 import type { GateContext, GateName } from "./gate-signal";
 import { emitGridError } from "./grid-error";
+import type { DataGridActions } from "./action-types";
 import type { DataGridInternalActions } from "./internal-action-types";
 import type { StoreKit } from "./store-kit";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
@@ -132,7 +133,7 @@ function restoreColumnValues(kit: StoreKit, entry: RemovedColumns[number], colum
   if (ops.length > 0) s.actions.commitChange({ ops, source: "history" });
 }
 
-/** How long an undo of a multi-column remove waits for each column but the last to show before it stops. */
+/** How long `startColumnRename` waits for its column, and how long an undo of a multi-column remove waits for each column but the last to show before it stops. */
 const COLUMN_SHOW_MS = 5000;
 
 /** How a replay ended: `"unavailable"` when the grid has no callback for it, so it can never run. */
@@ -224,6 +225,37 @@ export function requestColumnMoves(kit: StoreKit, movedId: string, order: readon
     current.splice(i, 0, id);
     whenSettled(runColumnGate(kit, "columnAction", id, (ctx) => move(id, i, ctx)), (answer) => answer && emitColumnAction(kit, { kind: "move", columnId: id, from, to: i }));
   }
+}
+
+/** The public action that opens the inline rename. */
+export function createColumnRenameAction(kit: StoreKit): Pick<DataGridActions, "startColumnRename"> {
+  const { get, set, api } = kit;
+  let stopWaiting = (): void => {};
+  const shows = (s: DataGridStoreState, columnId: string): boolean => s.pivot === null && s.visibleColumns.some((c) => c.id === columnId);
+  const canRename = (s: DataGridStoreState): boolean => s.columnActions?.rename !== undefined && !refused(s);
+  return {
+    startColumnRename(columnId) {
+      stopWaiting();
+      const s = get();
+      if (!canRename(s)) return;
+      const open = (): void => {
+        if (canRename(get()) && shows(get(), columnId)) set({ renamingColumnId: columnId });
+      };
+      if (s.columns.some((c) => c.id === columnId)) return open();
+      const off = api.subscribe((next, prev) => {
+        if (next.columns === prev.columns || !next.columns.some((c) => c.id === columnId)) return;
+        stopWaiting();
+        // the columns sync runs during a render
+        queueMicrotask(open);
+      });
+      const limit = setTimeout(() => stopWaiting(), COLUMN_SHOW_MS);
+      stopWaiting = () => {
+        off();
+        clearTimeout(limit);
+        stopWaiting = () => {};
+      };
+    },
+  };
 }
 
 /** The column actions behind the header menu, the header end track, and the inline rename. */

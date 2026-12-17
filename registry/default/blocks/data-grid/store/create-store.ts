@@ -28,7 +28,7 @@ import { createColumnBindings, withClientPivot } from "./column-bindings";
 import { createViewRebuild } from "./view-rebuild";
 import { createEditStart } from "./edit-start";
 import { createEditActions, createEditInternals } from "./edit-actions";
-import { createColumnActionInternals } from "./column-actions";
+import { createColumnActionInternals, createColumnRenameAction } from "./column-actions";
 import { createCellErrorActions, createFlashCells } from "./flash-cells";
 import { createSelectionEventActions } from "./selection-events";
 import { createCursorActions, createSelectionActions } from "./selection-actions";
@@ -200,6 +200,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
       ...lazyChecks.actions,
       ...createColumnWidthActions(kit),
       ...createColumnLayoutActions(kit),
+      ...createColumnRenameAction(kit),
       ...createSpecActions(kit),
       ...lazySearchActions(searches, scope.warnStoreOnce),
       ...createEditActions(kit),

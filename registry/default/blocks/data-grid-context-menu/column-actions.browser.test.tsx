@@ -2,16 +2,17 @@ import { trackRenders } from "@/registry/default/blocks/data-grid/test/render-co
 import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { render } from "vitest-browser-react";
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import {
   DataGridProvider,
   DataGridRoot,
   DataGridHeader,
   DataGridBody,
+  type DataGridApi,
   type DataGridColumnActions,
   type DataGridProviderProps,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridHeaderDropdown } from "./data-grid-context-menu";
+import { DataGridContextMenu, DataGridHeaderDropdown } from "./data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import "@/app/global.css";
 
@@ -31,12 +32,19 @@ const startColumns: Column[] = [
 
 type Calls = { insert: Mock<(side: string, index: number) => void>; rename: Mock<(columnId: string, title: string) => void>; move: Mock<(columnId: string, toIndex: number) => void>; sort: Mock<(next: readonly unknown[]) => void> };
 
-function Host({ calls, rtl }: { calls: Calls; rtl: boolean }) {
-  const [columns, setColumns] = useState(startColumns);
+let startRename: (columnId: string) => void = () => {};
+
+function Host({ calls, rtl, nameNew, start = startColumns }: { calls: Calls; rtl: boolean; nameNew?: boolean | undefined; start?: Column[] | undefined }) {
+  const [columns, setColumns] = useState(start);
+  const gridRef = useRef<DataGridApi<Row>>(null);
+  useEffect(() => {
+    startRename = (columnId) => gridRef.current?.actions.startColumnRename(columnId);
+  }, []);
   const columnActions: DataGridColumnActions<Row> = {
     insert: (at) => {
       calls.insert(at.side, at.index);
       setColumns((list) => [...list.slice(0, at.index), { id: "added", header: "Added", accessorKey: "name", width: 120 }, ...list.slice(at.index)]);
+      if (nameNew) gridRef.current?.actions.startColumnRename("added");
     },
     rename: (columnId, title) => {
       calls.rename(columnId, title);
@@ -52,20 +60,22 @@ function Host({ calls, rtl }: { calls: Calls; rtl: boolean }) {
     },
   };
   return (
-    <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} enableColumnReorder columnActions={columnActions} onSortStateChange={calls.sort}>
-      <DataGridRoot direction={rtl ? "rtl" : "ltr"} className="h-75" aria-label="Column actions" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
-        <DataGridHeader />
-        <DataGridBody />
-      </DataGridRoot>
+    <DataGridProvider ref={gridRef} data={rows} columns={columns} getRowId={(r) => r.id} enableColumnReorder columnActions={columnActions} onSortStateChange={calls.sort}>
+      <DataGridContextMenu>
+        <DataGridRoot direction={rtl ? "rtl" : "ltr"} className="h-75" aria-label="Column actions" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridContextMenu>
     </DataGridProvider>
   );
 }
 
-async function renderHost(rtl = false) {
+async function renderHost(rtl = false, options: { nameNew?: boolean; start?: Column[] } = {}) {
   const calls: Calls = { insert: vi.fn(), rename: vi.fn(), move: vi.fn(), sort: vi.fn() };
   await render(
     <StrictMode>
-      <Host calls={calls} rtl={rtl} />
+      <Host calls={calls} rtl={rtl} {...options} />
     </StrictMode>,
   );
   await vi.waitFor(() => expect(header("city")).toBeTruthy());
@@ -207,5 +217,41 @@ describe("header drag with columnActions.move", () => {
     await vi.waitFor(() => expect(calls.move).toHaveBeenCalledTimes(1));
     expect(calls.move.mock.calls[0]).toEqual(["name", 1]);
     await vi.waitFor(() => expect(headerTexts().map((t) => t?.replace(/[^A-Za-z]/g, ""))).toEqual(["Email", "Name", "City"]));
+  });
+});
+
+describe("naming a new column at once with startColumnRename", () => {
+  it.each(["header menu", "context menu"])("opens the rename with the focus after the %s inserts the column, and Enter saves the name", async (menu) => {
+    const { calls } = await renderHost(false, { nameNew: true });
+    if (menu === "header menu") await userEvent.click(header("city").querySelector<HTMLElement>(gridAttrSelector("headerMenuTrigger"))!);
+    else await userEvent.click(header("city"), { button: "right" });
+    await vi.waitFor(() => expect(menuItem("Insert column after")).toBeTruthy());
+    await userEvent.click(menuItem("Insert column after")!);
+
+    await vi.waitFor(() => expect(header("added")?.contains(document.activeElement)).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.activeElement).toBe(renameInput());
+    await userEvent.keyboard("Budget{Enter}");
+
+    expect(calls.rename.mock.calls).toEqual([["added", "Budget"]]);
+    await vi.waitFor(() => expect(title("added").textContent).toBe("Budget"));
+  });
+
+  it.each([false, true])("scrolls a column outside the view into it, and no row moves (rtl %s)", async (rtl) => {
+    const wide = Array.from({ length: 30 }, (_, i): Column => ({ id: `c${i}`, header: `C${i}`, accessorKey: "name", width: 160 }));
+    await renderHost(rtl, { nameNew: true, start: [...startColumns, ...wide] });
+    expect(header("c29")).toBeNull();
+    const top = grid().scrollTop;
+
+    const before = grid().scrollLeft;
+    startRename("c29");
+
+    await vi.waitFor(() => expect(header("c29")?.contains(document.activeElement)).toBe(true));
+    const box = header("c29").getBoundingClientRect();
+    const view = grid().getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(view.left - 1);
+    expect(box.right).toBeLessThanOrEqual(view.right + 1);
+    expect(grid().scrollLeft).not.toBe(before);
+    expect(grid().scrollTop).toBe(top);
   });
 });

@@ -11,7 +11,8 @@ import { canvasFont } from "./columns/measure-column-text";
 import { GRID_ATTR, gridAttrSelector } from "./data-attributes";
 import { closestGridRoot } from "./interaction/closest-grid-root";
 import { dispatchGridAction, type InteractionLayout } from "./interaction/use-grid-interaction";
-import type { ScrollCellOptions } from "./interaction/pointer-geometry";
+import { scrollColumnIntoView, type ScrollCellOptions } from "./interaction/pointer-geometry";
+import { useDataGridStore } from "./store/provider";
 
 type InternalActions = DataGridInternalActions & DataGridActions;
 
@@ -119,6 +120,14 @@ export function useStoreRegistrations({ scrollRef, storeApi, actions, internalAc
     });
     return () => internalActions._registerRunShortcut(null);
   }, [internalActions, actions, storeApi, scrollRef, scrollCellIntoView]);
+  const renamingId = useDataGridStore((s) => s.renamingColumnId);
+  const renamingCol = useDataGridStore((s) => (s.renamingColumnId === null ? -1 : s.visibleColumns.findIndex((c) => c.id === s.renamingColumnId)));
+  // The header cell of a column outside the rendered range mounts, and takes the focus, after this scroll.
+  useEffect(() => {
+    if (renamingId === null) return;
+    if (renamingCol === -1) internalActions._setRenamingColumn(null);
+    else if (scrollRef.current) scrollColumnIntoView(scrollRef.current, renamingCol, pageLayoutRef.current);
+  }, [internalActions, scrollRef, renamingId, renamingCol]);
   // Store actions size columns with canvas `measureText` from this context, without their own DOM query.
   useEffect(() => {
     internalActions._registerMeasureFonts(() => (scrollRef.current ? measureGridFonts(scrollRef.current, { hasHeaderMenu, hasHeaderFilter }) : null));

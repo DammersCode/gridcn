@@ -145,14 +145,23 @@ export type ScrollCellOptions = { withDetail?: boolean | undefined };
  */
 export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout, options: ScrollCellOptions = {}): void {
   const nextScrollTop = nextScrollTopFor(scrollElement, coord.row, layout, options);
-  const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
-  const nextScrollLeft = nextScrollLeftFor(scrollElement, coord.col, layout, scrollLeft);
   if (nextScrollTop !== null) getElementStore(scrollElement).scrollToVirtual(Math.max(0, nextScrollTop));
-  if (nextScrollLeft !== null) {
-    // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
-    applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
-  }
-  if (nextScrollTop !== null || nextScrollLeft !== null) getElementStore(scrollElement).syncOffsets();
+  const movedSideways = moveColumnIntoView(scrollElement, coord.col, layout);
+  if (nextScrollTop !== null || movedSideways) getElementStore(scrollElement).syncOffsets();
+}
+
+/** Scrolls sideways so column `col` is visible and leaves the vertical scroll alone. */
+export function scrollColumnIntoView(scrollElement: HTMLElement, col: number, layout: InteractionLayout): void {
+  if (moveColumnIntoView(scrollElement, col, layout)) getElementStore(scrollElement).syncOffsets();
+}
+
+function moveColumnIntoView(scrollElement: HTMLElement, col: number, layout: InteractionLayout): boolean {
+  const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
+  const nextScrollLeft = nextScrollLeftFor(scrollElement, col, layout, scrollLeft);
+  if (nextScrollLeft === null) return false;
+  // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
+  applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
+  return true;
 }
 
 function nextScrollTopFor(scrollElement: HTMLElement, row: number, layout: InteractionLayout, options: ScrollCellOptions): number | null {

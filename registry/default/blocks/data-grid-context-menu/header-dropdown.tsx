@@ -103,6 +103,8 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         }}
         // the trigger is a tab stop only at zero rows; openColumnMenu opens it from a focused header button or the active cell
         finalFocus={() => {
+          // the rename box that an item opened takes the focus
+          if (api.store.getState().renamingColumnId !== null) return false;
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
           const focusOnPage = !active || active === document.body || active.closest("[data-grid-header-menu-popup], [" + GRID_ATTR.headerMenuTrigger + "]") !== null;
