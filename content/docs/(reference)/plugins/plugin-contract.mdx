@@ -14,6 +14,7 @@ A plugin is a plain object of type `DataGridPlugin<TData>`. The `plugins` prop o
 | [`Overlay`](#overlay) | `ComponentType<OverlayPluginCtx>` | Paints into the overlay layer. |
 | [`rowBands`](#rowbands) | `PluginRowBands` | Adds rows to the top band, the bottom band, or both. |
 | [`onDataChange`](#ondatachange) | `(next, change, ctx) => void` | Observes every data change. |
+| [`onColumnAction`](#oncolumnaction) | `(record, ctx) => void` | Observes every column action. |
 | [`commands`](#commands) | `Record<string, GridCommand<TData>>` | Adds named commands. |
 | [`keymap`](#keymap) | `Keymap` | Binds keys to the commands of the plugin. |
 | [`Mount`](#mount) | `ComponentType` | Runs engine work inside `DataGridRoot`. |
@@ -45,6 +46,10 @@ A plugin needs only `name`. [Plugin model](/docs/plugins/plugin-shape) explains 
 ### onDataChange [#ondatachange]
 
 The grid calls `onDataChange(next, change, ctx)` after the store write, your `onDataChange` prop, and your `onSave` prop. Observers run in array order. The throw of an observer goes to `reportError`, and the remaining observers still run. See [Plugin events](/docs/plugins/plugin-events).
+
+### onColumnAction [#oncolumnaction]
+
+The grid calls `onColumnAction(record, ctx)` after a `columnActions` callback applied a column change. `record` is a `ColumnActionRecord`: `insert` with the new `columnId`, `rename` with `title` and `prev`, `remove` with each column, its index, and its loaded cell values, or `move` with `from` and `to`. An insert reports once the next `columns` adds the new column. Undo and redo report nothing. The throw of an observer goes to `reportError`. See [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#column-actions).
 
 ### commands [#commands]
 

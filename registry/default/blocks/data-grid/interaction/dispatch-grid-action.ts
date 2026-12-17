@@ -367,9 +367,19 @@ function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveCo
   const column = state.visibleColumns[index];
   const move = column && columnStepMove(state.visibleColumns, state.columnGroupModel, column.id, step);
   if (!column || !move || !d.actions.setColumnOrder(move.moving, move.targetId, move.place).ok) return;
-  announceColumn(d, "columnMoved", storeApi.getState().visibleColumns.findIndex((candidate) => candidate.id === column.id) + 1, column);
-  const active = storeApi.getState().activeCell;
-  if (active) d.scrollCellIntoView(active);
+  const announceMoved = () => {
+    announceColumn(d, "columnMoved", storeApi.getState().visibleColumns.findIndex((candidate) => candidate.id === column.id) + 1, column);
+    const active = storeApi.getState().activeCell;
+    if (active) d.scrollCellIntoView(active);
+  };
+  if (!state.columnActions?.move) return announceMoved();
+  // the app moves the column: speak once its new `columns` shows the move
+  const off = storeApi.subscribe((next, prev) => {
+    if (next.visibleColumns === prev.visibleColumns) return;
+    off();
+    // the columns sync runs during a render
+    queueMicrotask(announceMoved);
+  });
 }
 
 function resizeTargetColumn(d: Dispatch, action: "widenColumn" | "narrowColumn"): void {

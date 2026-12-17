@@ -15,7 +15,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Added the header menu item `column-select`. It shows on every grid with column selection on, so the header menus of existing grids get one more item. Remove it with `getHeaderMenuItems` if you do not want it.
 - Added inline column rename: with `columnActions.rename`, a double click on a header title opens a text box. Enter or a blur renames, and Escape cancels. A single click on the title sorts after the double-click wait of 300 ms.
 - Added `onBeforeDeleteColumns`, a gate before `columnActions.remove`. Return `false`, or a promise of `false`, to keep the columns.
-- With `columnActions.move`, a header drag and the move items of the header menu call `move` and do not change `columnOrder`. With `columnActions` set, a column that leaves `columns` also leaves the sort, the filters, and the hidden columns, and a new column shows at its place in `columns`.
+- Added column actions to `useDataGridHistory`: each insert, rename, remove, and move is one undo step, and undo and redo call the same `columnActions` callbacks. Undo of a remove calls `insert` with `at.column` and writes the removed cell values back. Undo and redo skip `onBeforeDeleteColumns`.
+- Added the plugin member `onColumnAction(record, ctx)` with the `ColumnActionRecord` type, `replayColumnAction` to `data-grid-sdk`, and `entryOf` to `History`.
+- With `columnActions.move`, a header drag, the move items of the header menu, and Shift+Alt+Arrow call `move` and do not change `columnOrder`. `toIndex` is an index in `columns`, with pinned and hidden columns. With `columnActions` set, a column that leaves `columns` also leaves the sort, the filters, and the hidden columns, and a new column shows at its place in `columns`.
 
 ## 2.2.0 - 2026-12-16
 

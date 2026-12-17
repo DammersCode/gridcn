@@ -2,7 +2,7 @@ import { trackRenders } from "@/registry/default/blocks/data-grid/test/render-co
 import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { render } from "vitest-browser-react";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import {
   DataGridProvider,
   DataGridRoot,
@@ -59,7 +59,11 @@ function Host({ calls }: { calls: Calls }) {
 
 async function renderHost() {
   const calls: Calls = { rename: vi.fn(), move: vi.fn(), sort: vi.fn() };
-  const screen = await render(<Host calls={calls} />);
+  const screen = await render(
+    <StrictMode>
+      <Host calls={calls} />
+    </StrictMode>,
+  );
   await vi.waitFor(() => expect(header("city")).toBeTruthy());
   return { calls, screen };
 }
@@ -111,7 +115,8 @@ describe("inline column rename", () => {
   it("a double click on the resize handle does not open the editor", async () => {
     await renderHost();
     const handle = header("name").querySelector<HTMLElement>(gridAttrSelector("resizeHandle"));
-    if (handle) await userEvent.dblClick(handle);
+    expect(handle).not.toBeNull();
+    await userEvent.dblClick(handle!);
     expect(renameInput()).toBeNull();
   });
 
@@ -150,9 +155,17 @@ describe("rename renders", () => {
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(renameInput()).toBeNull());
     // the active cell takes the focus back
-    expect(tracker.count("DataGridCellImpl")).toBeLessThanOrEqual(1);
-    // open and close, each twice under StrictMode
-    expect(tracker.count("DataGridHeaderCell")).toBeLessThanOrEqual(4);
+    expect({ cells: tracker.count("DataGridCellImpl"), headers: tracker.count("DataGridHeaderCell") }).toEqual({ cells: 1, headers: 2 });
+  });
+});
+
+describe("keyboard move with columnActions.move", () => {
+  it("Shift+Alt+ArrowRight calls move once and the app's order shows", async () => {
+    const { calls } = await renderHost();
+    await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="1"]')!);
+    await userEvent.keyboard("{Shift>}{Alt>}{ArrowRight}{/Alt}{/Shift}");
+    await vi.waitFor(() => expect(calls.move.mock.calls).toEqual([["name", 1]]));
+    await vi.waitFor(() => expect(headerTexts().map((t) => t?.replace(/[^A-Za-z]/g, ""))).toEqual(["Email", "Name", "City"]));
   });
 });
 

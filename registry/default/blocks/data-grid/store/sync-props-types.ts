@@ -506,6 +506,13 @@ export type DataGridSyncProps<TData = unknown> = {
 /** Where `columnActions.insert` adds a column. `index` is the position in `columns` the new column takes. `column` is set only when undo restores a removed column: insert that definition. */
 export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; column?: ColumnDefOf<TData> | undefined };
 
+/** One column change that a `columnActions` callback applied: what a plugin's `onColumnAction` receives and `useDataGridHistory` undoes. `values` holds the cells of the loaded rows. */
+export type ColumnActionRecord<TData = unknown> =
+  | { kind: "insert"; columnId: string; at: ColumnInsertAt<TData> }
+  | { kind: "rename"; columnId: string; title: string; prev: string }
+  | { kind: "remove"; columns: { column: ColumnDefOf<TData>; index: number; values: { rowId: string; value: unknown }[] }[] }
+  | { kind: "move"; columnId: string; from: number; to: number };
+
 /** The column gestures of `columnActions`. A promise holds the gesture until it settles; a throw or a rejection reaches `onError` with code `"column-action-failed"`. `ctx.signal` aborts when the grid stops waiting. */
 export type DataGridColumnActions<TData = unknown> = {
   /** Adds a column at `at.index`; the new column is the first id the next `columns` adds. */

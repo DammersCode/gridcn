@@ -116,6 +116,7 @@ export {
   useDataGridGatePending,
   type DataGridSyncProps,
   type DataGridColumnActions,
+  type ColumnActionRecord,
   type ColumnInsertAt,
   type DataGridSelectedRows,
   type RowSaveStatus,

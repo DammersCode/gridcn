@@ -34,7 +34,7 @@ export type AutosizeMeasureContext = AutosizeFonts & {
   hasHeaderFilter: boolean;
 };
 
-export type { ColumnInsertAt, DataGridColumnActions, DataGridSyncProps } from "./sync-props-types";
+export type { ColumnActionRecord, ColumnInsertAt, DataGridColumnActions, DataGridSyncProps } from "./sync-props-types";
 import type { DataGridSyncProps } from "./sync-props-types";
 
 /**

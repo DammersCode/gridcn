@@ -15,12 +15,12 @@ const rows: Row[] = [{ id: "1", a: "x", b: "y", c: "z" }];
 type Calls = { insert: unknown[][]; rename: unknown[][]; remove: unknown[][]; move: unknown[][] };
 
 /** An app that owns `columns` and applies each column action. */
-function mount(extra: Partial<DataGridSyncProps<Row>> = {}, opts: { withMove?: boolean } = {}) {
+function mount(extra: Partial<DataGridSyncProps<Row>> = {}, opts: { withMove?: boolean; start?: Col[] } = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   const calls: Calls = { insert: [], rename: [], remove: [], move: [] };
   let next = 0;
   function App() {
-    const [columns, setColumns] = useState<Col[]>([col("a"), col("b"), col("c")]);
+    const [columns, setColumns] = useState<Col[]>(opts.start ?? [col("a"), col("b"), col("c")]);
     const actions: DataGridColumnActions<Row> = {
       insert: (at) => {
         calls.insert.push([at]);
@@ -161,6 +161,15 @@ describe("columnActions.move", () => {
     expect(calls.move).toEqual([["a", 2]]);
     expect(ids()).toEqual(["b", "c", "a"]);
     expect(store.getState().columnOrder).toBeNull();
+  });
+
+  it("counts toIndex in columns, with pinned and hidden columns in it", () => {
+    const start = [col("a"), { ...col("b"), pin: "start" as const }, { ...col("h"), hidden: true }, col("c")];
+    const { calls, ids, store } = mount({}, { start });
+    expect(ids()).toEqual(["b", "a", "c"]);
+    act(() => void store.getState().actions.setColumnOrder("c", "a", "before"));
+    expect(calls.move).toEqual([["c", 0]]);
+    expect(ids()).toEqual(["b", "c", "a"]);
   });
 });
 

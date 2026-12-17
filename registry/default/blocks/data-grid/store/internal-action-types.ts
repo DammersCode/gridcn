@@ -2,6 +2,8 @@ import type { DataChange, SelectionState, ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import type { RowHeightsInternalActions } from "./row-heights";
 import type { GateTracker } from "./gate-signal";
+import type { ColumnActionRecord } from "./sync-props-types";
+import type { ColumnReplayResult } from "./column-actions";
 import type {
   AutosizeMeasureContext,
   CellErrorEntry,
@@ -23,6 +25,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _removeColumns(columnIds: readonly string[]): void;
   /** @internal Opens the inline rename of a column header, or closes it with `null`; no-op without `columnActions.rename`. */
   _setRenamingColumn(columnId: string | null): void;
+  /** @internal Undoes or redoes a column record through its callbacks; `onInserted` gets the id a redone insert added. */
+  _replayColumnAction(record: ColumnActionRecord, direction: "undo" | "redo", onInserted?: (recordedId: string, columnId: string) => void): Promise<ColumnReplayResult>;
   /** @internal Arms a row range gesture at `index` without writing the rows channel, so a checkbox press can turn into a range drag while a stationary click keeps its own toggle. No-op when `enableRowSelection` is false. */
   _armRowDragAnchor(index: number): void;
   /**

@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { CellRef, ColumnLayout, DataChange, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
-import type { DataGridActions, ReadableStoreState } from "./store/types";
+import type { ColumnActionRecord, DataGridActions, ReadableStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
 import type { OverlayPluginCtx } from "./overlays";
@@ -97,6 +97,8 @@ export type DataGridPlugin<TData = unknown> = {
   rowBands?: PluginRowBands | undefined;
   /** Observes every data change after the store write and the consumer's `onDataChange`; a throw goes to `reportError` and does not stop the others. */
   onDataChange?: BivariantMethod<(next: readonly ReadonlyRow<TData>[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
+  /** Observes each column change that a `columnActions` callback applied; undo and redo of `useDataGridHistory` report none. A throw goes to `reportError`. */
+  onColumnAction?: BivariantMethod<(record: ColumnActionRecord, ctx: DataGridPluginCtx<TData>) => void> | undefined;
   /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
   commands?: Record<string, GridCommand<TData>> | undefined;
   /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */

@@ -1,6 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridApi, DataGridStoreWrapper } from "../types";
-import type { DataGridStoreState } from "./types";
+import type { ColumnActionRecord, DataGridStoreState } from "./types";
+import type { ColumnReplayResult } from "./column-actions";
 import { holeRowId } from "./compute";
 import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
@@ -57,6 +58,12 @@ export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly stri
   const s = storesByWrapper.get(store)?.getState();
   if (!s) return new Map();
   return s.dataWrite.rowIndexCache.peek(s.data) ?? firstIndexOfIds(s.data, new Set(rowIds), s.getRowId);
+}
+
+/** Undoes or redoes a column record through the grid's `columnActions`. `"unavailable"`: the grid has no callback for it. `onInserted` gets the recorded and the shown id of each column an insert adds. */
+export function replayColumnAction(store: DataGridStoreWrapper, record: ColumnActionRecord, direction: "undo" | "redo", onInserted?: (recordedId: string, columnId: string) => void): Promise<ColumnReplayResult> {
+  const raw = storesByWrapper.get(store);
+  return raw ? getInternalActions(raw)._replayColumnAction(record, direction, onInserted) : Promise.resolve("unavailable");
 }
 
 /** The ids that updates of `change` would give their rows while another row holds them; `commitChange` skips those updates. */
