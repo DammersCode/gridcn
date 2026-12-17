@@ -6,10 +6,11 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { DocsSidebarFolder, DocsSidebarItem } from '@/components/docs-sidebar';
 import { gitConfig } from '@/lib/shared';
 import { getDocsTabs } from '@/lib/docs-tabs';
+import { slimPageTree } from '@/lib/slim-page-tree';
 import { SiteProvider } from '../site-provider';
 
 export default function Layout({ children }: LayoutProps<'/docs'>) {
-  const tree = source.getPageTree();
+  const tree = slimPageTree(source.getPageTree());
   return (
     <SiteProvider>
       <DocsLayout
