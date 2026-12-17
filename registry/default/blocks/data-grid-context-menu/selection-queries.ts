@@ -1,4 +1,5 @@
 import type { ViewCoord, GridSelection } from "@/registry/default/blocks/data-grid/data-grid";
+import { getSelectedViewRows } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Whether `coord` falls inside `selection`'s primary range, any stacked range, or the row/column channels — used to decide the Excel "right-click outside selection selects that cell first" gesture. */
 export function isCellInSelection(selection: GridSelection, coord: ViewCoord): boolean {
@@ -11,4 +12,4 @@ export function isCellInSelection(selection: GridSelection, coord: ViewCoord): b
 }
 
 /** Row-op target set — the core's own derivation of the selected view rows (see `getSelectedViewRows`), re-exported so the cell menu shares one code path with every other consumer. */
-export { getSelectedViewRows as selectedViewRows } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+export { getSelectedViewRows as selectedViewRows };

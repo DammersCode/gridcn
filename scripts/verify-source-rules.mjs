@@ -74,6 +74,15 @@ export function checkViewIndexReads(files, baseline = VIEW_INDEX_READ_BASELINE) 
   return problems;
 }
 
+const ITEM_REEXPORT = /^export\s+(?:type\s+)?(?:\*[^;"]*|\{[^}]*\})\s*from\s*"@\/registry\/default\/(?:blocks|hooks|lib)\//gm;
+
+/** Problems for `export … from` another registry item in `files` (`{ path, text }`): the shadcn CLI leaves `blocks/` in that path on a GitHub-path install. */
+export function checkItemReexports(files) {
+  return files.flatMap(({ path, text }) =>
+    [...text.matchAll(ITEM_REEXPORT)].map((match) => `${path}:${text.slice(0, match.index).split("\n").length} — import the names, then export them; a GitHub-path install breaks an export from another item`),
+  );
+}
+
 function* walk(dir, pattern) {
   if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -134,6 +143,7 @@ export function sourceRuleProblems(root) {
   }));
   problems.push(...checkChannelMaterialization(blockFiles));
   problems.push(...checkViewIndexReads(blockFiles));
+  problems.push(...checkItemReexports(blockFiles));
 
   const examplesMap = readFileSync(join(root, "components", "registry-examples.tsx"), "utf8");
   for (const file of walk(join(root, "registry", "default", "examples"), /-demo\.tsx$/)) {

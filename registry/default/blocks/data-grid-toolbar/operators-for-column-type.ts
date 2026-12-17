@@ -1,7 +1,7 @@
 import type { CustomFilterOperator, FilterOperator } from "@/registry/default/blocks/data-grid/data-grid";
-import { filterOperatorInput, type DataGridFilterOperatorLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { filterOperatorInput, operatorsForColumnType, type DataGridFilterOperatorLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
-export { operatorsForColumnType } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+export { operatorsForColumnType };
 
 /** The custom operators of a column by id, as `resolveCustomFilterOperators` returns them. */
 export type CustomOperators = ReadonlyMap<string, CustomFilterOperator>;
