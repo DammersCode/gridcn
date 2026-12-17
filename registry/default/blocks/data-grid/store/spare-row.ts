@@ -3,7 +3,7 @@ import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, mergeCellErrors, selectCellOf } from "./compute";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
-import type { GateRun } from "./gate-signal";
+import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { editEndOf, editRejectedOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
 import { forgetDeferredRows } from "./deferred-rows";
 import { viewReordersRows } from "./follow-active-row";
@@ -11,7 +11,7 @@ import type { StoreKit } from "./store-kit";
 import type { DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
 import { columnRefusal, gestureRefusal } from "./write-refusal";
-import { isSpareRow } from "./spare-row-view";
+import { isSpareRow, spareRowShown } from "./spare-row-view";
 
 /** `s` with the draft as its last data and view row, so the edit and the commit resolve view row N to it. */
 export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
@@ -26,6 +26,9 @@ export function createSpareRows(s: DataGridStoreState, count: number, source: "f
   return startCreatedRows(createRow, s.data.length, count, { signal: run.signal, anchorRowId: last < 0 ? null : s.getRowId(s.data[last], last), position: "below", parentId: null, source }, run);
 }
 
+// The start an async `createRow` holds up, so the keys typed meanwhile join it.
+const pendingStarts = new WeakMap<GateRun, { columnId: string; text: string | undefined }>();
+
 /** Starts an edit on the spare row: `createRow` makes the draft, then the editor opens on it, or `activate` commits an `activate` cell type. */
 export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: ViewCoord, initialText: string | undefined, activate?: (now: DataGridStoreState, at: ViewCoord) => void): void {
   const s = get();
@@ -33,15 +36,28 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
   const createRow = s.createRow;
   if (!column || !createRow || !isSpareRow(s, coord.row)) return;
   if (Boolean(s.cellTypes[column.type ?? "text"]?.activate) !== (activate !== undefined)) return;
+  const waiting = edits.slot.run && pendingStarts.get(edits.slot.run);
+  if (waiting?.columnId === column.id) {
+    if (initialText !== undefined) waiting.text = (waiting.text ?? "") + initialText;
+    return;
+  }
+  supersede(gates, edits.slot);
   const last = s.data.length - 1;
   const lastRow = s.data[last];
-  const run = gates.begin("createRow");
+  const start = { columnId: column.id, text: initialText };
+  const onCell = (now: DataGridStoreState, cell: ViewCoord | null): boolean => cell !== null && isSpareRow(now, cell.row) && now.visibleColumns[cell.col]?.id === column.id;
+  const run = gates.begin("createRow", (now) => !spareRowShown(now) || (now.activeCell !== s.activeCell && !onCell(now, now.activeCell)));
   const open = (row: unknown): void => {
     const now = get();
-    if (!isSpareRow(now, coord.row) || columnRefusal(now, column, row, "edit")) return;
+    const at = { row: now.viewIndex.length, col: now.visibleColumns.findIndex((c) => c.id === column.id) };
+    if (row === undefined || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
     const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
-    set({ spareDraft: { row, rowId: ref.rowId } });
-    edits.ask(get(), { coord, ref, activation: activate !== undefined }, activate ?? ((fresh, at) => edits.openEditor(fresh, at, ref, initialText)));
+    const draft = { row, rowId: ref.rowId };
+    set({ spareDraft: draft });
+    const dropped = (): void => {
+      if (get().spareDraft === draft) set({ spareDraft: null });
+    };
+    edits.ask(get(), { coord: at, ref, activation: activate !== undefined, dropped }, activate ?? ((fresh, cell) => edits.openEditor(fresh, cell, ref, start.text)));
   };
   let created: unknown;
   try {
@@ -52,17 +68,15 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
     return;
   }
   if (!isThenable(created)) return open(created);
-  gates.hold(run, (now) => !isSpareRow(now, coord.row));
-  Promise.resolve(created).then(
-    (row) => {
-      gates.settle(run);
-      if (!run.aborted) open(row);
-    },
-    (error: unknown) => {
-      gates.settle(run);
-      if (!run.aborted) reportCallbackError("createRow rejected, so the edit does not start:", error);
-    },
-  );
+  pendingStarts.set(run, start);
+  const finish = holdInSlot(gates, edits.slot, run);
+  Promise.resolve(created)
+    .then((row) => {
+      if (finish()) open(row);
+    })
+    .catch((error: unknown) => {
+      if (finish()) reportCallbackError("createRow rejected, so the edit does not start:", error);
+    });
 }
 
 /** The view after rows were added at the spare row: they stay last until the next sort, filter, or page change. */

@@ -18,7 +18,7 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
     </button>
   ) : null;
 
-async function mount({ flex = false, insert }: { flex?: boolean; insert?: DataGridColumnActions<Row>["insert"] }) {
+async function mount({ flex = false, width = 40, insert }: { flex?: boolean; width?: number; insert?: DataGridColumnActions<Row>["insert"] }) {
   const columns = [
     { id: "name", header: "Name", accessorKey: "name" as const, width: 140, ...(flex && { flex: 1 }) },
     { id: "city", header: "City", accessorKey: "city" as const, width: 140 },
@@ -27,7 +27,7 @@ async function mount({ flex = false, insert }: { flex?: boolean; insert?: DataGr
     <StrictMode>
       <input aria-label="before" />
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} columnActions={insert ? { insert } : undefined}>
-        <DataGridRoot className="h-60 w-125" aria-label="Header end" renderHeaderEnd={renderHeaderEnd} headerEndWidth={40}>
+        <DataGridRoot className="h-60 w-125" aria-label="Header end" renderHeaderEnd={renderHeaderEnd} headerEndWidth={width}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -60,6 +60,12 @@ describe("renderHeaderEnd", () => {
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(insert).toHaveBeenCalledTimes(1));
     expect(insert.mock.calls[0]![0]).toMatchObject({ anchorColumnId: "city", side: "right" });
+  });
+
+  it("keeps the columns in place when headerEndWidth is not a number", async () => {
+    await mount({ width: Number.NaN });
+    expect(headerOf("city").getBoundingClientRect().width).toBeCloseTo(140, 0);
+    expect(slot().getBoundingClientRect().width).toBeLessThan(2);
   });
 
   it("passes no addColumn without columnActions.insert", async () => {

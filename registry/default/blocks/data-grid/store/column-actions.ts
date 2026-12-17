@@ -45,10 +45,15 @@ export function runColumnGate<T>(kit: StoreKit, name: GateName, columnId: string
     gates.settle(run);
     return !run.aborted;
   };
-  return Promise.resolve(result).then(
-    (value) => (settled() ? { value } : null),
-    (error: unknown) => (settled() ? fail(error) : null),
-  );
+  // an aborted run answers at once: the callback may never settle
+  const aborted = new Promise<null>((resolve) => run.signal.addEventListener("abort", () => resolve(null), { once: true }));
+  return Promise.race([
+    aborted,
+    Promise.resolve(result).then(
+      (value) => (settled() ? { value } : null),
+      (error: unknown) => (settled() ? fail(error) : null),
+    ),
+  ]);
 }
 
 /** Calls `then` with the answer now or once it settles. */
@@ -68,8 +73,8 @@ function emitColumnAction(kit: StoreKit, record: ColumnActionRecord): void {
 // One pending insert per grid: an older insert that never showed its column records nothing.
 const pendingAdds = new WeakMap<object, () => void>();
 
-/** Calls `then` with the first column id that `columns` adds after `before`; nothing when the next `columns` adds none. */
-function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (columnId: string) => void): void {
+/** Calls `then` with the first column id that `columns` adds after `before`; `null` when the next `columns` adds none or a newer insert waits. */
+function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (columnId: string | null) => void): void {
   pendingAdds.get(kit.api)?.();
   pendingAdds.delete(kit.api);
   const added = kit.get().columns.find((c) => !before.has(c.id));
@@ -78,11 +83,14 @@ function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (colu
     if (next.columns === prev.columns) return;
     off();
     pendingAdds.delete(kit.api);
-    const id = next.columns.find((c) => !before.has(c.id))?.id;
+    const id = next.columns.find((c) => !before.has(c.id))?.id ?? null;
     // the columns sync runs during a render
-    if (id !== undefined) queueMicrotask(() => then(id));
+    queueMicrotask(() => then(id));
   });
-  pendingAdds.set(kit.api, off);
+  pendingAdds.set(kit.api, () => {
+    off();
+    then(null);
+  });
 }
 
 /** The definitions, places, and loaded cell values of the columns a remove takes. */
@@ -108,11 +116,10 @@ function restoreColumnValues(kit: StoreKit, entry: RemovedColumns[number], colum
   const s = kit.get();
   const column = s.columns.find((c) => c.id === columnId);
   if (!column || (!column.setValue && !column.accessorKey)) return;
-  const indexes = s.dataWrite.rowIndexCache.peek(s.data);
+  const indexes = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
   const ops: DataOp<unknown>[] = [];
   for (const { rowId, value } of entry.values) {
-    const index = indexes?.get(rowId) ?? s.data.findIndex((row, i) => row !== undefined && s.getRowId(row, i) === rowId);
-    const row = s.data[index];
+    const row = s.data[indexes.get(rowId) ?? -1];
     if (row === undefined) continue;
     const prev = getCellValue<unknown, typeof column>(row, column);
     if (Object.is(prev, value)) continue;
@@ -142,22 +149,38 @@ async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, dir
       if (!insert) return "unavailable";
       const before = new Set(s.columns.map((c) => c.id));
       const result = await gate(record.at.anchorColumnId ?? undefined, (ctx) => insert(record.at, ctx));
-      if (result === "applied") whenColumnAdded(kit, before, (columnId) => onInserted?.(record.columnId, columnId));
+      if (result === "applied") whenColumnAdded(kit, before, (columnId) => columnId !== null && onInserted?.(record.columnId, columnId));
       return result;
     }
     case "remove": {
       const ids = record.columns.map((entry) => entry.column.id);
+      const restore = (entry: RemovedColumns[number], columnId: string) => callIsolated("restoring the values of a column threw:", () => restoreColumnValues(kit, entry, columnId));
       if (direction === "redo") return remove ? gate(ids[0], (ctx) => remove(ids, ctx)) : "unavailable";
       if (!insert) return "unavailable";
-      for (const entry of record.columns) {
-        const before = new Set(kit.get().columns.map((c) => c.id));
-        const at = { index: entry.index, side: "left" as const, anchorColumnId: kit.get().columns[entry.index]?.id ?? null, column: entry.column };
-        const result = await gate(entry.column.id, (ctx) => insert(at, ctx));
+      for (const [i, entry] of record.columns.entries()) {
+        const { columns, columnActions } = kit.get();
+        const before = new Set(columns.map((c) => c.id));
+        // an undo that failed halfway showed this column already
+        if (before.has(entry.column.id)) {
+          restore(entry, entry.column.id);
+          continue;
+        }
+        const at = { index: entry.index, side: "left" as const, anchorColumnId: columns[entry.index]?.id ?? null, column: entry.column };
+        const result = await gate(entry.column.id, (ctx) => (columnActions?.insert ?? insert)(at, ctx));
         if (result !== "applied") return result;
-        whenColumnAdded(kit, before, (columnId) => {
-          onInserted?.(entry.column.id, columnId);
-          restoreColumnValues(kit, entry, columnId);
+        const shown = new Promise<boolean>((resolve) => {
+          whenColumnAdded(kit, before, (columnId) => {
+            if (columnId !== null) {
+              onInserted?.(entry.column.id, columnId);
+              restore(entry, columnId);
+            }
+            resolve(columnId !== null);
+          });
         });
+        if (i === record.columns.length - 1) break;
+        // the next insert counts its place, and its callback reads the columns, with this one in them
+        const answer = await runColumnGate(kit, "columnAction", entry.column.id, () => shown);
+        if (!answer?.value) return "failed";
       }
       return "applied";
     }
@@ -205,7 +228,7 @@ export function createColumnActionInternals(kit: StoreKit): ColumnActionInternal
       const at = { index, side, anchorColumnId };
       const before = new Set(s.columns.map((c) => c.id));
       whenSettled(runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx)), (answer) => {
-        if (answer) whenColumnAdded(kit, before, (columnId) => emitColumnAction(kit, { kind: "insert", columnId, at }));
+        if (answer) whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, { kind: "insert", columnId, at }));
       });
     },
     _renameColumn(columnId, title) {

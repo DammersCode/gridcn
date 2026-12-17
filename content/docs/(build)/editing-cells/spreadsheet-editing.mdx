@@ -39,7 +39,7 @@ export function Sheet({ rows }: { rows: Row[] }) {
 
 - With `spareRow`, the row stays at the bottom of the viewport while the last row is out of view. With `spareRow="inline"`, it shows only after the last row.
 - The marker shows "+". The first editable cell shows `labels.spareRow.placeholder`.
-- A key that starts an edit calls `createRow(data.length, ctx)` with `ctx.source: "spare"`. The commit adds the row and its value as one change, so one undo step removes it. An empty value or Escape adds no row.
+- A key that starts an edit calls `createRow(data.length, ctx)` with `ctx.source: "spare"`. The commit adds the row and its value as one change, so one undo step removes it. An empty value or Escape adds no row. While an async `createRow` runs, the grid keeps the typed text. If the cursor leaves the cell, the grid aborts `ctx.signal`.
 - Space or a double-click on a checkbox cell creates the row with the box checked.
 - A paste adds every row it needs, with `ctx.source: "paste"`. A fill drag into the spare row adds one row, with `ctx.source: "fill"`.
 - Enter or Arrow Down on the last row moves the cursor to the spare row.
@@ -94,10 +94,10 @@ export const renderHeaderEnd: HeaderEndRenderer = ({ addColumn }) => (
 - A double-click on the header title opens an input. Enter or a click outside commits, Escape cancels. An empty or unchanged title does not call `rename`.
 - `onBeforeDeleteColumns(columnIds, ctx)` confirms a delete. If it returns `false`, or a promise of `false`, the grid does not call `remove`.
 - With `move`, `toIndex` is the index in `columns` after the move. The order of `columns` then wins over a column order that the user dragged before.
-- A promise holds the gesture until it settles. A throw or a rejection reaches `onError` with code `column-action-failed`.
+- A promise holds the gesture until it settles or `gateTimeoutMs` ends. A throw or a rejection reaches `onError` with code `column-action-failed`.
 - With `columnActions`, a column that leaves `columns` also leaves the sort and the filters, and a new column shows after its neighbor in `columns`.
 
-With [undo and redo](/docs/clipboard-undo/undo-redo), each column action is one undo step. Undo calls the inverse callback: undo of a delete calls `insert` with `at.column` and then writes the deleted values back.
+With [undo and redo](/docs/clipboard-undo/undo-redo), each column action is one undo step. Undo calls the inverse callback: undo of a delete calls `insert` with `at.column` and then writes the deleted values back. For several columns, undo calls `insert` once per column and waits until each column shows.
 
 ## Props [#props]
 

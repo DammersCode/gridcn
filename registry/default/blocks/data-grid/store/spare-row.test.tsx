@@ -119,6 +119,76 @@ describe("the spare row", () => {
     act(() => actions().commitEditing(7));
     expect(store.getState().data.at(-1)).toEqual({ id: "late", name: "", n: 7 });
   });
+
+  describe("while an async createRow is pending", () => {
+    const late: Row = { id: "late", name: "", n: 0 };
+    function mountPending(extra: Partial<DataGridSyncProps<Row>> = {}) {
+      const answers: ((row: Row) => void)[] = [];
+      const signals: AbortSignal[] = [];
+      const createRow = vi.fn((_index: number, ctx: { signal: AbortSignal }) => {
+        signals.push(ctx.signal);
+        return new Promise<Row>((r) => answers.push(r));
+      });
+      const g = mount({ createRow, ...extra });
+      act(() => g.actions().selectCellAt({ row: 3, col: 0 }));
+      return { ...g, createRow, answers, signals, type: (text: string) => act(() => g.actions().startEditingAt({ row: 3, col: 0 }, text)) };
+    }
+
+    it("keeps every typed key and asks for one row", async () => {
+      const g = mountPending();
+      g.type("a");
+      g.type("b");
+      expect(g.createRow).toHaveBeenCalledTimes(1);
+      await act(async () => g.answers[0]!(late));
+      const s = g.store.getState();
+      expect(s.spareDraft?.rowId).toBe("late");
+      expect(s.editing).toMatchObject({ rowId: "late", initialText: "ab" });
+    });
+
+    it("drops the start when the user edits another cell meanwhile", async () => {
+      const g = mountPending();
+      g.type("a");
+      act(() => g.actions().selectCellAt({ row: 1, col: 0 }));
+      act(() => g.actions().startEditingAt({ row: 1, col: 0 }, "x"));
+      expect(g.signals[0]!.aborted).toBe(true);
+      await act(async () => g.answers[0]!(late));
+      expect(g.store.getState().editing).toMatchObject({ rowId: "r1", initialText: "x" });
+      expect(g.store.getState().spareDraft).toBeNull();
+    });
+
+    it("opens on the moved spare row when a row arrives meanwhile", async () => {
+      const g = mountPending({ data: rows });
+      g.type("a");
+      g.setProps({ data: [...rows, { id: "r3", name: "e", n: 5 }] });
+      await act(async () => g.answers[0]!(late));
+      expect(g.store.getState().editing).toMatchObject({ rowId: "late", coord: { row: 4, col: 0 } });
+    });
+
+    it.each([
+      ["undefined", undefined, 0],
+      ["null", null, 1],
+    ])("opens nothing when createRow answers %s", async (_name, answer, reports) => {
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const g = mountPending();
+      g.type("a");
+      await act(async () => g.answers[0]!(answer as unknown as Row));
+      vi.unstubAllGlobals();
+      expect(reportError).toHaveBeenCalledTimes(reports);
+      expect(g.store.getState().editing).toBeNull();
+      expect(g.store.getState().spareDraft).toBeNull();
+    });
+  });
+
+  it.each([
+    ["false", () => false],
+    ["a promise of false", () => Promise.resolve(false)],
+  ])("drops the draft when onBeforeEditStart answers %s", async (_name, onBeforeEditStart) => {
+    const { store, actions } = mount({ onBeforeEditStart });
+    await act(async () => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    expect(store.getState().editing).toBeNull();
+    expect(store.getState().spareDraft).toBeNull();
+  });
 });
 
 describe("the spare row across a view rebuild", () => {

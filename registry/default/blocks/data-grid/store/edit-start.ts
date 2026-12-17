@@ -9,8 +9,8 @@ import { reportCallbackError } from "./write-ack";
 import { gestureRefusal } from "./write-refusal";
 
 type Proceed = (now: DataGridStoreState, coord: ViewCoord) => void;
-/** One edit start: the cell, and whether an activation cell type asks. */
-export type EditRequest = { coord: ViewCoord; ref: CellRef; activation: boolean };
+/** One edit start: the cell, whether an activation cell type asks, and what to undo when the gate does not let it start. */
+export type EditRequest = { coord: ViewCoord; ref: CellRef; activation: boolean; dropped?: (() => void) | undefined };
 type EditSession = NonNullable<DataGridStoreState["editing"]>;
 
 type EditStartDeps = {
@@ -34,21 +34,24 @@ export function createEditStart({ getStore, gates, rowIndexCache }: EditStartDep
   // The session whose end commit/cancel report themselves; the edit-end subscription skips it.
   let selfReportedSession: DataGridStoreState["editing"] = null;
   let editSessionCount = 0;
-  const holdEditStart = (run: GateRun, verdict: PromiseLike<boolean | void>, { ref, activation, askedActive }: EditRequest & { askedActive: ViewCoord | null }, proceed: Proceed): void => {
+  const holdEditStart = (run: GateRun, verdict: PromiseLike<boolean | void>, { ref, activation, askedActive, dropped }: EditRequest & { askedActive: ViewCoord | null }, proceed: Proceed): void => {
+    if (dropped) run.signal.addEventListener("abort", dropped, { once: true });
     const finish = holdInSlot(gates, slot, run);
     verdict.then(
       (allowed) => {
-        if (!finish() || allowed === false) return;
+        if (!finish()) return;
+        if (allowed === false) return dropped?.();
         const now = getStore().getState();
         const coord = resolveCellRef(now, rowIndexCache, ref);
         const target = coord && writableEditTarget(now, coord);
-        if (!coord || !target || Boolean(target.cellType.activate) !== activation) return;
+        if (!coord || !target || Boolean(target.cellType.activate) !== activation) return dropped?.();
         const active = now.activeCell;
-        if (active !== askedActive && !(active && active.row === coord.row && active.col === coord.col)) return;
+        if (active !== askedActive && !(active && active.row === coord.row && active.col === coord.col)) return dropped?.();
         proceed(now, coord);
       },
       (error: unknown) => {
         if (!finish()) return;
+        dropped?.();
         reportCallbackError("onBeforeEditStart rejected, so the edit does not start:", error);
       },
     );
@@ -80,10 +83,11 @@ export function createEditStart({ getStore, gates, rowIndexCache }: EditStartDep
           verdict = gate({ ...ref, viewRowIndex: coord.row, viewColumnIndex: coord.col }, { signal: run.signal });
         } catch (error) {
           run.cancel();
+          request.dropped?.();
           reportCallbackError("onBeforeEditStart threw, so the edit does not start:", error);
           return;
         }
-        if (verdict === false) return;
+        if (verdict === false) return request.dropped?.();
         if (isThenable<boolean | void>(verdict)) {
           holdEditStart(run, verdict, { ...request, askedActive: s.activeCell }, proceed);
           return;

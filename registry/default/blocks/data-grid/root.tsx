@@ -409,7 +409,7 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
   // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
-  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd ? Math.max(0, headerEndWidth) : 0);
+  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd ? Math.max(0, headerEndWidth) || 0 : 0);
   const { trackLefts: lefts, trackRights: rights, widths, pins } = layout;
 
   const keymap = useDataGridKeymap();

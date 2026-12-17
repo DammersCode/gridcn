@@ -33,7 +33,7 @@ function DataGridHeaderEnd({ render, lastColumnId, gridColumnStart, rowSpan }: {
   const label = useDataGridLabels().headerEnd.addColumn;
   const addColumn = canInsert ? () => _insertColumn(lastColumnId, "right") : undefined;
   return (
-    <div role="columnheader" data-grid-header-end="" className={cn("flex items-center justify-center border-b border-border bg-muted", COLUMN_BORDER)} style={{ gridColumnStart, gridRow: `1 / span ${rowSpan}` }}>
+    <div role="gridcell" data-grid-header-end="" className={cn("flex items-center justify-center border-b border-border bg-muted", COLUMN_BORDER)} style={{ gridColumnStart, gridRow: `1 / span ${rowSpan}` }}>
       {render({ addColumn, label })}
     </div>
   );
@@ -223,7 +223,6 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       {Array.from({ length: headerRowCount }, (_, level) => (
         <div key={level} role="row" aria-rowindex={level + 1} style={{ display: "contents" }}>
           {level === 0 && marker}
-          {level === 0 && headerEnd}
           {level < headerRows.length &&
             renderedSegments(at(headerRows, level), renderedColumns).map((segment) => {
               const group = columnGroupModel?.groups.get(segment.groupId);
@@ -244,6 +243,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
               );
             })}
           {renderedColumns.filter(({ column }) => groupPathOf(columnGroupModel, column.id).length === level).map((rendered) => renderLeaf(rendered, level + 1))}
+          {level === 0 && headerEnd}
           {level === headerRowCount - 1 && indicator}
         </div>
       ))}

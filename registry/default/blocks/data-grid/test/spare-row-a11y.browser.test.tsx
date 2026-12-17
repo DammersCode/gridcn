@@ -20,7 +20,15 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
     </button>
   ) : null;
 
-function Host({ rows, onRowRender }: { rows: number; onRowRender: (viewRowIndex: number) => void }) {
+const iconOnly: HeaderEndRenderer = () => (
+  <button type="button" aria-label="Add column">
+    <svg aria-hidden="true" width="12" height="12" />
+  </button>
+);
+
+type HostProps = { rows: number; onRowRender: (viewRowIndex: number) => void; headerEnd?: HeaderEndRenderer; grouped?: boolean };
+
+function Host({ rows, onRowRender, headerEnd = renderHeaderEnd, grouped = false }: HostProps) {
   const [data, setData] = useState<readonly Row[]>(() => Array.from({ length: rows }, (_, i) => ({ id: `r${i}`, name: `Name ${i}`, done: false })));
   return (
     <main>
@@ -32,12 +40,13 @@ function Host({ rows, onRowRender }: { rows: number; onRowRender: (viewRowIndex:
         spareRow
         createRow={() => ({ id: `n${data.length}`, name: "", done: false })}
         columnActions={{ insert: () => {} }}
+        columnGroups={grouped ? [{ id: "g", header: "Group", children: ["name", "done"] }] : undefined}
         onDataChange={(next) => setData(next)}
       >
         <DataGridRoot
           className="h-75 w-150"
           aria-label="Spare row"
-          renderHeaderEnd={renderHeaderEnd}
+          renderHeaderEnd={headerEnd}
           getRowClassName={({ viewRowIndex }) => {
             onRowRender(viewRowIndex);
             return undefined;
@@ -55,11 +64,11 @@ const spare = () => document.querySelector<HTMLElement>("[data-spare-row]");
 const spareCell = (col: number) => spare()?.querySelectorAll<HTMLElement>('[role="gridcell"][aria-colindex]')[col] ?? null;
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-async function mount(rows = 3) {
+async function mount(rows = 3, extra: Pick<HostProps, "headerEnd" | "grouped"> = {}) {
   const renders = { count: 0 };
   await render(
     <StrictMode>
-      <Host rows={rows} onRowRender={() => renders.count++} />
+      <Host rows={rows} onRowRender={() => renders.count++} {...extra} />
     </StrictMode>,
   );
   await vi.waitFor(() => expect(spare()).toBeTruthy());
@@ -74,8 +83,24 @@ async function violations(): Promise<string> {
 describe("spare row and header end slot accessibility", () => {
   it("has zero axe violations with the spare row and the header end slot", async () => {
     await mount();
-    expect(document.querySelector('[data-grid-header-end][role="columnheader"]')).toBeTruthy();
+    expect(document.querySelector('[data-grid-header-end][role="gridcell"]')).toBeTruthy();
     expect(await violations()).toBe("");
+  });
+
+  it.each([
+    ["an icon-only button", iconOnly],
+    ["nothing", () => null],
+  ])("has zero axe violations when the header end slot renders %s", async (_name, headerEnd) => {
+    await mount(3, { headerEnd });
+    expect(document.querySelector("[data-grid-header-end]")).toBeTruthy();
+    expect(await violations()).toBe("");
+  });
+
+  it("puts the header end slot after the group headers in the tab order", async () => {
+    await mount(3, { grouped: true });
+    const group = document.querySelector("[data-grid-group-header]")!;
+    const end = document.querySelector("[data-grid-header-end]")!;
+    expect(group.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("has zero axe violations with the spare row editor open", async () => {

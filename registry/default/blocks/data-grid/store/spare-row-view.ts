@@ -7,7 +7,7 @@ import { gestureRefusal } from "./write-refusal";
 type Editing = NonNullable<DataGridStoreState["editing"]>;
 
 /** Whether the grid draws the spare row: opted in, able to create rows, writable, flat, and showing the end of the result. */
-export function spareRowShown(s: DataGridStoreState): boolean {
+export function spareRowShown(s: Omit<DataGridStoreState, "viewIndex"> & { viewIndex: readonly number[] }): boolean {
   if (!s.spareRow || !s.createRow || gestureRefusal(s) !== null || s.allMatching) return false;
   if (viewShapeOf(s) !== null || s.pivot !== null || s.groupMode === "server" || !s.atResultEnd) return false;
   // paged client data: only the last page ends with it
@@ -39,7 +39,7 @@ export function followSpareRow(
   const onSpare = active !== null && active.row === s.viewIndex.length && spareRowShown(s);
   const editing = s.editing && editsSpareDraft(s, s.editing) ? s.editing : null;
   if (!onSpare && !editing) return followed;
-  const stays = spareRowShown({ ...s, visibleColumns: next.visibleColumns, viewIndex: next.viewIndex.slice() });
+  const stays = spareRowShown({ ...s, visibleColumns: next.visibleColumns, viewIndex: next.viewIndex });
   const row = next.viewIndex.length;
   const colOf = (columnId: string | undefined): number => next.visibleColumns.findIndex((column) => column.id === columnId);
   const editCol = editing ? colOf(editing.columnId) : -1;

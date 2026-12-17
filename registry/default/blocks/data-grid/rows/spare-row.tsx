@@ -53,7 +53,7 @@ function SpareCell({ column, index, colOffset, active, placeholder }: SpareCellP
         COLUMN_BORDER,
         column.pin && "bg-background",
         // the ring sits on a layer above the overflowing placeholder
-        active && "after:pointer-events-none after:absolute after:inset-0 after:z-2 after:ring-2 after:ring-inset after:ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]",
+        active && "after:pointer-events-none after:absolute after:inset-0 after:z-2 after:ring-2 after:ring-inset after:ring-primary forced-colors:after:outline-2 forced-colors:after:-outline-offset-2 forced-colors:after:outline-[Highlight]",
       )}
       style={style}
       onPointerDown={onPointerDown}
