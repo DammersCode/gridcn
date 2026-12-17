@@ -38,6 +38,7 @@ import { viewReordersRows } from "../store/follow-active-row";
 import { startCreatedRows, withAppendedRows } from "../store/commit";
 import { announceClipboardTruncated, cellCap, copyRowCap } from "../store/write-cap";
 import type { StoreApi } from "zustand";
+import { spareRowShown } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -285,7 +286,10 @@ function runPaste(
 
 /** The rows a paste needs past the last row: only when `createRow` can add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, because the user can move it during the wait. */
 function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
-  const addable = s.createRow && s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length && (!fromOneCell || targetHeight(s) === 1);
+  // the spare row grows the rows whatever enablePasteNewRows, sort, or filter say
+  const intoSpareRow = target.row === s.viewIndex.length && spareRowShown(s);
+  const growable = intoSpareRow || (s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length);
+  const addable = s.createRow && growable && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
 }
 

@@ -2,7 +2,8 @@ import type { ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, mergeCellErrors, selectCellOf } from "./compute";
-import { computeCommit, foldAppendedRows, withAppendedRows } from "./commit";
+import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
+import type { GateRun } from "./gate-signal";
 import { editEndOf, editRejectedOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
 import { forgetDeferredRows } from "./deferred-rows";
 import { viewReordersRows } from "./follow-active-row";
@@ -15,6 +16,14 @@ import { isSpareRow } from "./spare-row-view";
 /** `s` with the draft as its last data and view row, so the edit and the commit resolve view row N to it. */
 export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
   return s.spareDraft ? withAppendedRows(s, [s.spareDraft.row]) : s;
+}
+
+/** The rows a fill or paste into the spare row adds: one `createRow` call each with `source`, results or promises of them; `null` when one threw. */
+export function createSpareRows(s: DataGridStoreState, count: number, source: "fill" | "paste", run: GateRun): unknown[] | null {
+  const createRow = s.createRow;
+  if (!createRow) return null;
+  const last = s.data.length - 1;
+  return startCreatedRows(createRow, s.data.length, count, { signal: run.signal, anchorRowId: last < 0 ? null : s.getRowId(s.data[last], last), position: "below", parentId: null, source }, run);
 }
 
 /** Starts an edit on the spare row: `createRow` makes the draft, then the editor opens on it. */
@@ -55,10 +64,10 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
   );
 }
 
-/** The view after the spare row became data row `s.data.length`: it stays last until the next sort, filter, or page change. */
-function viewWithNewLastRow(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
+/** The view after rows were added at the spare row: they stay last until the next sort, filter, or page change. */
+export function viewWithNewLastRows(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
   if (s.pageSize !== null) return rebuildRowOpView(s, nextData);
-  const viewIndex = s.viewIndex.concat(s.data.length);
+  const viewIndex = s.viewIndex.concat(Array.from({ length: nextData.length - s.data.length }, (_, i) => s.data.length + i));
   return {
     viewIndex,
     ...(viewReordersRows(s) && !s.viewStale ? { viewStale: true } : {}),
@@ -95,7 +104,7 @@ export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: n
   ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
-  const view = viewWithNewLastRow(s, nextData);
+  const view = viewWithNewLastRows(s, nextData);
   const cellErrors = env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(ops));
   // the new spare row sits one row further down
   const row = clampIndex(editing.coord.row + (movement?.dy ?? 0), view.viewIndex.length);

@@ -18,6 +18,8 @@ import { nextAnnouncement } from "./announcements";
 import { rectsArea, resolveMaxWriteCells } from "./write-cap";
 import { reconcileAfterWrite, rebuildRowOpView, rowsToValidate, writeThenEmit, type HeldBulk, type WriteEnv } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
+import { viewReordersRows } from "./follow-active-row";
+import { viewWithNewLastRows } from "./spare-row";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */
@@ -176,7 +178,8 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
       cellErrors,
       ...cursor,
       treeChecks: renames.state.treeChecks ?? s.treeChecks,
-      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
+      // rows grown at the spare row stay last, like a typed one
+      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...(viewReordersRows(s) ? viewWithNewLastRows(s, batch.nextData) : rebuildRowOpView(s, batch.nextData)) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
     }, (next) => dropShownChecks(next, s)))),
   );
   afterRenames(env, s, renames);

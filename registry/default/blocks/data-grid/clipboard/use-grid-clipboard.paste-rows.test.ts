@@ -198,3 +198,26 @@ describe("paste past the last row", () => {
     expect(changes).toHaveLength(0);
   });
 });
+
+describe("paste into the spare row", () => {
+  it("adds the rows through createRow without enablePasteNewRows, as one change", () => {
+    const { store, changes, created } = setup({ spareRow: true, enablePasteNewRows: false });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "x\t1\ny\t2", undefined, store);
+    const s = store.getState();
+    expect(s.data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "a2", "x", "y"]);
+    expect(created).toEqual([{ index: 3, source: "paste" }, { index: 4, source: "paste" }]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.ops.map((op) => op.type)).toEqual(["insert", "insert"]);
+  });
+
+  it("keeps the new rows last under a sort and a filter until the view changes", () => {
+    const { store } = setup({ spareRow: true, sortState: [{ columnId: "a", direction: "desc" }], filterState: [{ columnId: "a", operator: "contains", value: "a" }] });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "b9\nb8", undefined, store);
+    const s = store.getState();
+    expect(s.viewIndex.map((i) => (s.data[i] as Row).a)).toEqual(["a2", "a1", "a0", "b9", "b8"]);
+    expect(s.viewStale).toBe(true);
+    expect(s.selection.current?.range).toMatchObject({ x: 0, y: 3, width: 1, height: 2 });
+  });
+});
