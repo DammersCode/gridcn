@@ -28,6 +28,7 @@ import { createColumnBindings, withClientPivot } from "./column-bindings";
 import { createViewRebuild } from "./view-rebuild";
 import { createEditStart } from "./edit-start";
 import { createEditActions, createEditInternals } from "./edit-actions";
+import { createColumnActionInternals, createColumnRenameAction } from "./column-actions";
 import { createCellErrorActions, createFlashCells } from "./flash-cells";
 import { createSelectionEventActions } from "./selection-events";
 import { createCursorActions, createSelectionActions } from "./selection-actions";
@@ -42,6 +43,7 @@ import { createUnknownColumnDrops } from "./known-columns";
 import { restartRowGesture, rowGestureAt } from "./row-gestures";
 import { watchStore } from "./store-watch";
 import type { StoreKit, StoreScope } from "./store-kit";
+import { settleSpareRow } from "./spare-row-view";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type GetStore = () => StoreApi<DataGridStoreState>;
@@ -132,7 +134,7 @@ function createStoreScope(rawInit: InternalSyncProps, getStore: GetStore): Store
     carryRows,
     rowValidation,
     announceChecked: (s: DataGridStoreState, next: Parameters<typeof checkedChange>[1]) => checkedChange(s, next, () => rowIndexCache.resolve(s.data, s.getRowId)),
-    edits: createEditStart({ getStore, gates, rowIndexCache }),
+    edits: createEditStart({ getStore, gates, rowIndexCache, dataWrite }),
     results: { armed: false },
     pageReset: { armed: true },
   });
@@ -153,7 +155,7 @@ function initialPlugins({ init, pluginWarnOnce }: StoreScope, api: StoreApi<Data
 /** The first state of one store with its actions, and the internal seams registered for the provider and the mounted grid. */
 function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>["setState"], get: StoreApi<DataGridStoreState>["getState"], api: StoreApi<DataGridStoreState>): DataGridStoreState {
   const { rowHeights, dataWrite } = scope;
-  const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, withClientPivot(scope, s, keepTreeChecks(s, withGroupLayout(s, patch)))));
+  const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, settleSpareRow(s, withClientPivot(scope, s, keepTreeChecks(s, withGroupLayout(s, patch))))));
   const kit: StoreKit = { ...scope, set, get, api };
   const firstPlugins = initialPlugins(scope, api);
   const flashes = createFlashCells(kit);
@@ -180,6 +182,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
     ...rowHeights.internalActions(set, get),
     ...lazyWrites.seams,
     ...createEditInternals(kit, writes),
+    ...createColumnActionInternals(kit),
     ...createSelectionInternals(kit),
     ...createLifecycleInternals(kit, syncPhase, flashes),
     ...createSelectionEventActions(kit),
@@ -197,6 +200,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
       ...lazyChecks.actions,
       ...createColumnWidthActions(kit),
       ...createColumnLayoutActions(kit),
+      ...createColumnRenameAction(kit),
       ...createSpecActions(kit),
       ...lazySearchActions(searches, scope.warnStoreOnce),
       ...createEditActions(kit),

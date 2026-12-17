@@ -38,6 +38,7 @@ import { viewReordersRows } from "../store/follow-active-row";
 import { startCreatedRows, withAppendedRows } from "../store/commit";
 import { announceClipboardTruncated, cellCap, copyRowCap } from "../store/write-cap";
 import type { StoreApi } from "zustand";
+import { isSpareRow, spareRowShown } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -134,7 +135,7 @@ function applyParsedPaste(
   const finish = holdPasteGate(latch, "processPaste", run, gates);
   const token = guard?.begin();
   const anchor = pasteAnchor(s, target);
-  const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
+  const snapshot = snapshotBulkBatch(s, anchorRowIds(anchor));
   void gated.then(
     (final) => {
       if (!finish()) return;
@@ -185,11 +186,15 @@ function pasteLatchOf(actions: DataGridActions): PasteLatch {
   return latch;
 }
 
-type PasteAnchor = { rowId: string; columnId: string };
+/** `rowId` is `null` on the spare row, which has no record yet. */
+type PasteAnchor = { rowId: string | null; columnId: string };
+
+const anchorRowIds = (anchor: PasteAnchor | null): string[] => (anchor === null || anchor.rowId === null ? [] : [anchor.rowId]);
 
 function pasteAnchor(s: DataGridStoreState, target: ViewCoord): PasteAnchor | null {
   const dataRowIndex = dataIndexAt(s, target.row);
   const column = s.visibleColumns[target.col];
+  if (column && isSpareRow(s, target.row)) return { rowId: null, columnId: column.id };
   const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
   if (dataRowIndex === undefined || row === undefined || !column) return null;
   return { rowId: s.getRowId(row, dataRowIndex), columnId: column.id };
@@ -209,6 +214,7 @@ function stillPastable(
   if (!anchor) return target;
   const col = current.visibleColumns.findIndex((column) => column.id === anchor.columnId);
   if (col < 0) return null;
+  if (anchor.rowId === null) return spareRowShown(current) ? { row: current.viewIndex.length, col } : null;
   for (let viewRow = 0; viewRow < current.viewIndex.length; viewRow++) {
     const dataRowIndex = dataIndexAt(current, viewRow);
     const row = dataRowIndex === undefined ? undefined : current.data[dataRowIndex];
@@ -285,7 +291,10 @@ function runPaste(
 
 /** The rows a paste needs past the last row: only when `createRow` can add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, because the user can move it during the wait. */
 function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
-  const addable = s.createRow && s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length && (!fromOneCell || targetHeight(s) === 1);
+  // the spare row grows the rows whatever enablePasteNewRows, sort, or filter say
+  const intoSpareRow = isSpareRow(s, target.row);
+  const growable = intoSpareRow || (s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length);
+  const addable = s.createRow && growable && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
 }
 
@@ -312,7 +321,7 @@ function growForPaste(
   const finish = holdPasteGate(latch, "createRow", run, gates);
   const token = gateToken ?? guard?.begin();
   const anchor = pasteAnchor(s, target);
-  const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
+  const snapshot = snapshotBulkBatch(s, anchorRowIds(anchor));
   void Promise.all(rows).then(
     (resolved) => {
       if (!finish()) return;
@@ -348,7 +357,7 @@ function holdForTexts(
   const finish = holdPasteGate(latch, "resolveTexts", run, gates);
   const token = gateToken ?? guard?.begin();
   const anchor = pasteAnchor(s, target);
-  const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
+  const snapshot = snapshotBulkBatch(s, anchorRowIds(anchor));
   void resolving.then(
     () => {
       if (!finish()) return;

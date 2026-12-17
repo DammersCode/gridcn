@@ -5,6 +5,7 @@ import { viewFiltersOf } from "./view-filters";
 import { treeViewActive } from "./group-patch";
 import type { DataGridStoreState } from "./types";
 import { recordKeyAt, rowAtViewRow, viewRowOfGroupId } from "./view-rows";
+import { spareRowShown } from "./spare-row-view";
 
 /** Whether view rows differ from data indices: paging, groups, a tree, a sort, or a filter. */
 export function viewReordersRows(s: DataGridStoreState): boolean {
@@ -35,6 +36,10 @@ export function followActiveRow(s: DataGridStoreState, nextData: readonly unknow
   const activeRecord = typeof activeKey === "number" ? s.data[activeKey] : undefined;
   const nextDataRow = activeRecord === undefined ? -1 : nextData.indexOf(activeRecord);
   const row = typeof activeKey === "string" ? viewRowOfGroupId(viewIndex, activeKey) : nextDataRow === -1 ? -1 : viewIndex.indexOf(nextDataRow);
+  if (s.activeCell && s.activeCell.row === s.viewIndex.length && spareRowShown(s)) {
+    const cell = { col: s.activeCell.col, row: viewIndex.length };
+    return { selection: { ...emptySelection(), rows, current: { cell, range: rectFromCorners(cell, cell), rangeStack: [] } }, activeCell: cell };
+  }
   if (!s.activeCell || row === -1) return { selection: { ...emptySelection(), rows }, activeCell: null };
   const cell = { col: s.activeCell.col, row };
   return { selection: { ...emptySelection(), rows, current: { cell, range: rectFromCorners(cell, cell), rangeStack: [] } }, activeCell: cell };

@@ -1,0 +1,34 @@
+---
+title: 2.3 breaking changes
+icon: TriangleAlert
+description: Each breaking change from 2.2 to 2.3 with the 2.2 form, the 2.3 form, and the change to make in your code.
+type: reference
+aliases: ["2.3 breaking changes", "changed in 2.3"]
+---
+
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0`. No prop, hook, or export left the grid.
+
+## Types [#types]
+
+TypeScript reports each of these rows. A grid that does not name the type needs no change.
+
+| Change | 2.2 | 2.3 | What to change |
+|---|---|---|---|
+| <span id="create-row-source" />`ctx.source` of `createRow` | `"insert"` or `"paste"` | Also `"spare"` and `"fill"` | Add the two values where you typed the union by hand, or take the type from the `createRow` prop. |
+| <span id="gate-name-columns" />`GateName` | Names the row, paste, and fill gates | Also `"columnAction"` and `"onBeforeDeleteColumns"` | Add both to a `Record<GateName, …>` and to an exhaustive `switch`. |
+| <span id="spreadsheet-labels" />`DataGridLabels` | Has no spreadsheet labels | Requires the groups `spareRow`, `headerEnd`, and `columnActions` | Add the groups to a complete labels object. The `labels` prop takes a part and needs no change. |
+
+## Grid behavior [#grid-behavior]
+
+| Change | 2.2 | 2.3 | What to change |
+|---|---|---|---|
+| <span id="row-delete-opt-in" />Delete rows key and menu item | On for every writable grid | Off until you set `enableRowDelete` | Set `enableRowDelete` on each grid whose save code handles the `delete` operation. `deleteRows` from code needs no change. |
+| <span id="header-menu-select-column" />Header menu of a grid with column selection | Ends with the items of 2.2 | Also shows "Select column" after a separator | To remove it, filter out `column-select` with `getHeaderMenuItems`. Without `columnActions`, also filter out `sep-column`. |
+| <span id="range-follows-rows" />Selected range when other rows change | Collapses onto the active cell | Moves with its rows and loses the rows that leave the view | Expect the range to stay in tests. To drop it, call `clearSelection`. |
+
+## Related
+
+- [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2)
+- [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing)
+- [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)
+- [Version policy and changelog](/docs/support-upgrades/version-policy-changelog)

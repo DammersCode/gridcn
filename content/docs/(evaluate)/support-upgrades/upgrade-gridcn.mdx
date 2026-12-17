@@ -24,7 +24,7 @@ Use one install path in every command below. For a pinned release, write `Dammer
 
    Your version is the last release in the changelog with a date on or before the date of that commit. If you installed with a ref, that ref is your version. If your `components.json` aliases put the files elsewhere, use that folder.
 
-2. Collect every **Breaking:** entry in the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) from your version to the target. For an install without a ref, also read the `## 2.0.0` section and [`CHANGELOG-2.0.md`](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG-2.0.md). The [2.0 breaking changes](/docs/support-upgrades/breaking-changes-2-0), [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1), and [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2) pages list the entries by area. For 2.2, also read the [data and errors](/docs/support-upgrades/breaking-changes-2-2-data) and [API](/docs/support-upgrades/breaking-changes-2-2-api) pages.
+2. Collect every **Breaking:** entry in the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) from your version to the target. For an install without a ref, also read the `## 2.0.0` section and [`CHANGELOG-2.0.md`](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG-2.0.md). The [2.0 breaking changes](/docs/support-upgrades/breaking-changes-2-0), [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1), [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2), and [2.3 breaking changes](/docs/support-upgrades/breaking-changes-2-3) pages list the entries by area. For 2.2, also read the [data and errors](/docs/support-upgrades/breaking-changes-2-2-data) and [API](/docs/support-upgrades/breaking-changes-2-2-api) pages.
 
 3. Preview the install of each item you use. The command lists each file as `create`, `overwrite`, or `skip` and writes nothing. `overwrite` marks a file that differs. Step 5 asks before it overwrites it:
 
@@ -42,7 +42,7 @@ Use one install path in every command below. For a pinned release, write `Dammer
 
    For a pinned release, install each dependency of an add-on first, with `data-grid` before the others. Install the add-on after them, all with `#<ref>`. An add-on install fetches its dependencies without the ref. When it asks about a dependency file, answer no. [Pin a release](/docs/support-upgrades/version-policy-changelog#pinned-installs) explains why.
 
-   The CLI also asks about the shadcn components that gridcn needs, such as `components/ui/button.tsx`. To keep your own version of such a component, answer no.
+   The CLI also asks about the shadcn components that gridcn needs, such as `components/ui/button.tsx`. To keep your own version of such a component, answer no. To install without questions, see [Keep your components/ui files](#keep-ui-files).
 
 6. Apply each breaking entry from step 2. If an entry renames an identifier, search your code for the old name and replace it. If an entry changes a behavior, check the code that depends on it.
 
@@ -54,9 +54,27 @@ Use one install path in every command below. For a pinned release, write `Dammer
 
 Each file that you overwrote matches the version from step 5. Each file that you kept holds your edits and the upstream changes that you merged. The type check and the tests pass.
 
+## Keep your components/ui files [#keep-ui-files]
+
+`--overwrite` asks nothing and replaces every file that differs, your changed `components/ui` files included. The CLI has no option that keeps them. Restore them from Git:
+
+1. Commit your work.
+2. Run the install with `--overwrite`.
+3. List the files that it replaced:
+
+   ```bash
+   git diff --name-only -- components/ui
+   ```
+
+4. Restore each file of the list that you changed before, for example with `git checkout -- components/ui/button.tsx`.
+
+For a pinned add-on, install its dependencies with the same ref again after it. `--overwrite` takes them from the default branch.
+
+Without a terminal, the CLI needs `--overwrite`. Otherwise it stops at the first question with exit code 0 and writes no file.
+
 ## Heavily edited files
 
-When a file has many edits, create a scratch branch and run the install there with `--overwrite`. Compare it with your branch through `git diff <your-branch> -- 'components/data-grid*'`, and carry your edits into the new files on the scratch branch. `--overwrite` also replaces the shadcn components in `components/ui`. Restore each component that you changed, commit, and merge the scratch branch into your branch.
+When a file has many edits, create a scratch branch and run the install there with `--overwrite`. Compare it with your branch through `git diff <your-branch> -- 'components/data-grid*'`, and carry your edits into the new files on the scratch branch. `--overwrite` also replaces the shadcn components in `components/ui`. [Restore each component that you changed](#keep-ui-files), commit, and merge the scratch branch into your branch.
 
 ## Filters saved before 1.3.0 [#views-before-1-3]
 

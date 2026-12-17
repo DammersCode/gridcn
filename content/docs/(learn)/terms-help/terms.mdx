@@ -36,6 +36,7 @@ A term row links to the page that explains it.
 | chip | The coloured label of a choice in a cell. `ChoiceChip` draws it. | [CellType contract](/docs/contracts/cell-type-contract#cell) |
 | `clearContents` | Empties the selected cells. | [Keyboard shortcuts](/docs/cheatsheets-messages/keyboard-shortcuts) |
 | coarse pointer | An input whose `(pointer: coarse)` media query matches, such as a finger. Hit areas grow under it. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
+| column action | A column insert, rename, remove or move that the grid offers through `columnActions` and the app applies to `columns`. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#column-actions) |
 | column group | A named set of columns, or of other groups, that share one header above their own headers. `columnGroups` defines it. | [Column headers and groups](/docs/columns/column-headers-groups) |
 | column map | The list of columns a server request can name, from `defineColumnMap`. It is the allow-list and the projection. | [Query layer](/docs/data-modes/query-layer#column-map) |
 | comment address | The pair `rowId` and `columnId` that names the cell of a comment. A comment never holds a view index. | [Add comments to cells](/docs/rows-pages-menus/add-comments#addresses) |
@@ -72,6 +73,7 @@ A term row links to the page that explains it.
 | group level | The place of a group column in `groupBy`. The first column is level 0. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | group path | The group keys from the outermost level down to one row group: one `{ columnId, key }` per level. A server request names the group whose children it reads with `groupPath`. | [Check server requests](/docs/contracts/server-request-checks#parse-group-path) |
 | group row | The view row that heads a row group. It holds no data. A `viewIndex` entry below 0 names it. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
+| header end track | The track after the last column that `renderHeaderEnd` fills, such as an Add column button. It is not a column. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#header-end) |
 | header filter | The filter button in a column header. It opens a popover with the set filter of that column. `renderHeaderFilter` places it, and `DataGridHeaderFilter` is the built-in one. | [Header filter](/docs/sort-filter-search/header-filter) |
 | header row | One level of the header block. Group levels come first, and the column headers fill the last row. | [Column headers and groups](/docs/columns/column-headers-groups) |
 | held set | The generated columns that a pivot grid shows. On a server grid the first answer after a spec change or `refresh()` sets it. Later answers map their cells into it by column id. On a client grid each full build sets it. | [Pivot server rows](/docs/data-modes/pivot-server-rows#generated-columns) |
@@ -142,6 +144,7 @@ A term row links to the page that explains it.
 | set values | The list of values that a header filter or an `isAnyOf` input offers. They come from the loaded rows, or from `fetchFilterValues` when the grid has it. Each has a `value` and a `label`. | [Header filter](/docs/sort-filter-search/header-filter) |
 | soft rule | A column rule that commits the value it rejects and flags the cell. `validationMode: "warn"` turns it on. | [Validation](/docs/editing-cells/validation#soft-rules-oninvalid) |
 | sort locale | The BCP 47 tag that orders text compares in a client sort, text range filters, and filter value lists. The `sortLocale` prop sets it, then `locale`, then `"en-US"`. | [Sorting](/docs/sort-filter-search/sorting#sort-order) |
+| spare row | The empty row after the last row that `spareRow` shows. Typing, a paste or a fill into it adds a row. It is not part of `data`. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#spare-row) |
 | spec | What the user chose: sort, filter, and search text. `ServerSpec` (`{ sorts, filters, filterJoin, searchText, searchByWord }`) carries it to `fetchRows`. The page or the row range travels beside it. The mode decides who applies it. | [Server rows contract](/docs/contracts/server-rows-contract) |
 | stale row | A loaded row that a push changed in a column the server spec reads. It keeps its place and carries `data-row-stale` until the server places it again. | [Push into a server-ordered view](/docs/rows-live-data/push-server-ordered-view) |
 | Standard Schema | The shared validator interface that Zod and Valibot implement. | [Validation](/docs/editing-cells/validation) |
@@ -218,6 +221,8 @@ A word in this table names a term from the first table.
 | `gutter` | row marker | [Row markers](/docs/rows-pages-menus/row-markers) |
 | `grip` | drag handle | [Row order](/docs/rows-pages-menus/row-order) |
 | `column type` | cell type | [Cell type model](/docs/concepts/cell-type-model) |
+| `ghost row` | spare row | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#spare-row) |
+| `phantom row` | spare row | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#spare-row) |
 | `totals source` | aggregate row | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
 | `column span` | column group | [Column headers and groups](/docs/columns/column-headers-groups) |
 | `super header` | column group | [Column headers and groups](/docs/columns/column-headers-groups) |
@@ -296,6 +301,7 @@ A search word in this table opens the page that answers it.
 | `2.2 error handling changes` | [2.2 breaking changes: data and errors](/docs/support-upgrades/breaking-changes-2-2-data) |
 | `2.2 label changes` | [2.2 breaking changes: text](/docs/support-upgrades/breaking-changes-2-2-text) |
 | `2.2 text breaking changes` | [2.2 breaking changes: text](/docs/support-upgrades/breaking-changes-2-2-text) |
+| `2.3 breaking changes` | [2.3 breaking changes](/docs/support-upgrades/breaking-changes-2-3) |
 | `429` | [Recover from load errors](/docs/scroll-mode/recover-load-errors) |
 | `a11y` | [Screen reader support](/docs/accessibility/screen-reader-support) |
 | `abort signal` | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates) |
@@ -306,7 +312,9 @@ A search word in this table opens the page that answers it.
 | `active cell and range` | [Selection model](/docs/concepts/selection-model) |
 | `add a column` | [Define columns](/docs/learning-path/define-columns) |
 | `add a row` | [Row operations](/docs/rows-pages-menus/row-operations) |
+| `add column` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `add column on import` | [Add file columns as new columns](/docs/import-export/import-new-columns) |
+| `add row` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `add-on breaking changes` | [2.0 add-on breaking changes](/docs/support-upgrades/breaking-changes-2-0-addons) |
 | `add-on options` | [Options A to Z](/docs/cheatsheets-messages/options-z) |
 | `add-on types` | [Add-on types](/docs/types-hooks/addon-types) |
@@ -377,6 +385,7 @@ A search word in this table opens the page that answers it.
 | `cell type rules` | [Cell type model](/docs/concepts/cell-type-model) |
 | `center column` | [Style overrides](/docs/theme-style-language/style-overrides) |
 | `change keyboard shortcut` | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
+| `changed in 2.3` | [2.3 breaking changes](/docs/support-upgrades/breaking-changes-2-3) |
 | `changed rows` | [Style overrides](/docs/theme-style-language/style-overrides) |
 | `check children` | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks) |
 | `checkbox column` | [Select and checkbox](/docs/cell-types/select-checkbox) |
@@ -488,6 +497,7 @@ A search word in this table opens the page that answers it.
 | `default view` | [Saved views](/docs/sort-filter-search/saved-views) |
 | `defaultPivot` | [Pivot](/docs/rows-pages-menus/pivot) |
 | `delay a value` | [useDebounce](/docs/types-hooks/use-debounce) |
+| `delete column` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `delete did nothing` | [Handle row action results](/docs/rows-live-data/handle-row-action-results) |
 | `delete rows` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `density mode` | [Layout and display types](/docs/types-hooks/layout-display-types) |
@@ -650,6 +660,7 @@ A search word in this table opens the page that answers it.
 | `import totalRowCount` | [Import into a server grid](/docs/import-export/import-server-grid) |
 | `incremental adoption` | [Adopt the grid in an existing table](/docs/support-upgrades/adopt-grid-existing-table) |
 | `infinite scroll` | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
+| `insert column` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `insert on server` | [Change server rows](/docs/rows-live-data/change-server-rows) |
 | `invalid value` | [Validation](/docs/editing-cells/validation) |
 | `invert change` | [Operation engine contract](/docs/contracts/operation-engine-contract) |
@@ -867,6 +878,7 @@ A search word in this table opens the page that answers it.
 | `removed in 2.0` | [2.0 breaking changes](/docs/support-upgrades/breaking-changes-2-0) |
 | `removed in 2.1` | [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1) |
 | `removed in 2.2` | [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2) |
+| `rename column` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `renamed in 2.0` | [2.0 breaking changes](/docs/support-upgrades/breaking-changes-2-0) |
 | `renamed in 2.1` | [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1) |
 | `renamed in 2.2` | [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2) |
@@ -1020,6 +1032,7 @@ A search word in this table opens the page that answers it.
 | `sort list` | [Sorting](/docs/sort-filter-search/sorting) |
 | `sort popover` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
 | `sortmode` | [Query server rows](/docs/data-modes/query-server-rows) |
+| `spare row` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `spec.pivot` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `speed` | [Benchmark results](/docs/performance/benchmark-results) |
 | `spreadsheet filter list` | [Header filter](/docs/sort-filter-search/header-filter) |
@@ -1048,6 +1061,7 @@ A search word in this table opens the page that answers it.
 | `system requirements` | [Browser and framework support](/docs/support-upgrades/browser-framework-support) |
 | `tab key` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | `tab order` | [Keyboard test coverage](/docs/accessibility/keyboard-test-coverage) |
+| `table editor` | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `tag column` | [Multi-select column](/docs/cell-types/multi-select-cell) |
 | `tags` | [Multi-select column](/docs/cell-types/multi-select-cell) |
 | `tailwind` | [Install gridcn](/docs/learning-path/install-gridcn) |

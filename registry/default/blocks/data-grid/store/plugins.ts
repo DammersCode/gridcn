@@ -23,6 +23,7 @@ export const EMPTY_PLUGINS: ResolvedPlugins = {
   bands: { top: [], bottom: [] },
   mounts: [],
   observers: [],
+  columnObservers: [],
   cellMenuItems: [],
 };
 
@@ -41,7 +42,7 @@ export function pluginsListEqual(a: readonly DataGridPlugin[] | undefined, b: re
   for (let i = 0; i < a.length; i++) {
     const pa = at(a, i);
     const pb = at(b, i);
-    if (pa.name !== pb.name || pa.Overlay !== pb.Overlay || pa.rowBands !== pb.rowBands || pa.onDataChange !== pb.onDataChange) {
+    if (pa.name !== pb.name || pa.Overlay !== pb.Overlay || pa.rowBands !== pb.rowBands || pa.onDataChange !== pb.onDataChange || pa.onColumnAction !== pb.onColumnAction) {
       return false;
     }
     if (pa.commands !== pb.commands || pa.keymap !== pb.keymap || pa.Mount !== pb.Mount || pa.cellMenuItems !== pb.cellMenuItems) return false;
@@ -131,12 +132,14 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   const overlays: ResolvedPluginOverlay[] = [];
   const mounts: ResolvedPluginMount[] = [];
   const observers: PluginDataChangeObserver[] = [];
+  const columnObservers: NonNullable<DataGridPlugin["onColumnAction"]>[] = [];
   const cellMenuItems: ResolvedPlugins["cellMenuItems"][number][] = [];
   const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] }; // empty-array literals need their element type
   for (const plugin of unique) {
     if (plugin.Overlay) overlays.push({ name: plugin.name, Overlay: plugin.Overlay });
     if (plugin.Mount) mounts.push({ name: plugin.name, Mount: plugin.Mount });
     if (plugin.onDataChange) observers.push(plugin.onDataChange);
+    if (plugin.onColumnAction) columnObservers.push(plugin.onColumnAction);
     const items = plugin.cellMenuItems;
     if (items) cellMenuItems.push((ctx) => items(ctx));
     if (plugin.rowBands) {
@@ -145,7 +148,7 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
       if (bottom && bottom.length > 0) bands.bottom.push({ name: plugin.name, rows: bottom, render });
     }
   }
-  return { list: unique.length === list.length ? list : unique, overlays, bands, mounts, observers, cellMenuItems };
+  return { list: unique.length === list.length ? list : unique, overlays, bands, mounts, observers, columnObservers, cellMenuItems };
 }
 
 /** The plugins' cell menu items in plugin order; a throwing plugin adds none, and its first throw goes to `reportError` after the render. */

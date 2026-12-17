@@ -2,7 +2,7 @@
 name: gridcn-upgrade
 description: "gridcn upgrades: update gridcn source installed in this project to a newer upstream release. Use when pulling a newer gridcn version or one upstream fix, or when installed files carry local edits that must survive."
 metadata:
-  gridcn-version: "2.2.0"
+  gridcn-version: "2.3.0"
 ---
 
 gridcn ships no npm package and no semver: `npm update` touches nothing, and a breaking change can
@@ -75,6 +75,18 @@ A reinstall with `--overwrite` rewrites every file of the item, edited ones incl
 primitives it depends on (`components/ui/*`). Save the locally edited files first, and review every
 `components/ui/*` change afterwards: restore any primitive the user customized.
 
+You run without a terminal prompt, so the CLI cannot ask. Without `--overwrite` it stops at the first
+file that differs, exits with code 0, and writes no file, but it can already have changed
+`package.json` and the lockfile. Exit code 0 is therefore no proof of an install: check `git status`.
+With Git, use this order:
+
+1. Make sure that the work is committed.
+2. Install with `--overwrite`.
+3. List the replaced primitives with `git diff --name-only -- components/ui`. Restore each one the
+   user changed before: `git checkout -- components/ui/button.tsx`. `git log -p -- <file>` shows
+   edits made after or with the commit that added it.
+4. Merge the upstream change into the other edited files, then run `npx tsc --noEmit`.
+
 - **Unmodified files**: install the item at the pinned SHA from step 1, through the GitHub
   registry path:
   ```
@@ -89,7 +101,7 @@ primitives it depends on (`components/ui/*`). Save the locally edited files firs
   default branch. Read `registryDependencies` in the item's payload. Install each gridcn dependency
   (always `data-grid`, sometimes `data-grid-pagination`, `use-debounce`, or `dropzone`) at the pinned
   SHA first, then the add-on at the same SHA. Answer no when the CLI asks to overwrite a dependency
-  file.
+  file. With `--overwrite`, install the dependencies at the pinned SHA again after the add-on.
 - **Locally edited files**: never let the reinstall silently clobber them. Inspect first with:
   ```
   npx shadcn add DammersCode/gridcn/<item>#<sha> --diff <path-to-file>
@@ -135,6 +147,7 @@ value, press Enter, confirm the grid renders styled) passes.
 - Breaking changes from 1.3.0 to 2.0 by area: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-0.md`; the steps: `https://gridcn.vercel.app/docs/support-upgrades/migrate-2-0.md`
 - Breaking changes from 2.0 to 2.1: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-1.md`
 - Breaking changes from 2.1 to 2.2: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-2.md`; for imports, async schemas, saves, and errors: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-2-data.md`; for defaults, callbacks, and API methods: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-2-api.md`; for default texts, labels, and attributes: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-2-text.md`
+- Breaking changes from 2.2 to 2.3: `https://gridcn.vercel.app/docs/support-upgrades/breaking-changes-2-3.md`
 - Version policy and changelog rules: `https://gridcn.vercel.app/docs/support-upgrades/version-policy-changelog.md`
 - Package table: `https://gridcn.vercel.app/docs/support-upgrades/license-credits.md`
 - Install commands: `https://gridcn.vercel.app/docs/learning-path/install-gridcn.md`

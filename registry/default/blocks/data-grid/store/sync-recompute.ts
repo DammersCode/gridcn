@@ -28,7 +28,7 @@ import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
 import { parentIdOf, reflattenTreeView } from "./feature-slots";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
-import { firstSortPerColumn } from "./known-columns";
+import { dropRemovedColumnSpecs, firstSortPerColumn } from "./known-columns";
 import { withFilterFlags } from "./filter-match-case";
 import { warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
@@ -39,6 +39,8 @@ import { isLateEcho } from "./echo-sequence";
 import { clearStaleRows, pruneStaleRows, serverSpecChanged, staleStateAfterPrune } from "./server-stale";
 import { resolveSelectionState, selectionStatesEqual } from "./selection-state";
 import { pivotWidthsOf, withoutGeneratedWidths } from "./pivot-view";
+import { keepIds, withColumnsAtDefPlace } from "./column-layout";
+import type { FilterNode, SortSpec } from "../types";
 import type { DataGridStoreState, InternalSyncProps, SyncInputs } from "./types";
 import { syncInputsEqual, treeSyncInputs } from "./types";
 import { viewFilters, viewSearchOf } from "./view-filters";
@@ -57,13 +59,16 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
   const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : withCheckboxLabels(resolveCellTypes(propsCellTypes), s.labels);
   memory.lastPropsCellTypes = propsCellTypes;
   const propsSortState = props.sortState && firstSortPerColumn(props.sortState);
-  const nextSortState = propsSortState === undefined || sortSpecKey(propsSortState) === sortSpecKey(s.sortState) ? s.sortState : propsSortState;
+  const syncedSortState = propsSortState === undefined || sortSpecKey(propsSortState) === sortSpecKey(s.sortState) ? s.sortState : propsSortState;
   // A controlled filterState can omit filterId; the same prop reference reuses s.filterState.
   const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
   memory.lastPropsFilterState = props.filterState;
-  const nextFilterState =
+  const syncedFilterState =
     props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? withFilterFlags(s.filterState, props.columns, nextCellTypes) : withFilterFlags(withFilterIds(props.filterState, deps.warnStoreOnce), props.columns, nextCellTypes);
   const nextFilterJoin = props.filterJoin === undefined ? s.filterJoin : props.filterJoin === "or" ? "or" : "and";
+  const kept = props.columnActions ? keepColumnSpecs(memory, s, props, syncedSortState, syncedFilterState) : null;
+  const nextSortState = kept ? kept.sorts : syncedSortState;
+  const nextFilterState = kept ? kept.filters : syncedFilterState;
   const nextSortMode = resolveSortMode(props);
   const nextSortLocale = resolveSortLocale(props);
   const nextFilterMode = resolveFilterMode(props);
@@ -73,6 +78,26 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
     if (process.env.NODE_ENV !== "production") deps.warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
   return { nextCellTypes, nextSortState, nextFilterState, nextFilterJoin, nextSortMode, nextSortLocale, nextFilterMode, nextViewSorts, serverRows };
+}
+
+/**
+ * With `columnActions`, the sorts and filters of a column that left `columns` drop. The drop is reported once,
+ * on the sync that removed the column; a controlled prop that keeps the spec stays pruned.
+ */
+function keepColumnSpecs(memory: SyncMemory, s: DataGridStoreState, props: InternalSyncProps, sorts: SortSpec[], filters: FilterNode[]): { sorts: SortSpec[]; filters: FilterNode[] } {
+  const columnsChanged = props.columns !== memory.lastPropsColumns;
+  if (columnsChanged) {
+    const next = new Set(props.columns.map((c) => c.id));
+    const removed = new Set([...memory.removedColumnIds].filter((id) => !next.has(id)));
+    for (const c of memory.lastPropsColumns) if (!next.has(c.id)) removed.add(c.id);
+    memory.removedColumnIds = removed;
+  }
+  const dropped = dropRemovedColumnSpecs(sorts, filters, memory.removedColumnIds);
+  const keptSorts = dropped.sorts !== sorts && sortSpecKey(dropped.sorts) === sortSpecKey(s.sortState) ? s.sortState : dropped.sorts;
+  const keptFilters = dropped.filters !== filters && filterSpecKey(dropped.filters) === filterSpecKey(s.filterState) ? s.filterState : dropped.filters;
+  if (columnsChanged && dropped.sorts !== sorts) queueMicrotask(() => callIsolated("onSortStateChange threw:", () => props.onSortStateChange?.(dropped.sorts)));
+  if (columnsChanged && dropped.filters !== filters) queueMicrotask(() => callIsolated("onFilterStateChange threw:", () => props.onFilterStateChange?.(dropped.filters)));
+  return { sorts: keptSorts, filters: keptFilters };
 }
 
 type Specs = Base & ReturnType<typeof syncSpecs>;
@@ -173,9 +198,12 @@ function syncColumns(env: SyncEnv, { s, props, nextCellTypes }: Specs) {
       ? withGridLocale(s.columns, nextLocale, nextCellTypes, deps.warnStoreOnce)
       : s.columns;
   const reseededHidden = knownColumns ? defHiddenColumnIds(props.columns.filter((c) => !knownColumns.has(c.id))) : [];
-  const nextHiddenColumns = reseededHidden.length > 0 ? [...s.hiddenColumns, ...reseededHidden] : s.hiddenColumns;
+  const keptHidden = knownColumns && props.columnActions ? keepIds(s.hiddenColumns, props.columns) : s.hiddenColumns;
+  const nextHiddenColumns = reseededHidden.length > 0 ? [...keptHidden, ...reseededHidden] : keptHidden;
+  // With `columnActions` the app places its columns: `move` makes the `columns` order win, else a new column joins a local order next to its neighbor.
+  const nextColumnOrder = knownColumns && props.columnActions && s.columnOrder ? (props.columnActions.move ? null : withColumnsAtDefPlace(s.columnOrder, props.columns)) : s.columnOrder;
   if (props.columnGroups !== memory.lastPropsColumnGroups || propsColumnsChanged) syncGroupModel(env, props.columnGroups, nextColumns.map((c) => c.id));
-  return { propsColumnsChanged, nextLocale, nextColumns, nextHiddenColumns, groupsChanged: memory.groupModel !== s.columnGroupModel };
+  return { propsColumnsChanged, nextLocale, nextColumns, nextHiddenColumns, nextColumnOrder, groupsChanged: memory.groupModel !== s.columnGroupModel };
 }
 
 type Shaped = Specs & ReturnType<typeof syncSearchAndPage> & ReturnType<typeof syncColumns>;
@@ -214,7 +242,7 @@ function syncInputsOf(memory: SyncMemory, w: Grouped): SyncInputs {
     sortState: w.nextViewSorts,
     filterState: w.nextViewFilters,
     searchText: w.nextSearchText,
-    columnOrder: w.s.columnOrder,
+    columnOrder: w.nextColumnOrder,
     hiddenColumns: w.nextHiddenColumns,
     columnGroupModel: memory.groupModel,
     pageKey: `${w.nextPage}|${w.nextPageSize}`,
@@ -256,7 +284,7 @@ function syncView({ memory, deps }: SyncEnv, w: Grouped) {
       ? windowView(reflattened, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, s.viewIndex)
       : rebuiltViewIndex(w);
   const nextPivot = unchanged ? s.pivot : deps.pivotOf(heldSetOf({ groupMode: w.nextGroupMode, serverGroupLayout: w.nextServerLayout, groupLayout: groupLayoutOfView(nextViewIndex) }), w.nextColumns, s.labels);
-  const nextVisibleColumns = unchanged ? s.visibleColumns : deps.computeVisibleColumns(w.nextColumns, s.columnOrder, w.nextHiddenColumns, nextPivot, nextGroup.groupBy);
+  const nextVisibleColumns = unchanged ? s.visibleColumns : deps.computeVisibleColumns(w.nextColumns, w.nextColumnOrder, w.nextHiddenColumns, nextPivot, nextGroup.groupBy);
   return { unchanged, appendedLayout, nextViewIndex, nextPivot, nextVisibleColumns };
 }
 
@@ -422,12 +450,12 @@ function columnSlice({ memory, deps }: SyncEnv, w: Applied): Partial<DataGridSto
       : nextPivot?.columns === s.pivot?.columns
         ? s.columnWidths
         : withoutGeneratedWidths(s.columnWidths, w.finalVisibleColumns),
-    columnOrder: layoutApply?.columnOrder ?? (w.groupsChanged && s.columnOrder ? deps.completeColumnOrder(nextColumns, s.columnOrder) : s.columnOrder),
+    columnOrder: layoutApply?.columnOrder ?? (w.groupsChanged && w.nextColumnOrder ? deps.completeColumnOrder(nextColumns, w.nextColumnOrder) : w.nextColumnOrder),
     columnGroupModel: memory.groupModel,
     // A `columns` or group swap re-seeds the snapshot even uncontrolled.
     columnLayout:
       layoutApply?.columnLayout ??
-      (w.propsColumnsChanged || w.groupsChanged ? deps.computeColumnLayout(nextColumns, s.columnOrder, s.columnWidths, nextHiddenColumns) : s.columnLayout),
+      (w.propsColumnsChanged || w.groupsChanged ? deps.computeColumnLayout(nextColumns, w.nextColumnOrder, s.columnWidths, nextHiddenColumns) : s.columnLayout),
   };
 }
 

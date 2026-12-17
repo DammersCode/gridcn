@@ -43,6 +43,7 @@ export default function DataGridTreeChecksDemo(): ReactNode {
         <span className="text-sm text-muted-foreground">{checked} rows checked. Check a closed parent, then open it.</span>
       </div>
       <DataGrid
+        enableRowDelete
         // The grid reads checkSubtree once at mount, so the key remounts it with no checks.
         key={String(checkSubtree)}
         aria-label="Tasks"

@@ -1,7 +1,7 @@
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
-import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, defineColumns, type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type UseDataGridServerRowsResult, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
@@ -295,14 +295,14 @@ describe("refresh without the guard plugin mounted", () => {
     return null;
   }
   const edit = () => act(() => store.getState().actions.commitCellValue({ rowId: "r3", columnId: "name" }, "Edited"));
-  function Tree({ mode, withPlugin, readOnly = false, onServer }: { mode: "scroll" | "pages"; withPlugin: boolean; readOnly?: boolean; onServer: (server: AnyServer) => void }) {
+  function Tree({ mode, withPlugin, own = [], readOnly = false, onServer }: { mode: "scroll" | "pages"; withPlugin: boolean; own?: DataGridPlugin[]; readOnly?: boolean; onServer: (server: AnyServer) => void }) {
     const server: AnyServer =
       mode === "scroll"
         ? useDataGridServerRows<Row>({ mode: "scroll", loadDelayMs: 0, getRowId: (r) => r.id, fetchRows: counted, blockSize: 10 })
         : useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows: counted, pageSizeOptions: [10] });
     onServer(server);
     return (
-      <DataGridProvider {...server.providerProps} plugins={withPlugin ? server.providerProps.plugins : []} columns={columns} readOnly={readOnly}>
+      <DataGridProvider {...server.providerProps} plugins={withPlugin ? server.providerProps.plugins : own} columns={columns} readOnly={readOnly}>
         <DataGridRoot>
           <StoreProbe />
         </DataGridRoot>
@@ -311,12 +311,17 @@ describe("refresh without the guard plugin mounted", () => {
   }
   const guardWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter(([message]) => /refresh guard|gridProps\.plugins/.test(String(message)));
 
-  it.each(["scroll", "pages"] as const)("keeps the refresh guard in %s mode when a plugins prop after the spread is empty", async (mode) => {
+  it.each([
+    ["scroll", "empty", []],
+    ["pages", "empty", []],
+    ["scroll", "the app's own", [{ name: "own" }]],
+    ["pages", "the app's own", [{ name: "own" }]],
+  ] as const)("keeps the refresh guard in %s mode when a plugins prop after the spread is %s", async (mode, _label, own) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let server!: AnyServer;
-    render(<Tree mode={mode} withPlugin={false} onServer={(next) => (server = next)} />);
+    render(<Tree mode={mode} withPlugin={false} own={[...own]} onServer={(next) => (server = next)} />);
     await waitFor(() => expect(server.loading).toBe(false));
-    expect(store.getState().plugins.list.map((plugin) => plugin.name)).toContain("server-rows-refresh-guard");
+    expect(store.getState().plugins.list.map((plugin) => plugin.name)).toEqual(expect.arrayContaining(["server-rows-refresh-guard", ...own.map((plugin) => plugin.name)]));
     edit();
     act(() => server.refresh());
     await waitFor(() => expect(server.loading).toBe(false));

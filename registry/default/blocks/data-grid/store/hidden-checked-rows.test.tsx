@@ -23,7 +23,7 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
-    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={rows()} checkedRowsLifetime="across-filters" {...next}>
+    <DataGridProvider enableRowDelete columns={columns} getRowId={(row: Row) => row.id} defaultData={rows()} checkedRowsLifetime="across-filters" {...next}>
       <Probe />
     </DataGridProvider>
   );

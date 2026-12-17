@@ -142,6 +142,16 @@ describe("column keys announce through the live region", () => {
   });
 });
 
+describe("a column move that the app refuses", () => {
+  it("is not announced when another column hides later", async () => {
+    const store = mount({ columnActions: { move: () => {} } });
+    act(() => store.getState().actions.selectCellAt({ col: 1, row: 0 }));
+    press(store, "moveColumnTowardStart");
+    await act(async () => store.getState().actions.setColumnHidden("a", true));
+    expect(store.getState().liveAnnouncement?.kind).not.toBe("columnMoved");
+  });
+});
+
 describe("addSort", () => {
   it("adds the active column as a further sort level", () => {
     const store = mount();

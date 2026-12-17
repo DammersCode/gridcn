@@ -38,6 +38,8 @@ export type SyncMemory = {
   lastSyncInputs: SyncInputs;
   lastPropsColumnGroups: InternalSyncProps["columnGroups"];
   lastPropsColumns: readonly AnyColumnDef[];
+  /** With `columnActions`: ids that left `columns` and did not come back; their sorts and filters drop. */
+  removedColumnIds: ReadonlySet<string>;
   lastColumnsLocale: string | undefined;
   lastKeymapProp: Keymap | undefined;
   lastCommandsProp: Record<string, GridCommand<unknown>> | null | undefined;
@@ -216,6 +218,9 @@ function configCallbacks(props: InternalSyncProps) {
     copyHeaders: props.copyHeaders,
     enableMultiSort: props.enableMultiSort,
     createRow: props.createRow,
+    spareRow: props.spareRow,
+    columnActions: props.columnActions,
+    onBeforeDeleteColumns: props.onBeforeDeleteColumns,
     duplicateRow: props.duplicateRow,
     onSortStateChange: props.onSortStateChange,
     onGroupByChange: props.onGroupByChange,
@@ -234,6 +239,7 @@ function configCallbacks(props: InternalSyncProps) {
     onSelectionChange: props.onSelectionChange,
     onActiveCellChange: props.onActiveCellChange,
     onBeforeEditStart: props.onBeforeEditStart,
+    onEditStart: props.onEditStart,
     onEditEnd: props.onEditEnd,
     onEditRejected: props.onEditRejected,
     onValidationError: props.onValidationError,
@@ -244,6 +250,7 @@ function configCallbacks(props: InternalSyncProps) {
     onRenderedRowsChange: props.onRenderedRowsChange,
     readOnly: Boolean(props.readOnly),
     serverHeld: Boolean(props.serverHeld),
+    atResultEnd: props.atResultEnd ?? true,
     announceResults: props.announceResults ?? false,
   };
 }
@@ -275,6 +282,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         warnAsyncSlots(props, deps.warnStoreOnce);
         warnMouseHandlerArity(props, deps.warnStoreOnce);
         warnCellTypeValidateArity(props, deps.warnStoreOnce);
+        if (props.spareRow && !props.createRow) deps.warnStoreOnce("spareRow createRow", "spareRow needs createRow: pass createRow so the spare row can make a row; no spare row renders until then");
       }
       warnShadowedCommands(memory, props);
       const merge = mergeConfigSlots(env, props);

@@ -63,6 +63,7 @@ export default function DataGridContextMenuDemo(): ReactNode {
         <DataGridProvider
           defaultData={rows}
           columns={columns}
+          enableRowDelete
           createRow={createRow}
           duplicateRow={duplicateRow}
         >

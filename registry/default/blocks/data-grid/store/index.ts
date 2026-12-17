@@ -1,4 +1,7 @@
 export type {
+  ColumnActionRecord,
+  ColumnInsertAt,
+  DataGridColumnActions,
   DataGridSyncProps,
   ExternalStoreProps,
   OwnedStoreProps,

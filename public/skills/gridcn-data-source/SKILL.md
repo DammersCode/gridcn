@@ -2,7 +2,7 @@
 name: gridcn-data-source
 description: "gridcn data sources: pick plain data, server pages, scroll loading, or streaming, and wire it. Use when connecting a grid to a backend or to a dataset too large for one payload, or when sort, filter, or search must run on the server. Triggers: server-side filtering or sorting, `filterMode`, `sortMode`, `fetchFilterValues`, nested filter groups sent to an API, async gates with a server check."
 metadata:
-  gridcn-version: "2.2.0"
+  gridcn-version: "2.3.0"
 ---
 
 Pick exactly one loading strategy for the dataset, then make every sort/filter/search path see the full dataset, not just what happened to load.
@@ -168,6 +168,7 @@ Applies to streaming on top of either:
 - Resolve a refused save with `resolveSaveConflict({ rowId, mine, theirs, change, message, signal })`. It runs for a refused row that has `current`. Return `"theirs"` (the default), `"mine"`, or `{ row }` (a merged row with the same id). `"mine"` and `{ row }` commit one `source: "merge"` change that reaches `onSave`. An async resolver keeps the row `saving`.
 - Swap a client id for the server's id with `actions.replaceRowId(oldId, row)` after `onSave` creates the row. It fires one `source: "id-swap"` change that `onSave` does not receive. Only a row in `data` can swap. `actions.replaceRowIds([{ oldId, row }])` swaps several rows in that one change.
 - Gates that call your server (`processPaste`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`) receive an `AbortSignal` as the last argument. Pass it to `fetch`. `useDataGridGatePending()` reports the pending gates. `gateTimeoutMs` on the provider (one number, or one per gate name; off by default) aborts a gate that never settles, and `onGateAborted({ gate, reason })` reports it.
+- The Delete rows key and menu item are off until you set `enableRowDelete`. Set it only when `onSave` handles `delete` operations.
 - Row actions (`insertRowsAt`, `duplicateRows`, `duplicateRowsAt`, `deleteRows`, `deleteRowsAt`, `moveRows`, `moveRowsAt`, `moveRowsBy`) return a `RowActionResult`: `{ ok: true }` or `{ ok: false, reason }`, for example `"unloaded-rows"`, `"gate-declined"`, or `"readOnly"`.
 - `onRowActionSkipped({ action, reason })` on the provider sees every skip of a call. It sees the skip of a matching shortcut when the grid is read-only, a factory is missing, or hidden or all-matching rows are checked.
 - Otherwise a shortcut calls the action. Insert row with no active cell reports nothing. Duplicate row and Delete rows with no selection and no active cell report nothing.

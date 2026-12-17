@@ -86,7 +86,7 @@ export default function DataGridTreeDataDemo(): ReactNode {
   const rows = useMemo(() => generateFiles(), []);
   return (
     <div className="flex w-full flex-col gap-2">
-      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} tree={treeData} getParentId={getParentId}>
+      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} tree={treeData} getParentId={getParentId} enableRowDelete>
         <TreeControls />
         <div className="h-[380px] overflow-hidden rounded-md border border-border">
           <DataGridContextMenu className="flex h-full flex-col">

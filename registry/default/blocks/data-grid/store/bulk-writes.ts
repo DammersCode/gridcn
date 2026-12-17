@@ -16,8 +16,10 @@ import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkB
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
 import { nextAnnouncement } from "./announcements";
 import { rectsArea, resolveMaxWriteCells } from "./write-cap";
-import { reconcileAfterWrite, rebuildRowOpView, rowsToValidate, writeThenEmit, type HeldBulk, type WriteEnv } from "./data-write-core";
+import { emitAfterWrites, reconcileAfterWrite, rebuildRowOpView, rowsToValidate, writeThenEmit, type HeldBulk, type WriteEnv } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
+import { viewReordersRows } from "./follow-active-row";
+import { turnedPage, viewWithNewLastRows } from "./spare-row";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */
@@ -144,6 +146,16 @@ function updatedRect(s: DataGridStoreState, updates: readonly CellUpdate[]): Pic
   };
 }
 
+/** `rect` moved by `by` rows and cut to the `rows` of the view, for a paste whose rows show on the next page or run past it. */
+function shiftedRect({ selection, activeCell }: ReturnType<typeof updatedRect>, by: number, rows: number): ReturnType<typeof updatedRect> {
+  const { current } = selection;
+  if (!current || !activeCell) return { selection, activeCell };
+  const cell = { col: activeCell.col, row: activeCell.row + by };
+  const y = current.range.y + by;
+  const height = Math.max(1, Math.min(current.range.height, rows - y));
+  return { selection: { ...selection, current: { ...current, cell, range: { ...current.range, y, height } } }, activeCell: cell };
+}
+
 /** The write batch of `updates`, over the grid grown by `appended` rows when a paste appends them. */
 function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended: readonly unknown[] | undefined) {
   const grown = appended?.length ? withAppendedRows(s, appended) : null;
@@ -169,16 +181,22 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   const renames = renamesOfWrite(env, s, batch.nextData, touchedRows);
   const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
-  const cursor = updatedRect(s, updates);
+  const rect = updatedRect(s, updates);
+  const turned = grown && source === "paste" ? turnedPage(s, rect.activeCell?.row ?? 0) : null;
+  const page = turned !== null && !s.pageControlled ? { page: turned } : {};
+  // rows grown at the spare row stay last, like a typed one
+  const grownView = grown && (viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData));
+  const cursor = grownView ? { ...page, ...shiftedRect(rect, "page" in page ? -s.viewIndex.length : 0, grownView.viewIndex.length) } : rect;
   writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
     set(withRenames(s, renames, withChecks(s, {
       data: batch.nextData,
       cellErrors,
       ...cursor,
       treeChecks: renames.state.treeChecks ?? s.treeChecks,
-      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
+      ...(grownView ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...grownView } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
     }, (next) => dropShownChecks(next, s)))),
   );
+  if (turned !== null) emitAfterWrites(ctx, ["onPageChange", () => s.onPageChange?.(turned)]);
   afterRenames(env, s, renames);
   if (refused) env.emitBulkRejections(source, refused);
 }

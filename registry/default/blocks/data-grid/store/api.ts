@@ -1,6 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridApi, DataGridStoreWrapper } from "../types";
-import type { DataGridStoreState } from "./types";
+import type { ColumnActionRecord, DataGridStoreState } from "./types";
+import type { ColumnReplayResult } from "./column-actions";
 import { holeRowId } from "./compute";
 import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
@@ -10,6 +11,9 @@ import { firstIndexOfIds } from "../interaction/history";
 import { takenIdUpdates } from "./row-id-claims";
 import type { DataChange } from "../types";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
+import { spareRowShown } from "./spare-row-view";
+import { createSpareRows } from "./spare-row";
+import type { GateRun } from "./gate-signal";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -57,6 +61,24 @@ export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly stri
   const s = storesByWrapper.get(store)?.getState();
   if (!s) return new Map();
   return s.dataWrite.rowIndexCache.peek(s.data) ?? firstIndexOfIds(s.data, new Set(rowIds), s.getRowId);
+}
+
+/** The view row of the spare row while it shows, else `null`. */
+export function spareRowOf(store: DataGridStoreWrapper): number | null {
+  const s = storesByWrapper.get(store)?.getState();
+  return s && spareRowShown(s) ? s.viewIndex.length : null;
+}
+
+/** The rows a fill or paste into the spare row adds through `createRow` with `source`: results or promises of them; `null` when it threw or the grid has no `createRow`. */
+export function createSpareRowsOf(store: DataGridStoreWrapper, count: number, source: "fill" | "paste", run: GateRun): unknown[] | null {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? createSpareRows(s, count, source, run) : null;
+}
+
+/** Undoes or redoes a column record through the grid's `columnActions`. `"unavailable"`: the grid has no callback for it. `onInserted` gets the recorded and the shown id of each column an insert adds. */
+export function replayColumnAction(store: DataGridStoreWrapper, record: ColumnActionRecord, direction: "undo" | "redo", onInserted?: (recordedId: string, columnId: string) => void): Promise<ColumnReplayResult> {
+  const raw = storesByWrapper.get(store);
+  return raw ? getInternalActions(raw)._replayColumnAction(record, direction, onInserted) : Promise.resolve("unavailable");
 }
 
 /** The ids that updates of `change` would give their rows while another row holds them; `commitChange` skips those updates. */

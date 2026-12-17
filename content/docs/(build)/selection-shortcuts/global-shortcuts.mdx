@@ -88,7 +88,7 @@ export function Shortcuts() {
 | `insertRowAbove` | The insert-row-above binding. | `createRow` |
 | `insertRowBelow` | The insert-row-below binding. | `createRow` |
 | `duplicateRow` | The duplicate-row binding. | `duplicateRow` |
-| `deleteRows` | The delete-rows binding. | A writable grid |
+| `deleteRows` | The delete-rows binding. | `enableRowDelete` |
 
 Each flagged action runs the same dispatch as its in-grid binding, with the same guards. For example, `insertRowBelow` does nothing without `createRow`, and the row actions do nothing in a read-only grid. The listener reads the effective keymap, so a remapped binding applies to the global layer too. See [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping#remapping).
 

@@ -89,7 +89,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | --- | --- |
 | `createHistory` | Creates an undo and redo stack. |
 | `HistoryOptions` | The options of `createHistory`. |
-| `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. |
+| `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. `entryOf` returns the pushed entry behind a change that `undo` or `redo` returned. |
 | `applyChangeWith` | Applies a change to the rows with options. The consumer barrel does not export it. |
 | `ApplyChangeOptions` | The options of `applyChangeWith`. |
 | `buildRollback` | `(change, source, orphans?)` builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
@@ -97,6 +97,9 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `RollbackSource` | What `buildRollback` reads from the store: `data`, `getRowId`, `columns`, and an optional `indexById`. |
 | `rebaseOntoCurrent` | Aims an undo or redo change at the rows as they are. An update with cells writes only those cells. |
 | `takenRowIdsOf` | Takes `api.store` and a change, and returns the ids that its updates give rows while other rows hold them. `commitChange` skips those updates. |
+| `replayColumnAction` | Takes `api.store`, a `ColumnActionRecord`, and `"undo"` or `"redo"`, and calls the `columnActions` callbacks that undo or redo it. It skips `onBeforeDeleteColumns`. An optional `onInserted(recordedId, columnId)` gets the recorded id and the shown id of each column that an insert adds. The promise gives a `ColumnReplayResult`: `"applied"`, `"failed"`, or `"unavailable"` when the grid has no callback for it. |
+| `spareRowOf` | Takes `api.store` and gives the view row of the spare row while it shows, else `null`. A fill or paste add-on reads it to reach the spare row. |
+| `createSpareRowsOf` | Takes `api.store`, a count, the source `"fill"` or `"paste"`, and a `GateRun`, and calls `createRow` once for each row. It gives the rows or promises of them, or `null` when `createRow` threw. Write them with the `appended` option of `applyCellUpdates`, so the rows and their values are one change. |
 | `dataIndexesOf` | Takes `api.store` and row ids, and returns a map from each id to its data index. A duplicate id maps to its first row. An id with no row is not in the map, and the map can hold more ids than you asked for. It uses the row id map of the grid while the map is current. Otherwise it scans the loaded rows, for example after an insert, a delete, a move, or new `data`. |
 
 ## Related

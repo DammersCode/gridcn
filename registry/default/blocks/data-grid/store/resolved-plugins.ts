@@ -18,7 +18,6 @@ export type ResolvedBandSegment = {
 
 /** A data-change observer resolved from a plugin's `onDataChange`: runs after the store write and the consumer's `onDataChange`, each in its own try/catch. */
 export type PluginDataChangeObserver = (next: readonly unknown[], change: DataChange<unknown>, ctx: { api: DataGridApi<unknown> }) => void;
-
 /**
  * The `plugins` sync prop resolved into what core consumes, written as ONE store field so the
  * config phase can keep its reference (and the merged `commands`/`keymap` that feed from it)
@@ -31,5 +30,6 @@ export type ResolvedPlugins = {
   bands: { top: readonly ResolvedBandSegment[]; bottom: readonly ResolvedBandSegment[] };
   mounts: readonly ResolvedPluginMount[];
   observers: readonly PluginDataChangeObserver[];
+  columnObservers: readonly NonNullable<DataGridPlugin["onColumnAction"]>[];
   cellMenuItems: readonly NonNullable<DataGridPlugin["cellMenuItems"]>[];
 };

@@ -114,7 +114,8 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
   // and matches the space trackLefts/trackRights/pin widths are already expressed in, so no
   // hit-testing below this point knows or asks about direction.
   const inlineX = inlineStartX(clientX, rect, layout.direction ?? "ltr");
-  const contentX = inlineX + normalizeScrollLeft(scrollElement.scrollLeft);
+  const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
+  const contentX = inlineX + scrollLeft;
   const y = clientY - rect.top - layout.dataRowTop + getElementStore(scrollElement).readVirtualTop();
   const col = columnAtX(
     inlineX,
@@ -123,7 +124,8 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
     layout.trackRights,
     layout.pins,
     layout.pinnedLeftWidth,
-    scrollElement.clientWidth,
+    // the end pins stop at the last column, left of a `renderHeaderEnd` track
+    Math.min(scrollElement.clientWidth, (layout.trackRights.at(-1) ?? 0) - scrollLeft),
     layout.pinnedRightWidth,
   );
   const row = rowAtY(y, layout.rowGeometry, rowCount);
@@ -143,14 +145,23 @@ export type ScrollCellOptions = { withDetail?: boolean | undefined };
  */
 export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout, options: ScrollCellOptions = {}): void {
   const nextScrollTop = nextScrollTopFor(scrollElement, coord.row, layout, options);
-  const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
-  const nextScrollLeft = nextScrollLeftFor(scrollElement, coord.col, layout, scrollLeft);
   if (nextScrollTop !== null) getElementStore(scrollElement).scrollToVirtual(Math.max(0, nextScrollTop));
-  if (nextScrollLeft !== null) {
-    // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
-    applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
-  }
-  if (nextScrollTop !== null || nextScrollLeft !== null) getElementStore(scrollElement).syncOffsets();
+  const movedSideways = moveColumnIntoView(scrollElement, coord.col, layout);
+  if (nextScrollTop !== null || movedSideways) getElementStore(scrollElement).syncOffsets();
+}
+
+/** Scrolls sideways so column `col` is visible and leaves the vertical scroll alone. */
+export function scrollColumnIntoView(scrollElement: HTMLElement, col: number, layout: InteractionLayout): void {
+  if (moveColumnIntoView(scrollElement, col, layout)) getElementStore(scrollElement).syncOffsets();
+}
+
+function moveColumnIntoView(scrollElement: HTMLElement, col: number, layout: InteractionLayout): boolean {
+  const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
+  const nextScrollLeft = nextScrollLeftFor(scrollElement, col, layout, scrollLeft);
+  if (nextScrollLeft === null) return false;
+  // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
+  applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
+  return true;
 }
 
 function nextScrollTopFor(scrollElement: HTMLElement, row: number, layout: InteractionLayout, options: ScrollCellOptions): number | null {

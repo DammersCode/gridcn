@@ -20,6 +20,7 @@ export type GridErrorCode =
   | "aggregate-failed"
   | "filter-values-load-failed"
   | "paste-resolve-failed"
+  | "column-action-failed"
   | (string & {});
 
 /** What the grid's `onError` receives for one failed operation: a load, a save, or an add-on request. */
@@ -31,7 +32,7 @@ export type GridErrorEvent = {
   error: unknown;
   /** The rows the failure concerns, such as the refused rows of a save. */
   rowIds?: readonly string[] | undefined;
-  /** The column the failure concerns, such as the lookup column. */
+  /** The column the failure concerns, such as the column of a lookup or a column action. */
   columnId?: string | undefined;
   /** Runs the failed operation again. Absent when the operation has no retry. */
   retry?: (() => void) | undefined;

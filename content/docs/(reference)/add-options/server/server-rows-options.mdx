@@ -39,6 +39,8 @@ Both modes return the request state as `DataSourceState`: `status`, `loading`, `
 
 Spread `gridProps` onto `DataGrid`. For a composed layout, spread `providerProps` onto `DataGridProvider` and `rootProps` onto `DataGridRoot`.
 
+Pass your plugins in the `plugins` option of the hook. A `plugins` prop after the spread also works: the grid adds your plugins to the ones of the hook.
+
 `providerProps` holds:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-server/use-data-grid-server-rows.ts" name="UseDataGridServerRowsProviderProps" />

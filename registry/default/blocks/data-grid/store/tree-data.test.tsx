@@ -41,7 +41,7 @@ const seed = (): Row[] => [
 const getParentId = (row: Row) => row.parent;
 
 function make(props: Partial<InternalSyncProps> = {}) {
-  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, ...props } as unknown as InternalSyncProps);
+  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, enableRowDelete: true, ...props } as unknown as InternalSyncProps);
   const state = () => store.getState();
   const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
   const rowOf = (id: string) => ids().indexOf(id);
@@ -602,7 +602,7 @@ describe("a controlled tree", () => {
       return null;
     };
     const tree = (props: Controlled) => (
-      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} tree={treeData} getParentId={(row: Row) => row.parent} {...props} onExpandedChange={onExpandedChange}>
+      <DataGridProvider enableRowDelete data={data} columns={columns} getRowId={(row: Row) => row.id} tree={treeData} getParentId={(row: Row) => row.parent} {...props} onExpandedChange={onExpandedChange}>
         <Probe />
       </DataGridProvider>
     );
@@ -642,7 +642,7 @@ describe("a controlled tree", () => {
       return null;
     };
     const tree = (props: Record<string, unknown>) => (
-      <DataGridProvider data={ordered} columns={columns} getRowId={(row: Row) => row.id} expanded={EXPANDED} {...props}>
+      <DataGridProvider enableRowDelete data={ordered} columns={columns} getRowId={(row: Row) => row.id} expanded={EXPANDED} {...props}>
         <Probe />
       </DataGridProvider>
     );
@@ -682,7 +682,7 @@ describe("keys in a tree", () => {
 
   function mount(props: Record<string, unknown> = {}) {
     render(
-      <DataGridProvider columns={columns} defaultData={seed()} getRowId={(row: Row) => row.id} tree={treeData} getParentId={getParentId} {...props}>
+      <DataGridProvider enableRowDelete columns={columns} defaultData={seed()} getRowId={(row: Row) => row.id} tree={treeData} getParentId={getParentId} {...props}>
         <Probe />
         <DataGridRoot aria-label="Fruit">
           <DataGridHeader />

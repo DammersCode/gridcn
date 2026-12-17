@@ -28,6 +28,7 @@ export default function DataGridCheckedRowsDemo(): ReactNode {
         filter hides. Clear the filter and the checks come back.
       </p>
       <DataGridProvider
+        enableRowDelete
         defaultData={rows}
         columns={columns}
         rowMarkers="checkbox"

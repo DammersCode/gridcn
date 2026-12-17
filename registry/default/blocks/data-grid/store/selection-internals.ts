@@ -6,6 +6,7 @@ import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { rowGestureAt } from "./row-gestures";
 import type { StoreKit } from "./store-kit";
 import type { DataGridInternalActions } from "./types";
+import { lastCursorRow } from "./spare-row-view";
 
 type MoveOptions = Parameters<DataGridInternalActions["_moveActiveCell"]>[1];
 
@@ -28,7 +29,7 @@ function moveActiveCell({ set, get }: StoreKit, d: Parameters<DataGridInternalAc
     });
     return;
   }
-  const next = { col: stepColumn(s, active.row, active.col, d.dx), row: clampIndex(active.row + d.dy, Math.max(0, s.viewIndex.length - 1)) };
+  const next = { col: stepColumn(s, active.row, active.col, d.dx), row: clampIndex(active.row + d.dy, lastCursorRow(s)) };
   if (opts?.retain) set({ activeCell: next, lastHighlightedRow: next.row, lastHighlightedCol: next.col });
   else set({ activeCell: next, selection: selectCellOf(s, next), lastHighlightedRow: next.row, lastHighlightedCol: next.col });
 }

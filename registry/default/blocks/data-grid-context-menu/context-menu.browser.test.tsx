@@ -93,6 +93,7 @@ function renderGrid(
 ) {
   return render(
     <DataGridProvider
+      enableRowDelete
       data={makeRows()}
       columns={opts.columns ?? columns}
       getRowId={(r) => r.id}
@@ -134,6 +135,7 @@ function PinnedGridWithMenu(props: {
   const { plugin: pinnedPlugin } = useDataGridPinnedRows({ topRows: props.top });
   return (
     <DataGridProvider
+      enableRowDelete
       data={makeRows()}
       columns={columns}
       getRowId={(r) => r.id}
@@ -639,7 +641,7 @@ describe("DataGridContextMenu — menu resolvers", () => {
     await vi.waitFor(() => expect(menuItem("Hide column")).toBeTruthy());
     expect(seen.columnId).toBe("name");
     expect(seen.scrollRootRole).toBe("grid");
-    expect(seen.defaultIds).toEqual(["sort-asc", "sort-desc", "sep-sort", "pin-start", "pin-end", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
+    expect(seen.defaultIds).toEqual(["sort-asc", "sort-desc", "sep-sort", "column-select", "sep-column", "pin-start", "pin-end", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
     await expect.element(page.getByRole("menuitem", { name: "Pin to start" })).not.toBeInTheDocument();
   });
 
@@ -752,7 +754,7 @@ describe("right-to-left header menu", () => {
   };
   const renderReorderable = (direction?: "rtl") =>
     render(
-      <DataGridProvider data={makeRows()} columns={[...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }]} getRowId={(r) => r.id} enableColumnReorder>
+      <DataGridProvider enableRowDelete data={makeRows()} columns={[...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }]} getRowId={(r) => r.id} enableColumnReorder>
         <DataGridContextMenu>
           <DataGridRoot direction={direction} className="h-[300px]" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
             <DataGridHeader />

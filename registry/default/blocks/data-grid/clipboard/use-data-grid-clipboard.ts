@@ -18,7 +18,16 @@ export type UseDataGridClipboardOptions = {
   sanitizeFormulas?: boolean | undefined;
 };
 
-/** Whether a view rebuild kept the range (only its anchor followed the cursor) or collapsed it onto the cursor's record and column. */
+/** Whether `after` selects one range of only rows that `before` selected, in the same columns: a rebuild moved or shortened the range. */
+function rangeFollowedRows(before: DataGridStoreState, after: DataGridStoreState): boolean {
+  const from = before.selection.current?.range;
+  const to = after.selection.current?.range;
+  if (!from || !to || before.visibleColumns !== after.visibleColumns || from.x !== to.x || from.width !== to.width || to.height > from.height) return false;
+  const copied = new Set(Array.from({ length: from.height }, (_, i) => rowIdAtViewRow(before, from.y + i)));
+  return Array.from({ length: to.height }, (_, i) => rowIdAtViewRow(after, to.y + i)).every((rowId) => copied.has(rowId));
+}
+
+/** Whether a view rebuild kept the range (only its anchor followed the cursor), carried it with its rows, or collapsed it onto the cursor's record and column. */
 function selectionFollowedRebuild(before: DataGridStoreState, after: DataGridStoreState): boolean {
   const current = after.selection.current;
   const kept = before.selection.current;
@@ -27,6 +36,7 @@ function selectionFollowedRebuild(before: DataGridStoreState, after: DataGridSto
   const to = after.activeCell;
   if (!current || !from || !to || current.rangeStack.length > 0) return false;
   const { range, cell } = current;
+  if (rangeFollowedRows(before, after)) return true;
   if (range.width !== 1 || range.height !== 1 || cell.row !== to.row || cell.col !== to.col) return false;
   return rowIdAtViewRow(before, from.row) === rowIdAtViewRow(after, to.row) && before.visibleColumns[from.col]?.id === after.visibleColumns[to.col]?.id;
 }
@@ -137,7 +147,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     const { text, html } = serializeCells(copyCells(storeApi, s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
     const { rowIds, columnIds } = copyScopeCellIds(s, scope);
     const result = await writeToClipboard(text, html);
-    // A view rebuild keeps, drops, or collapses the range; a new or cleared range from the user cancels the delete.
+    // A view rebuild keeps, moves, drops, or collapses the range; a new or cleared range from the user cancels the delete.
     const latest = storeApi.getState();
     if (latest.editing) return "refused";
     const current = latest.selection.current;

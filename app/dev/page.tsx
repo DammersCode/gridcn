@@ -241,6 +241,7 @@ function DevGrid({
           rowMarkers={rowMarkers}
           headerClickBehavior={headerClickBehavior}
           labels={germanLabels ? GERMAN_LABELS : undefined}
+          enableRowDelete
           createRow={(): BenchmarkRow => ({
             id: `inserted-${nextInsertedRowId++}`,
             n: 0,

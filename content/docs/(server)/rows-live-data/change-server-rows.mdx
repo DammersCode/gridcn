@@ -58,13 +58,14 @@ export function OrdersGrid() {
       columns={columns}
       createRow={() => ({ id: crypto.randomUUID(), customer: "", total: 0 })}
       duplicateRow={(row) => ({ ...row, id: crypto.randomUUID() })}
+      enableRowDelete
       className="h-96"
     />
   );
 }
 ```
 
-Without `createRow` or `duplicateRow`, the matching operation does nothing and warns in development. The context menu hides the matching items.
+Without `createRow` or `duplicateRow`, the matching operation does nothing and warns in development. The context menu hides the matching items. Set `enableRowDelete` only when your server handles `delete`.
 
 ## Send the operations [#send-the-operations]
 
@@ -88,13 +89,13 @@ If the promise creates the row on the server, skip the `insert` operation in `on
 
 ## Delete rows you know [#scroll-mode]
 
-A scroll-mode grid holds unloaded rows as holes. If their target touches a hole, `duplicateRows`, `duplicateRowsAt`, and `insertRowsAt` do nothing. The target is every source row of a duplicate and the anchor row of an insert. One hole cancels the whole request. The grid writes nothing, calls no `onDataChange`, and warns once in development.
+A scroll-mode grid holds unloaded rows as holes. If their target touches a hole, `duplicateRows`, `duplicateRowsAt`, and `insertRowsAt` do nothing. The target is every source row of a duplicate and the anchor row of an insert. One hole cancels the whole request. The grid writes nothing and warns once in development.
 
 `deleteRows` and `deleteRowsAt` delete the loaded rows and skip the holes. `deleteRows` also skips an unknown id. A placeholder id matches a hole.
 
 `isPlaceholderRowId(id)` tells a placeholder from a real id. A row move does nothing while any row is unloaded.
 
-Select all in a scroll-mode grid checks the holes too. To delete rows that you know, pass their ids, as in `actions.deleteRows(["o-17", "o-18"])`. Get `actions` from `useDataGridActions()` in a component inside `DataGridProvider`, next to `DataGridRoot`.
+Select all in a scroll-mode grid checks the holes too. To delete rows that you know, pass their ids, as in `actions.deleteRows(["o-17", "o-18"])`. Get `actions` from `useDataGridActions()` inside `DataGridProvider`.
 
 To delete every row of a filtered server result, call your own endpoint and run `server.refresh()`.
 

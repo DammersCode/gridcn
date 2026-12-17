@@ -29,17 +29,16 @@ const pressDeleteRows = (store: StoreApi<DataGridStoreState>) =>
   );
 
 describe("enableRowDelete", () => {
-  it("defaults to true and the key deletes", () => {
-    const store = mount({});
+  it("lets the key delete when set", () => {
+    const store = mount({ enableRowDelete: true });
     act(() => store.getState().actions.selectCellAt({ col: 0, row: 0 }));
     pressDeleteRows(store);
-    expect(store.getState().enableRowDelete).toBe(true);
     expect(store.getState().data).toHaveLength(1);
   });
 
-  it("false skips the key with reason disabled and keeps actions.deleteRows working", () => {
+  it.each([{}, { enableRowDelete: false }])("skips the key with reason disabled by default and for false (%o), and keeps actions.deleteRows working", (props) => {
     const onRowActionSkipped = vi.fn();
-    const store = mount({ enableRowDelete: false, onRowActionSkipped });
+    const store = mount({ ...props, onRowActionSkipped });
     act(() => store.getState().actions.selectCellAt({ col: 0, row: 0 }));
     pressDeleteRows(store);
     expect(store.getState().data).toHaveLength(2);

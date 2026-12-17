@@ -167,6 +167,24 @@ export function useDataGridFocusSearchRegistration(focus: () => void): void {
   }, [internalActions, focus]);
 }
 
+/** The column actions of the header menu: each is `undefined` while its `columnActions` callback is not set. */
+export function useDataGridColumnActionItems(): {
+  insert: ((anchorColumnId: string | null, side: "left" | "right") => void) | undefined;
+  startRename: ((columnId: string) => void) | undefined;
+  remove: ((columnIds: readonly string[]) => void) | undefined;
+} {
+  const internalActions = useDataGridInternalActions();
+  const store = useDataGridRawStore();
+  const canInsert = useStore(store, (s) => s.columnActions?.insert !== undefined);
+  const canRename = useStore(store, (s) => s.columnActions?.rename !== undefined);
+  const canRemove = useStore(store, (s) => s.columnActions?.remove !== undefined);
+  return {
+    insert: canInsert ? internalActions._insertColumn : undefined,
+    startRename: canRename ? (columnId) => internalActions._setRenamingColumn(columnId) : undefined,
+    remove: canRemove ? internalActions._removeColumns : undefined,
+  };
+}
+
 /** Whether a search box registered with {@link useDataGridFocusSearchRegistration} is mounted, so the `focusSearch` action does something. */
 export function useDataGridHasSearch(): boolean {
   return useStore(useDataGridRawStore(), (s) => s.focusSearchImpl !== null);
@@ -267,7 +285,8 @@ export { COLUMN_WIDTH_STEP, shownColumnWidth } from "./columns/column-step";
 export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";
 export { buildRollback, rebaseOntoCurrent, type OrphanReverts, type RollbackSource } from "./interaction/rollback";
-export { dataIndexesOf, takenRowIdsOf } from "./store/api";
+export { createSpareRowsOf, dataIndexesOf, replayColumnAction, spareRowOf, takenRowIdsOf } from "./store/api";
+export type { ColumnReplayResult } from "./store/column-actions";
 export { canonicalLocale, deepMergeLabels, mergeLabelLayers, withLocalLabels, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";
 export { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector, type GridAttrName, type GridAttr, type GridAttrValue } from "./data-attributes";

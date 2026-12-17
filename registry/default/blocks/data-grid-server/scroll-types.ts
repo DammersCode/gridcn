@@ -35,6 +35,8 @@ export type UseDataGridServerRowsScrollProviderProps<TData> = {
   headerClickBehavior: "sort";
   /** @internal Present while the old rows stay on screen for a new spec: the grid refuses user gestures that write until the answer lands. */
   serverHeld?: true | undefined;
+  /** @internal `false` until the last row of the result is loaded: the spare row waits for it. */
+  atResultEnd?: false | undefined;
   /** Present while the source groups: the group columns, outermost first. */
   groupBy?: readonly string[] | undefined;
   /** Present while the source groups. */

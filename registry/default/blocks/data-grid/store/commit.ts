@@ -280,9 +280,11 @@ export function resolveEditTarget(
 ): { column: AnyColumnDef; dataRowIndex: number; row: unknown; cellType: CellType } | null {
   const column = s.visibleColumns[coord.col];
   if (!column) return null;
-  const dataRowIndex = dataIndexAt(s, coord.row);
+  // the draft of the spare row edits as the row after the last data row
+  const draft = coord.row === s.viewIndex.length ? s.spareDraft : null;
+  const dataRowIndex = draft ? s.data.length : dataIndexAt(s, coord.row);
   if (dataRowIndex === undefined) return null;
-  const row = s.data[dataRowIndex];
+  const row = draft ? draft.row : s.data[dataRowIndex];
   if (row === undefined) return null;
   const cellType = s.cellTypes[column.type ?? "text"];
   if (!cellType) return null;

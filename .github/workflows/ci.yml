@@ -89,7 +89,9 @@ jobs:
       - name: Unit tests (shard ${{ matrix.shard }}/3)
         run: npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --project conformance --coverage --reporter=blob --shard=${{ matrix.shard }}/3
 
+      # a failed shard still uploads its report, so the merge job names the failed test
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: ${{ !cancelled() }}
         with:
           name: unit-blob-${{ matrix.shard }}
           path: .vitest/blob/*
@@ -101,6 +103,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: [unit]
+    if: ${{ !cancelled() && needs.unit.result != 'skipped' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

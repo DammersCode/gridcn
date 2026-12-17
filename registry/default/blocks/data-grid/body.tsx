@@ -34,6 +34,7 @@ import { CompactSelection } from "./selection";
 import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
 import { FLASH_KEYFRAMES } from "./cell";
+import { DataGridSpareRow, useSpareRowMode } from "./rows/spare-row";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
@@ -476,6 +477,9 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     internalActions._pruneFlashingCells(viewRowIndices);
   }, [measured, viewRowIndices, internalActions]);
   const canvasBaseOffset = effectiveWindowTop + effectiveHeaderHeight;
+  const spareMode = useSpareRowMode();
+  const rowsBottom = effectiveHeaderHeight + (variableGeometry ? variableGeometry.total : rowCount * rowHeight);
+  const spareRow = (placement: NonNullable<typeof spareMode>, top: string) => <DataGridSpareRow placement={placement} top={top} renderedColumns={renderedColumns} layout={layout} template={template} rowHeight={rowHeight} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />;
   const { interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope } = root;
   const rowContext: BodyRowContext = { renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
   return (
@@ -500,7 +504,10 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
             <DropLine edge={rowDropIndicator.edge} place={rowDropIndicator.place} />
           </div>
         )}
+        {spareMode === "inline" && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>
+      {/* after the last row while the rows are short, else stuck above the pinned-bottom band */}
+      {spareMode === "sticky" && spareRow("sticky", `min(${rowsBottom}px, calc(100% - ${pinnedBottomHeight}px))`)}
       <LiveRegion />
       {renderDetail && DetailShadowMask && <DetailShadowMask scrollElement={scrollElement} viewportRef={viewportRef} geometry={variableGeometry} dataRowTop={effectiveHeaderHeight} />}
     </>

@@ -36,6 +36,8 @@ import {
   GRID_ROLE_SELECTOR,
   sourceRefusal,
   warnDevOnce,
+  spareRowOf,
+  createSpareRowsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -320,6 +322,26 @@ type FillRunInput = {
   callbacksRef: { current: FillCallbacks };
 };
 
+/** `s` with `rows` as its last data and view rows, so the fill can address the rows it adds at the spare row. */
+function withRowsAtEnd(s: DataGridReadState, rows: readonly unknown[]): DataGridReadState {
+  return { ...s, data: s.data.concat(rows), viewIndex: s.viewIndex.concat(rows.map((_, i) => s.data.length + i)) };
+}
+
+/** A check that the rows and columns of a fill still sit where they sat in `s`: a held fill addresses them by position. */
+function sameFillCells(s: DataGridReadState, source: GridRect, strip: GridRect): (now: DataGridReadState) => boolean {
+  const rows = [...rowsOf(source), ...rowsOf(strip)];
+  const before = candidateRowIds(s, rows);
+  const { x, width } = combineRects(source, strip);
+  const columnIds = (of: DataGridReadState) => of.visibleColumns.slice(x, x + width).map((column) => column.id);
+  const columnsBefore = columnIds(s);
+  return (now) => {
+    const columnsNow = columnIds(now);
+    if (columnsNow.length !== columnsBefore.length || columnsNow.some((id, i) => id !== columnsBefore[i])) return false;
+    const ids = candidateRowIds(now, rows);
+    return ids.length === before.length && ids.every((id, i) => id === before[i]);
+  };
+}
+
 /** Applies processed fill text: one `applyCellUpdates` batch, held while an async schema validates, and the selection expanded over source and strip. */
 function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   const actions = useDataGridActions();
@@ -327,30 +349,33 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   const guard = useBulkGeneration();
   const gates = useDataGridGateTracker();
   const heldRunRef = useRef<GateRun | null>(null);
-  const finishFill = useCallback(
-    (s: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
+  const writeFill = useCallback(
+    (now: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][], appended?: readonly unknown[]) => {
+      const s = appended ? withRowsAtEnd(now, appended) : now;
       const { detectSeries } = callbacksRef.current;
       const candidates = buildFillCandidatesFromText(s, strip, processed, plainFillOf(s, source, strip, { detect: detectSeries }));
 
       const resolution = resolveBulkWrites(candidates, s);
       if (resolution instanceof Promise) {
         const token = guard.begin();
-        const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+        const snapshot = snapshotBulkBatch(s, candidateRowIds(now, candidates));
         if (heldRunRef.current && !heldRunRef.current.aborted) gates.abortRun(heldRunRef.current, "superseded");
         const settle = holdRun(gates, heldRunRef, gates.begin("validate", fillRefused));
         void resolution.then((resolved) => {
-          const current = storeApi.getState();
-          if (!settle() || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
+          const latest = storeApi.getState();
+          if (!settle() || fillRefused(latest) || !guard.isCurrent(token, latest, snapshot)) return;
+          if (appended && latest.data.length !== now.data.length) return;
+          const current = appended ? withRowsAtEnd(latest, appended) : latest;
           const applied = guard.reresolve(current, resolved.writes);
           const flashed = flashCellsFor(current, applied);
           // rejected cells are reported by the write itself (same source, after the write's emit)
-          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings });
+          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings, appended: appended && applied.length > 0 ? appended : undefined });
           // Pulse the cells that actually landed — the re-resolved batch, not the held one.
           actions.flashCells(flashed);
         }, settle).catch(fillThrew);
       } else {
-        const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
-        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
+        const flashed = flashCellsFor(s, resolution.writes);
+        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings, appended: appended && resolution.writes.length > 0 ? appended : undefined });
         actions.flashCells(flashed);
       }
 
@@ -361,6 +386,25 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
       actions.extendToAt({ col: combined.x + combined.width - 1, row: combined.y + combined.height - 1 });
     },
     [actions, gates, guard, storeApi, callbacksRef],
+  );
+  // a strip that reaches the spare row first adds that row through createRow, then writes with it as one change
+  const finishFill = useCallback(
+    (now: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
+      if (strip.y + strip.height - 1 !== spareRowOf(storeApi)) return writeFill(now, source, strip, processed);
+      const run = gates.begin("createRow", fillRefused);
+      const rows = createSpareRowsOf(storeApi, 1, "fill", run);
+      if (!rows) return;
+      if (!rows.some(isThenable)) return writeFill(now, source, strip, processed, rows);
+      const settle = holdRun(gates, heldRunRef, run);
+      const inPlace = sameFillCells(now, source, strip);
+      void Promise.all(rows).then((resolved) => {
+        const current = storeApi.getState();
+        if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === strip.y + strip.height - 1) writeFill(current, source, strip, processed, resolved);
+      }, (error: unknown) => {
+        if (settle()) reportCallbackError("createRow rejected, so the fill is cancelled:", error, "[data-grid-fill]");
+      }).catch(fillThrew);
+    },
+    [gates, storeApi, writeFill],
   );
   return { finishFill, guard, gates, heldRunRef };
 }
@@ -412,10 +456,11 @@ function useRunFill(input: FillRunInput) {
       const settle = holdRun(gates, heldRunRef, run);
       const token = guard.begin();
       const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
+      const inPlace = sameFillCells(s, source, strip);
       void processed.then(
         (final) => {
           const current = storeApi.getState();
-          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
+          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot) || !inPlace(current)) return;
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
@@ -632,8 +677,12 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     const s = storeApi.getState();
     const rowCount = s.viewIndex.length;
     const colCount = s.visibleColumns.length;
-    const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
-    fillStore.getState().setFillPreview(computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount, colCount }));
+    const pointed = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
+    // the spare row is one more row a fill can reach, but not while it sticks over rows further up
+    const spare = spareRowOf(storeApi) !== null;
+    const overSpare = spare && pointed?.row === rowCount - 1 && scrollElement.ownerDocument.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-spare-row]") != null;
+    const coord = overSpare && pointed ? { ...pointed, row: rowCount } : pointed;
+    fillStore.getState().setFillPreview(computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount: rowCount + (spare ? 1 : 0), colCount }));
   }, [fillStore, scrollRef, storeApi]);
 
   const runFrame = useCallback(() => {

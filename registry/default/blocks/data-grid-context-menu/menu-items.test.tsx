@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { DataGridProvider, DataGridRoot, defineColumns, useDataGridActions } from "../data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, defineColumns, useDataGridActions, type DataGridColumnActions } from "../data-grid/data-grid";
 import { useDataGridStoreApi, type DataGridReadState, type ServerGroupLayout } from "../data-grid/data-grid-sdk";
 import {
   useDefaultCellMenuItems,
@@ -42,6 +42,8 @@ type ProbeProps = {
   enableRowDelete?: boolean;
   allMatching?: boolean;
   headerColumnId?: string;
+  columnActions?: DataGridColumnActions<Row>;
+  enableColumnSelection?: boolean;
   clipboardFailed?: boolean;
   onClipboardFailed?: () => void;
   onSpecs?: (cell: GridMenuItemSpec[], header: GridMenuItemSpec[]) => void;
@@ -76,9 +78,11 @@ function renderProbe(props: ProbeProps) {
       createRow={props.createRow}
       duplicateRow={props.duplicateRow}
       readOnly={props.readOnly}
-      enableRowDelete={props.enableRowDelete}
+      enableRowDelete={props.enableRowDelete ?? true}
       totalRowCount={props.allMatching ? 50 : undefined}
       checkedRowsLifetime={props.allMatching ? "across-filters" : undefined}
+      columnActions={props.columnActions}
+      enableColumnSelection={props.enableColumnSelection}
     >
       <DataGridRoot>
         <Probe {...props} />
@@ -110,7 +114,7 @@ describe("useDefaultCellMenuItems", () => {
   it("omits Delete rows when enableRowDelete is false", () => {
     let cell: GridMenuItemSpec[] = [];
     renderProbe({ enableRowDelete: false, onSpecs: (c) => { cell = c; } });
-    expect(item(cell, "delete-rows")).toBeUndefined();
+    expect(ids(cell)).toEqual(["cut", "copy", "paste", "sep-clipboard", "clear-contents"]);
   });
 
   it("omits the Insert entries without createRow and the Duplicate entry without duplicateRow", () => {
@@ -200,7 +204,7 @@ describe("useDefaultHeaderMenuItems", () => {
   it("builds the full built-in set for a sortable, pinnable, resizable column", () => {
     let header: GridMenuItemSpec[] = [];
     renderProbe({ onSpecs: (_c, h) => { header = h; } });
-    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "pin-start", "pin-end", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
+    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "column-select", "sep-column", "pin-start", "pin-end", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
     expect(item(header, "unpin")).toBeUndefined();
     // `disabled: !pinnable` is explicit; only `true` renders inert
     expect(item(header, "pin-start")?.disabled).toBe(false);
@@ -216,7 +220,7 @@ describe("useDefaultHeaderMenuItems", () => {
   it("adds the unpin entry for a pinned column", () => {
     let header: GridMenuItemSpec[] = [];
     renderProbe({ pin: "start", onSpecs: (_c, h) => { header = h; } });
-    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "pin-start", "pin-end", "unpin", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
+    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "column-select", "sep-column", "pin-start", "pin-end", "unpin", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
   });
 
   it("moves the column one place within its pin zone, and disables a move off the zone's edge", () => {
@@ -228,7 +232,7 @@ describe("useDefaultHeaderMenuItems", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id}>
         <DataGridRoot>
           <StateProbe />
           <Probe headerColumnId="name" onSpecs={(_c, h) => { header = h; }} />
@@ -256,7 +260,7 @@ describe("useDefaultHeaderMenuItems", () => {
     }
     const grouped = [...columns, { id: "note", header: "Note", accessorKey: "name" as const }];
     render(
-      <DataGridProvider data={rows} columns={grouped} columnGroups={[{ id: "main", header: "Main", children: ["name", "score"] }]} getRowId={(row) => row.id}>
+      <DataGridProvider enableRowDelete data={rows} columns={grouped} columnGroups={[{ id: "main", header: "Main", children: ["name", "score"] }]} getRowId={(row) => row.id}>
         <DataGridRoot>
           <StateProbe />
           <Probe headerColumnId="score" onSpecs={(_c, h) => { header = h; }} />
@@ -284,7 +288,7 @@ describe("useDefaultHeaderMenuItems", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id}>
         <DataGridRoot>
           <StateProbe />
           <Probe headerColumnId="name" onSpecs={(_c, h) => { header = h; }} />
@@ -310,6 +314,70 @@ describe("useDefaultHeaderMenuItems", () => {
 // browser suite (context-menu.browser.test.tsx "menu resolvers"), not in jsdom.
 
 
+describe("the column action items of the header menu", () => {
+  const noop = () => {};
+  const columnIds = (specs: GridMenuItemSpec[]) => ids(specs).filter((id) => id.startsWith("column-"));
+
+  it.each([
+    { name: "no callbacks", columnActions: undefined, enableColumnSelection: false, expected: [] },
+    { name: "column selection only", columnActions: undefined, enableColumnSelection: true, expected: ["column-select"] },
+    { name: "insert only", columnActions: { insert: noop }, enableColumnSelection: false, expected: ["column-insert-left", "column-insert-right"] },
+    { name: "rename and remove", columnActions: { rename: noop, remove: noop }, enableColumnSelection: false, expected: ["column-rename", "column-delete"] },
+    { name: "move only", columnActions: { move: noop }, enableColumnSelection: false, expected: [] },
+    { name: "all", columnActions: { insert: noop, rename: noop, remove: noop, move: noop }, enableColumnSelection: true, expected: ["column-insert-left", "column-insert-right", "column-rename", "column-delete", "column-select"] },
+  ])("lists the items of $name", ({ columnActions, enableColumnSelection, expected }) => {
+    let header: GridMenuItemSpec[] = [];
+    renderProbe({ columnActions, enableColumnSelection, onSpecs: (_c, h) => { header = h; } });
+    expect(columnIds(header)).toEqual(expected);
+    const start = ids(header).indexOf(expected[0] ?? "");
+    if (expected.length > 0) expect(ids(header).slice(start, start + expected.length + 1)).toEqual([...expected, "sep-column"]);
+  });
+
+  it("disables the column changes but not the selection on a read-only grid", () => {
+    let header: GridMenuItemSpec[] = [];
+    renderProbe({ readOnly: true, enableColumnSelection: true, columnActions: { insert: noop, rename: noop, remove: noop }, onSpecs: (_c, h) => { header = h; } });
+    expect(["column-insert-left", "column-insert-right", "column-rename", "column-delete"].map((id) => item(header, id)?.disabled)).toEqual([true, true, true, true]);
+    expect(item(header, "column-select")?.disabled).toBeUndefined();
+  });
+
+  it.each([
+    { name: "every selected column when the clicked one is selected", selected: ["name", "score"], clicked: "score", label: "Delete 2 columns", removed: ["name", "score"] },
+    { name: "the clicked column alone when it is not selected", selected: ["name"], clicked: "score", label: "Delete column", removed: ["score"] },
+  ])("deletes $name", ({ selected, clicked, label, removed }) => {
+    let header: GridMenuItemSpec[] = [];
+    let actions!: ReturnType<typeof useDataGridActions>;
+    const remove = vi.fn();
+    function Selector() {
+      actions = useDataGridActions();
+      header = useDefaultHeaderMenuItems({ columnId: clicked, scrollRoot: null });
+      return null;
+    }
+    render(
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} enableColumnSelection columnActions={{ remove }}>
+        <DataGridRoot>
+          <Selector />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    act(() => selected.forEach((id, i) => actions.selectColumnAt(columns.findIndex((c) => c.id === id), { additive: i > 0 })));
+    expect(item(header, "column-delete")?.label).toBe(label);
+    act(() => item(header, "column-delete")?.onClick?.());
+    expect(remove.mock.calls.map(([columnIds]) => columnIds)).toEqual([removed]);
+  });
+
+  it("calls the callbacks with the anchor column and its side", () => {
+    let header: GridMenuItemSpec[] = [];
+    const insert = vi.fn();
+    const remove = vi.fn();
+    renderProbe({ headerColumnId: "score", columnActions: { insert, remove }, onSpecs: (_c, h) => { header = h; } });
+    act(() => item(header, "column-insert-left")?.onClick?.());
+    act(() => item(header, "column-insert-right")?.onClick?.());
+    act(() => item(header, "column-delete")?.onClick?.());
+    expect(insert.mock.calls.map(([at]) => [at.index, at.side, at.anchorColumnId])).toEqual([[1, "left", "score"], [2, "right", "score"]]);
+    expect(remove.mock.calls.map(([columnIds]) => columnIds)).toEqual([["score"]]);
+  });
+});
+
 describe("delete-rows after a sort", () => {
   it("deletes the checked records and the cursor's record, not the records the sort moved under the cursor range", async () => {
     type Person = { id: string; name: string };
@@ -329,7 +397,7 @@ describe("delete-rows after a sort", () => {
       return null;
     }
     render(
-      <DataGridProvider data={people} columns={[{ id: "name", header: "Name", accessorKey: "name" }]} getRowId={(row) => row.id} onDataChange={onDataChange}>
+      <DataGridProvider enableRowDelete data={people} columns={[{ id: "name", header: "Name", accessorKey: "name" }]} getRowId={(row) => row.id} onDataChange={onDataChange}>
         <DataGridRoot>
           <SortProbe />
         </DataGridRoot>
@@ -358,7 +426,7 @@ describe("row items with only hidden checked rows", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters">
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters">
         <DataGridRoot>
           <Hidden />
         </DataGridRoot>
@@ -388,7 +456,7 @@ describe("row items with only hidden checked rows", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters" totalRowCount={9}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters" totalRowCount={9}>
         <DataGridRoot>
           <AllMatching />
         </DataGridRoot>
@@ -410,7 +478,7 @@ describe("Insert row anchor", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} createRow={() => ({ id: "new", name: "New", score: 0 })}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} createRow={() => ({ id: "new", name: "New", score: 0 })}>
         <DataGridRoot>
           <Anchor />
         </DataGridRoot>
@@ -436,7 +504,7 @@ describe("useDefaultGroupRowMenuItems", () => {
       ...(pivot ? { pivot: { columnId: "score", values: [{ columnId: "score", reducer: "sum" }], columns: [{ path: [1], valueIndex: 0 }], omitted: 0 } } : null),
     };
     render(
-      <DataGridProvider data={[rows[0]!]} columns={columns} getRowId={(row) => row.id} groupBy={["name"]} groupLayout={layout}>
+      <DataGridProvider enableRowDelete data={[rows[0]!]} columns={columns} getRowId={(row) => row.id} groupBy={["name"]} groupLayout={layout}>
         <DataGridRoot>
           <GroupProbe onSpecs={(next) => (specs = next)} />
         </DataGridRoot>
@@ -475,7 +543,7 @@ describe("the pivot items of the header menu", () => {
       return null;
     }
     render(
-      <DataGridProvider data={sales} columns={saleColumns} getRowId={(row) => row.id} {...props}>
+      <DataGridProvider enableRowDelete data={sales} columns={saleColumns} getRowId={(row) => row.id} {...props}>
         <DataGridRoot>
           <HeaderProbe />
         </DataGridRoot>

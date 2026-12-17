@@ -134,6 +134,7 @@ export function seedSyncMemory(memory: SyncMemory, init: InternalSyncProps, seed
     group: initGroupMemory(init),
     lastPropsColumnGroups: init.columnGroups,
     lastPropsColumns: init.columns,
+    removedColumnIds: new Set<string>(),
     lastColumnsLocale: seed.locale,
     lastKeymapProp: init.keymap,
     lastCommandsProp: init.commands,

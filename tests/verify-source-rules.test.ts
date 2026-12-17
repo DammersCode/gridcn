@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkChannelMaterialization, checkViewIndexReads, sourceRuleProblems } from "../scripts/verify-source-rules.mjs";
+import { checkChannelMaterialization, checkViewIndexReads, sourceRuleProblems, checkItemReexports } from "../scripts/verify-source-rules.mjs";
 
 const allowlist = new Map([["a/listed.ts", { count: 1, reason: "returns the list" }]]);
 const check = (files: { path: string; text: string }[]) => checkChannelMaterialization(files, allowlist);
@@ -118,5 +118,23 @@ describe("checkViewIndexReads", () => {
 
   it("holds for the shipped blocks", () => {
     expect(sourceRuleProblems(process.cwd()).filter((p: string) => p.includes("dataIndexAt"))).toEqual([]);
+  }, 120_000);
+});
+
+describe("checkItemReexports", () => {
+  const check = (text: string) => checkItemReexports([{ path: "a/b.ts", text }]);
+
+  it("fails on one-line, multi-line and star exports from another item", () => {
+    expect(check('x;\nexport type { A } from "@/registry/default/blocks/data-grid/data-grid";')).toEqual([expect.stringMatching(/^a\/b\.ts:2 /)]);
+    expect(check('export {\n  a,\n  b,\n} from "@/registry/default/lib/x";')).toHaveLength(1);
+    expect(check('export * from "@/registry/default/hooks/x";')).toHaveLength(1);
+  });
+
+  it("accepts an import with an export and a relative export", () => {
+    expect(check('import { a } from "@/registry/default/blocks/data-grid/data-grid";\nexport { a };\nexport { b } from "./b";')).toEqual([]);
+  });
+
+  it("holds for the shipped blocks", () => {
+    expect(sourceRuleProblems(process.cwd()).filter((p: string) => p.includes("GitHub-path install"))).toEqual([]);
   }, 120_000);
 });

@@ -88,6 +88,7 @@ export const FEATURE_SINCE = {
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
   "2.2.0": ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode", "ignore-diacritics", "scroll-scaling"],
+  "2.3.0": ["spreadsheet-editing"],
 };
 
 /** Features older than every option their parity row lists: fill shipped in 1.0.0, `maxWriteCells` later. */
@@ -122,6 +123,7 @@ export const FEATURES = {
   print: F(["/docs/import-export/export"], ["/docs/add-options/import-export/export-options"], "data-grid-io"),
   "undo-redo": F(["/docs/clipboard-undo/undo-redo"], ["/docs/add-options/clipboard-undo/undo-redo-options"], "data-grid-history"),
   "row-ops": F(["/docs/rows-pages-menus/row-operations"], ["/docs/events-state/data-change-events"]),
+  "spreadsheet-editing": F(["/docs/editing-cells/spreadsheet-editing"], ["/docs/components-props/data-grid-props"]),
   validation: F(["/docs/editing-cells/validation"], ["/docs/events-state/edit-validation-events"]),
   "write-through": F(["/docs/save-server/save-edits"], ["/docs/events-state/data-change-events"]),
   streaming: F(["/docs/rows-live-data/stream-updates"], ["/docs/types-hooks/store-hooks"]),
@@ -263,6 +265,9 @@ export const TERM_PAGES = {
   chip: "/docs/contracts/cell-type-contract#cell",
   accessor: "/docs/components-props/column-def#values",
   band: "/docs/rows-pages-menus/pinned-rows",
+  "spare row": "/docs/editing-cells/spreadsheet-editing#spare-row",
+  "header end track": "/docs/editing-cells/spreadsheet-editing#header-end",
+  "column action": "/docs/editing-cells/spreadsheet-editing#column-actions",
   "column group": "/docs/columns/column-headers-groups",
   "active cell": "/docs/selection-shortcuts/keyboard-navigation",
   anchor: "/docs/concepts/selection-model",
@@ -360,6 +365,7 @@ export const ACTION_PAGES = {
   canSetColumnOrder: "/docs/types-hooks/exported-types",
   setColumnPin: "/docs/columns/column-order-pinning",
   setColumnHidden: "/docs/columns/column-visibility",
+  startColumnRename: "/docs/editing-cells/spreadsheet-editing#column-actions",
   setColumnLayout: "/docs/columns/column-order-pinning",
   toggleSort: "/docs/events-state/sort-filter-events",
   setSortState: "/docs/sort-filter-search/sorting",
@@ -670,6 +676,8 @@ export const PROP_PAGES = {
   enableMultiRange: "/docs/selection-shortcuts/pointer-selection",
   enableRangeSelection: "/docs/selection-shortcuts/pointer-selection",
   enablePasteNewRows: "/docs/clipboard-undo/change-copy-paste",
+  spareRow: "/docs/editing-cells/spreadsheet-editing",
+  columnActions: "/docs/editing-cells/spreadsheet-editing",
   copyHeaders: "/docs/clipboard-undo/clipboard",
   enableRowDelete: "/docs/rows-pages-menus/row-operations",
   enableRowSelection: "/docs/rows-pages-menus/row-markers",

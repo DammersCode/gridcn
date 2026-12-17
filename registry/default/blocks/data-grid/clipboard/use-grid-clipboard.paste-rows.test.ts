@@ -41,6 +41,28 @@ describe("paste past the last row", () => {
     expect(changes[0]!.ops.map((op) => op.type)).toEqual(["insert", "insert", "update"]);
   });
 
+  it("turns a full last page with a paste into the spare row, so the next paste overwrites no older row", () => {
+    const pages: number[] = [];
+    const { store } = setup({ spareRow: true, defaultPageSize: 3, onPageChange: (page: number) => pages.push(page) });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    expect(pages).toEqual([2]);
+    expect(store.getState()).toMatchObject({ page: 2, activeCell: { row: 0, col: 0 } });
+    expect(store.getState().selection.current?.range).toMatchObject({ x: 0, y: 0, width: 1, height: 2 });
+    pasteText(store.getState(), store.getState().actions, "v\nw", undefined, store);
+    expect(store.getState().data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "a2", "v", "w"]);
+  });
+
+  it("selects inside the page after a paste into the spare row that is taller than a page", () => {
+    const { store } = setup({ spareRow: true, defaultPageSize: 3 });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "p\nq\nr\ns\nt", undefined, store);
+    const s = store.getState();
+    expect(s.data).toHaveLength(8);
+    expect(s).toMatchObject({ page: 2, activeCell: { row: 0, col: 0 } });
+    expect(s.selection.current?.range).toEqual({ x: 0, y: 0, width: 1, height: 3 });
+  });
+
   it("undoes the whole paste from the inverted change", () => {
     const { store, changes } = setup();
     store.getState().actions.selectCellAt({ col: 0, row: 2 });
@@ -196,5 +218,44 @@ describe("paste past the last row", () => {
     await later();
     expect(store.getState().data).toHaveLength(4);
     expect(changes).toHaveLength(0);
+  });
+});
+
+describe("paste into the spare row", () => {
+  it("adds the rows through createRow without enablePasteNewRows, as one change", () => {
+    const { store, changes, created } = setup({ spareRow: true, enablePasteNewRows: false });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "x\t1\ny\t2", undefined, store);
+    const s = store.getState();
+    expect(s.data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "a2", "x", "y"]);
+    expect(created).toEqual([{ index: 3, source: "paste" }, { index: 4, source: "paste" }]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.ops.map((op) => op.type)).toEqual(["insert", "insert"]);
+  });
+
+  it("follows the spare row and its column when a row and a column arrive during processPaste", async () => {
+    let answer: (cells: string[][]) => void = () => {};
+    const { store } = setup({ spareRow: true, processPaste: () => new Promise<string[][]>((resolve) => (answer = resolve)) });
+    store.getState().actions.selectCellAt({ col: 1, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "x", undefined, store);
+    store.getState().actions.insertRowsAt(2, 1, "below");
+    store.getState().actions.setColumnOrder("b", "a", "before");
+    answer([["x"]]);
+    await Promise.resolve();
+    await Promise.resolve();
+    const data = store.getState().data as Row[];
+    expect(data).toHaveLength(5);
+    expect(data[3]).toMatchObject({ a: "", b: "" });
+    expect(data[4]).toMatchObject({ a: "", b: "x" });
+  });
+
+  it("keeps the new rows last under a sort and a filter until the view changes", () => {
+    const { store } = setup({ spareRow: true, sortState: [{ columnId: "a", direction: "desc" }], filterState: [{ columnId: "a", operator: "contains", value: "a" }] });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "b9\nb8", undefined, store);
+    const s = store.getState();
+    expect(s.viewIndex.map((i) => (s.data[i] as Row).a)).toEqual(["a2", "a1", "a0", "b9", "b8"]);
+    expect(s.viewStale).toBe(true);
+    expect(s.selection.current?.range).toMatchObject({ x: 0, y: 3, width: 1, height: 2 });
   });
 });

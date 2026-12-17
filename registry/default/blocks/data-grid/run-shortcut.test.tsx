@@ -14,7 +14,7 @@ function mount(props: Record<string, unknown> = {}) {
   const ref = createRef<DataGridApi<Row>>();
   const onDataChange = vi.fn();
   render(
-    <DataGridProvider ref={ref} data={rows} columns={columns} getRowId={(row) => row.id} onDataChange={onDataChange} {...props}>
+    <DataGridProvider enableRowDelete ref={ref} data={rows} columns={columns} getRowId={(row) => row.id} onDataChange={onDataChange} {...props}>
       <DataGridRoot />
     </DataGridProvider>,
   );
@@ -98,7 +98,7 @@ describe("column move and resize actions", () => {
   function mountWide(props: Record<string, unknown> = {}) {
     const ref = createRef<DataGridApi<Wide>>();
     render(
-      <DataGridProvider ref={ref} data={[{ id: "r", a: "1", b: "2", c: "3" }]} columns={wideColumns} getRowId={(row) => row.id} {...props}>
+      <DataGridProvider enableRowDelete ref={ref} data={[{ id: "r", a: "1", b: "2", c: "3" }]} columns={wideColumns} getRowId={(row) => row.id} {...props}>
         <DataGridRoot />
       </DataGridProvider>,
     );

@@ -19,6 +19,7 @@ import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
 import { fromInteractiveContent } from "./interaction/event-ownership";
+import { ColumnRenameInput, useColumnRename } from "./columns/column-rename";
 import type { CellType } from "./types";
 
 type HeaderButtonContext = { hasHeaderMenu: boolean; hasHeaderFilter: boolean; cellTypes: Record<string, CellType> };
@@ -92,6 +93,8 @@ export type DataGridHeaderCellProps = {
   onSort: (columnId: string, options: { additive: boolean }) => void;
   /** Optional per-column header menu slot (root `renderHeaderMenu` prop) — renders a ghost chevron trigger when provided. */
   renderHeaderMenu?: HeaderMenuRenderer | undefined;
+  /** Keeps the menu trigger visible without hover or focus. */
+  alwaysShowHeaderMenu?: boolean | undefined;
   /** Optional per-column header filter slot (root `renderHeaderFilter` prop) — rendered for columns that offer a set filter. */
   renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Replaces the cell's contents; see {@link HeaderCellRenderer}. */
@@ -123,6 +126,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
     onSelect,
     onSort,
     renderHeaderMenu,
+    alwaysShowHeaderMenu = false,
     renderHeaderFilter,
     renderHeaderCell,
   } = props;
@@ -169,14 +173,14 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
     [onSelect, index, reorder, column.id],
   );
 
-  const handleClick = useCallback(
-    (event: ReactMouseEvent<HTMLElement>) => {
-      if (fromPopup(event) || fromInteractiveContent(event)) return;
-      if (headerClickBehavior !== "sort" || column.sortable === false) return;
-      onSort(column.id, { additive: event.shiftKey });
-    },
-    [headerClickBehavior, column.sortable, onSort, column.id],
-  );
+  const rename = useColumnRename(column, !isPivotColumn(column));
+  const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (fromPopup(event) || fromInteractiveContent(event)) return;
+    if (headerClickBehavior !== "sort" || column.sortable === false) return;
+    const additive = event.shiftKey;
+    const sort = () => onSort(column.id, { additive });
+    if (!rename.holdTitleClick(event, sort)) sort();
+  };
 
   const unnamedNodeHeader = typeof column.header !== "string" && column.headerText === undefined && !columnHeaderText(column);
   useEffect(() => {
@@ -185,7 +189,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
   const sorted = sortState.some((sort) => sort.columnId === column.id);
   const defaultContent = (
     <>
-      {typeof column.header === "string" ? <span className="truncate">{column.header}</span> : column.header}
+      {rename.renaming ? <ColumnRenameInput column={column} /> : typeof column.header === "string" ? <span {...(rename.canRename && { [GRID_ATTR.headerTitle]: "" })} className="truncate">{column.header}</span> : column.header}
       {column.sortIndicator !== false && <DataGridSortIndicator columnId={column.id} sortState={sortState} />}
       {showHeaderFilter && renderHeaderFilter && (
         <span
@@ -222,7 +226,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
               data-grid-header-menu-trigger=""
               tabIndex={viewIsEmpty && !showHeaderFilter ? 0 : -1}
               aria-label={labels.contextMenu.columnMenuAriaLabel(headerLabelText(column))}
-              className={cn("shrink-0 rounded-md p-0.5 text-muted-foreground opacity-0 outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-ring/50 hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100 pointer-coarse:p-1.5 pointer-coarse:opacity-100", !showHeaderFilter && "ms-auto")}
+              className={cn("shrink-0 rounded-md p-0.5 text-muted-foreground opacity-0 outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-ring/50 hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100 pointer-coarse:p-1.5 pointer-coarse:opacity-100", alwaysShowHeaderMenu && "opacity-100", !showHeaderFilter && "ms-auto")}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >
@@ -257,9 +261,9 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
       style={style}
       onPointerDown={handleLabelPointerDown}
       onClick={handleClick}
-      onDoubleClick={(event) => event.stopPropagation()}
+      onDoubleClick={rename.onDoubleClick}
     >
-      {renderHeaderCell ? renderHeaderCell({ column, index, width, headerClickBehavior, sortState }, defaultContent) : defaultContent}
+      {renderHeaderCell && !rename.renaming ? renderHeaderCell({ column, index, width, headerClickBehavior, sortState }, defaultContent) : defaultContent}
       {columnResizable && (
         <div
           data-grid-resize-handle=""

@@ -1,14 +1,17 @@
 import type { ViewCoord } from "../types";
 import { getCellValue } from "../columns/column-helpers";
 import { resolveEditTarget, writableEditTarget } from "./commit";
-import { editEndOf, editRejectedOf, emitAfterWrites, emitFromListener, resolveRefOrWarn, type DataWriteActions } from "./data-write";
+import { editEndOf, editCellOf, emitAfterWrites, emitFromListener, resolveRefOrWarn, type DataWriteActions } from "./data-write";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
+import { startSpareEdit } from "./spare-row";
+import { isSpareRow } from "./spare-row-view";
 
 type EditActions = Pick<DataGridActions, "startEditing" | "startEditingAt" | "cancelEditing">;
 
 /** The actions that open and cancel the cell editor. */
-export function createEditActions({ set, get, dataWrite, gates, edits }: StoreKit): EditActions {
+export function createEditActions(kit: StoreKit): EditActions {
+  const { set, get, dataWrite, gates, edits } = kit;
   return {
     startEditing(ref, initialText) {
       const coord = resolveRefOrWarn(dataWrite, get(), ref);
@@ -16,6 +19,7 @@ export function createEditActions({ set, get, dataWrite, gates, edits }: StoreKi
     },
     startEditingAt(coord, initialText) {
       const s = get();
+      if (isSpareRow(s, coord.row)) return startSpareEdit(kit, coord, initialText);
       const target = writableEditTarget(s, coord);
       if (!target || target.cellType.activate) return;
       const ref = { rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id };
@@ -25,11 +29,11 @@ export function createEditActions({ set, get, dataWrite, gates, edits }: StoreKi
       const s = get();
       if (edits.slot.run) gates.abortRun(edits.slot.run, "cancelled");
       if (!s.editing) {
-        set({ editingError: null });
+        set({ editingError: null, spareDraft: null });
         return;
       }
       const editing = s.editing;
-      edits.endSession(editing, () => set({ editing: null, editingError: null }));
+      edits.endSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
       emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
     },
   };
@@ -43,11 +47,11 @@ const commitActivation = ({ dataWrite }: StoreKit, writes: () => DataWriteAction
   if (!fresh) return;
   const value = getCellValue<unknown, typeof fresh.column>(fresh.row, fresh.column);
   const committed = writes()._commitActivation(at, activate(value, fresh.column.options));
-  const { onEditEnd, onEditRejected } = now;
-  if (!onEditEnd && !onEditRejected) return;
+  const { onEditStart, onEditEnd, onEditRejected } = now;
+  if (!onEditStart && !onEditEnd && !onEditRejected) return;
   const cell = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
   const report = (result: boolean | null) => {
-    if (result === true) emitAfterWrites(dataWrite, ["onEditEnd", () => onEditEnd?.({ ...cell, result: "commit" })]);
+    if (result === true) emitAfterWrites(dataWrite, ["onEditStart", () => onEditStart?.(cell)], ["onEditEnd", () => onEditEnd?.({ ...cell, result: "commit" })]);
     else if (result === false) emitAfterWrites(dataWrite, ["onEditRejected", () => onEditRejected?.(cell)]);
   };
   if (committed instanceof Promise) void committed.then(report);
@@ -62,6 +66,11 @@ export function createEditInternals(kit: StoreKit, writes: () => DataWriteAction
   return {
     _activateCellAt(coord) {
       const s = get();
+      if (isSpareRow(s, coord.row)) {
+        const activate = s.cellTypes[s.visibleColumns[coord.col]?.type ?? "text"]?.activate;
+        if (activate) startSpareEdit(kit, coord, undefined, commitActivation(kit, writes, activate));
+        return;
+      }
       const target = writableEditTarget(s, coord);
       const activate = target?.cellType.activate;
       if (!target || !activate) return;
@@ -73,15 +82,21 @@ export function createEditInternals(kit: StoreKit, writes: () => DataWriteAction
       if (!s.editing) return;
       const editing = s.editing;
       set({ editingError: message, editingRejectionCount: s.editingRejectionCount + 1 });
-      emitAfterWrites(dataWrite, ["onEditRejected", () => s.onEditRejected?.(editRejectedOf(editing))]);
+      emitAfterWrites(dataWrite, ["onEditRejected", () => s.onEditRejected?.(editCellOf(editing))]);
     },
     _subscribeEditEnd() {
-      return api.subscribe((state, prev) => {
+      const unsubscribe = api.subscribe((state, prev) => {
         const ended = prev.editing;
         const onEditEnd = state.onEditEnd;
         if (ended === null || state.editing !== null || edits.isSelfReported(ended) || !onEditEnd) return;
         emitFromListener("onEditEnd", () => onEditEnd(editEndOf(ended, "cancel")));
       });
+      return () => {
+        // an app that counts starts must see the end of an edit the unmount drops
+        const s = get();
+        if (s.editing && s.onEditStart) s.actions.cancelEditing();
+        unsubscribe();
+      };
     },
   };
 }

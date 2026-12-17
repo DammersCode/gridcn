@@ -1,6 +1,6 @@
 import { canonicalLocale, mergeLabelLayers, type DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
-export type { DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+export type { DataGridCommentsLabels };
 
 const by = (name: string): string => (name ? ` by ${name}` : "");
 const openHint = (chord: string): string => (chord ? ` Press ${chord} to open.` : "");

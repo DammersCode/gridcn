@@ -1,0 +1,186 @@
+import type { ViewCoord } from "../types";
+import type { ValidateResult } from "../validation/validate-cell";
+import { isThenable } from "./async-gate";
+import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
+import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
+import { holdInSlot, supersede, type GateRun } from "./gate-signal";
+import { editEndOf, editCellOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { forgetDeferredRows } from "./deferred-rows";
+import { viewReordersRows } from "./follow-active-row";
+import type { StoreKit } from "./store-kit";
+import type { DataGridStoreState } from "./types";
+import { reportCallbackError } from "./write-ack";
+import { columnRefusal, gestureRefusal } from "./write-refusal";
+import { editsSpareDraft, isSpareRow, spareRowShown } from "./spare-row-view";
+
+/** `s` with the draft as its last data and view row, so the edit and the commit resolve view row N to it. */
+export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
+  return s.spareDraft ? withAppendedRows(s, [s.spareDraft.row]) : s;
+}
+
+/** The rows a fill or paste into the spare row adds: one `createRow` call each with `source`, results or promises of them; `null` when one threw. */
+export function createSpareRows(s: DataGridStoreState, count: number, source: "fill" | "paste", run: GateRun): unknown[] | null {
+  const createRow = s.createRow;
+  if (!createRow) return null;
+  const last = s.data.length - 1;
+  return startCreatedRows(createRow, s.data.length, count, { signal: run.signal, anchorRowId: last < 0 ? null : s.getRowId(s.data[last], last), position: "below", parentId: null, source }, run);
+}
+
+// The start an async `createRow` holds up, so the keys typed meanwhile join it.
+const pendingStarts = new WeakMap<GateRun, { columnId: string; text: string | undefined }>();
+
+/** Starts an edit on the spare row: `createRow` makes the draft, then the editor opens on it, or `activate` commits an `activate` cell type. */
+export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: ViewCoord, initialText: string | undefined, activate?: (now: DataGridStoreState, at: ViewCoord) => void): void {
+  const s = get();
+  const column = s.visibleColumns[coord.col];
+  const createRow = s.createRow;
+  if (!column || !createRow || !isSpareRow(s, coord.row)) return;
+  if (Boolean(s.cellTypes[column.type ?? "text"]?.activate) !== (activate !== undefined)) return;
+  const held = edits.slot.run;
+  const waiting = held && !held.aborted ? pendingStarts.get(held) : undefined;
+  if (waiting?.columnId === column.id) {
+    if (initialText !== undefined) waiting.text = (waiting.text ?? "") + initialText;
+    return;
+  }
+  supersede(gates, edits.slot);
+  const last = s.data.length - 1;
+  const lastRow = s.data[last];
+  const start = { columnId: column.id, text: initialText };
+  const onCell = (now: DataGridStoreState, cell: ViewCoord | null): boolean => cell !== null && isSpareRow(now, cell.row) && now.visibleColumns[cell.col]?.id === column.id;
+  const run = gates.begin("createRow", (now) => !spareRowShown(now) || (now.activeCell !== s.activeCell && !onCell(now, now.activeCell)));
+  const open = (row: unknown): void => {
+    const now = get();
+    const at = { row: now.viewIndex.length, col: now.visibleColumns.findIndex((c) => c.id === column.id) };
+    if (row == null || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
+    const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
+    const draft = { row, rowId: ref.rowId };
+    // an open edit on the old draft would stay behind without it
+    if (now.editing && editsSpareDraft(now, now.editing)) now.actions.cancelEditing();
+    set({ spareDraft: draft });
+    const dropped = (): void => {
+      if (get().spareDraft === draft) set({ spareDraft: null });
+    };
+    edits.ask(get(), { coord: at, ref, activation: activate !== undefined, dropped }, activate ?? ((fresh, cell) => edits.openEditor(fresh, cell, ref, start.text)));
+  };
+  let created: unknown;
+  try {
+    created = createRow(s.data.length, { signal: run.signal, anchorRowId: lastRow === undefined ? null : s.getRowId(lastRow, last), position: "below", parentId: null, source: "spare" });
+  } catch (error) {
+    run.cancel();
+    reportCallbackError("createRow threw, so the edit does not start:", error);
+    return;
+  }
+  if (!isThenable(created)) return open(created);
+  pendingStarts.set(run, start);
+  const finish = holdInSlot(gates, edits.slot, run);
+  Promise.resolve(created)
+    .then((row) => {
+      if (finish()) open(row);
+    })
+    .catch((error: unknown) => {
+      if (finish()) reportCallbackError("createRow rejected, so the edit does not start:", error);
+    });
+}
+
+/** The view after rows were added at the spare row: they stay last until the next sort or filter; with pages the view is rebuilt. */
+export function viewWithNewLastRows(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
+  if (s.pageSize !== null) return rebuildRowOpView(s, nextData);
+  const viewIndex = s.viewIndex.concat(Array.from({ length: nextData.length - s.data.length }, (_, i) => s.data.length + i));
+  return {
+    viewIndex,
+    ...(viewReordersRows(s) && !s.viewStale ? { viewStale: true } : {}),
+    ...(s.searchText.trim() === "" ? {} : computeSearchMatches(s, { data: nextData, viewIndex })),
+  };
+}
+
+/** The page to turn to when rows are added after a full last page and the cursor goes on them; `null` when the page stays. */
+export function turnedPage(s: DataGridStoreState, cursorRow: number): number | null {
+  if (s.pageSize === null || s.viewIndex.length !== s.pageSize || cursorRow < s.viewIndex.length || viewReordersRows({ ...s, pageSize: null })) return null;
+  return lastPageOf(s.data.length + 1, s.pageSize);
+}
+
+type CommitOptions = { verdict?: ValidateResult | undefined; untouched?: boolean | undefined };
+type CommitWrite = Extract<ReturnType<typeof computeCommit>, { change: unknown }>;
+
+/** Writes the draft as one change whose `insert` carries the committed value, then `land`s the patch with the cursor at `cursor`. */
+function insertSpareRow(env: WriteEnv, s: DataGridStoreState, result: CommitWrite, cursor: ViewCoord, land: (patch: Partial<DataGridStoreState>) => void): void {
+  const { ctx } = env;
+  const { nextData, ops } = foldAppendedRows(withSpareDraft(s), 1, { nextData: result.data, ops: result.change.ops });
+  const change = { ...result.change, ops };
+  ctx.rowIndexCache.invalidate();
+  forgetDeferredRows(ctx);
+  ctx.lastEmittedData = nextData;
+  const turned = turnedPage(s, cursor.row);
+  const page = turned !== null && !s.pageControlled ? { page: turned } : {};
+  const view = { ...viewWithNewLastRows({ ...s, ...page }, nextData), ...page };
+  const cursorRow = "page" in page ? cursor.row - s.viewIndex.length : cursor.row;
+  const cellErrors = env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(ops));
+  const activeCell = { row: clampIndex(cursorRow, view.viewIndex.length), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length - 1)) };
+  writeThenEmit(ctx, s, { next: nextData, change }, () =>
+    land({
+      data: nextData,
+      rowIdentityVersion: s.rowIdentityVersion + 1,
+      spareDraft: null,
+      cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
+      ...view,
+      activeCell,
+      selection: selectCellOf({ ...s, ...view }, activeCell),
+    }),
+  );
+  if (turned !== null) emitAfterWrites(ctx, ["onPageChange", () => s.onPageChange?.(turned)]);
+}
+
+/** Commits an `activate` result on the spare row as one `insert`: `true` wrote, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
+export function commitSpareActivation(env: WriteEnv, coord: ViewCoord, value: unknown, verdict?: ValidateResult): boolean | null | Promise<boolean | null> {
+  const { get, set } = env;
+  const s = get();
+  const draft = s.spareDraft;
+  const column = s.visibleColumns[coord.col];
+  if (!draft || !column || gestureRefusal(s) || !isSpareRow(s, coord.row)) return null;
+  const result = computeCommit(withSpareDraft(s), coord, value, verdict);
+  const ref = { rowId: draft.rowId, columnId: column.id };
+  if ("pending" in result) return env.verdicts.holdCell(ref, result.pending, (settled) => (get().spareDraft === draft ? commitSpareActivation(env, coord, value, settled) : null));
+  if ("error" in result) {
+    set({ spareDraft: null });
+    env.emitBulkRejections("edit", [{ ...ref, viewRowIndex: coord.row, value, message: result.error }]);
+    return false;
+  }
+  if ("noop" in result) {
+    set({ spareDraft: null });
+    return null;
+  }
+  // the cursor stays on the cell it toggled, now the new last row
+  insertSpareRow(env, s, result, coord, set);
+  return true;
+}
+
+/** Commits the edit of the spare row: one change whose one `insert` in `ops` carries the typed value. An empty or unchanged value drops the draft. */
+export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: number; dy: number } | undefined, { verdict, untouched = false }: CommitOptions = {}): void {
+  const { get, set, ctx, endEditSession } = env;
+  const s = get();
+  const editing = s.editing;
+  if (!editing || !s.spareDraft || gestureRefusal(s)) return;
+  const cellType = s.cellTypes[s.visibleColumns[editing.coord.col]?.type ?? "text"];
+  const result: ReturnType<typeof computeCommit> = untouched || cellType?.isEmpty(value) ? { noop: true } : computeCommit(withSpareDraft(s), editing.coord, value, verdict);
+  if ("pending" in result) {
+    void env.verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitSpareEdit(env, value, movement, { verdict: settled }));
+    return;
+  }
+  if ("error" in result) {
+    set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
+    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editCellOf(editing))]);
+    return;
+  }
+  if ("noop" in result) {
+    endEditSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
+    return;
+  }
+  const clicked = s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col) ? s.activeCell : null;
+  // the new spare row sits one row further down
+  const cursor = clicked ?? { row: editing.coord.row + (movement?.dy ?? 0), col: editing.coord.col + (movement?.dx ?? 0) };
+  insertSpareRow(env, s, result, cursor, (patch) => {
+    endEditSession(editing, () => set({ ...patch, editing: null, editingError: null }));
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+  });
+}

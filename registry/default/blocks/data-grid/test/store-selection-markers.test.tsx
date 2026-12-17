@@ -216,11 +216,11 @@ describe("rowMarkers config", () => {
 });
 
 describe("selection config defaults and gating", () => {
-  it("defaults every enable flag to true and checkedRowsLifetime to until-click", () => {
+  it("defaults every enable flag but enableRowDelete to true and checkedRowsLifetime to until-click", () => {
     const { result } = renderHook(() => useDataGridSelectionConfig(), { wrapper: makeWrapper() });
     expect(result.current).toEqual({
       enableRowSelection: true,
-      enableRowDelete: true,
+      enableRowDelete: false,
       enableColumnSelection: true,
       enableRangeSelection: true,
       enableMultiRange: true,

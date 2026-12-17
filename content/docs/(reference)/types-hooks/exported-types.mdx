@@ -14,9 +14,9 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 | --- | --- | --- |
 | `CellRef` | `{ rowId, columnId }` | The stable identity of a cell. A sort, filter, or reorder keeps it. Cell actions such as `selectCell` take a `CellRef`. Each has an `*At` variant that takes a `ViewCoord`. A ref whose row or column is not in the view does nothing, and development mode warns once. |
 | `ViewCoord` | `{ col, row }` | A cell position in view index: the sorted, filtered rows and the visible columns, without the marker column. When the view changes, the position moves. Store a `CellRef` instead. |
-| `ViewCellRef` | `CellRef & { viewRowIndex, viewColumnIndex }` | A `CellRef` plus the view position of the cell at the time of the event. `onActiveCellChange`, `onBeforeEditStart`, `onEditEnd`, and `onEditRejected` deliver it. |
+| `ViewCellRef` | `CellRef & { viewRowIndex, viewColumnIndex }` | A `CellRef` plus the view position of the cell at the time of the event. `onActiveCellChange`, `onBeforeEditStart`, `onEditStart`, `onEditEnd`, and `onEditRejected` deliver it. |
 | `GridRect` | `{ x, y, width, height }` | A rectangle of cells. It covers the columns `x` to `x + width - 1` and the rows `y` to `y + height - 1`. |
-| `ViewIndex` | A branded `number` | A row position in the current view. `viewIndex(index)` and `viewIndexes(list)` mark a number as a view row position. The `At` actions also take plain numbers. A number passed to an id action warns in development and does nothing. |
+| `ViewIndex` | A branded `number` | A row position in the current view. `viewIndex(index)` and `viewIndexes(list)` brand numbers. The `At` actions also take plain numbers. A number passed to an id action warns in development and does nothing. |
 | `CellErrorTarget` | `{ rowId, columnId }` | A cell that `clearCellErrors` names. |
 | `CellErrorEntry` | `CellErrorTarget & { message }` | A cell and its error message for `setCellErrors`. |
 | `AccessorKeyOf<TData>` | `keyof TData & string` | The keys an `accessorKey` takes. It is `string` when the row type is `unknown`. |
@@ -62,7 +62,7 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `GateName` | A union of the gate names | `processPaste`, `processCellFromClipboard`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`, `import`, `mapColumn`, `processReplace`, `validate`, `processFill`, and `resolveTexts`. |
+| `GateName` | A union of the gate names | `processPaste`, `processCellFromClipboard`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`, `import`, `mapColumn`, `processReplace`, `validate`, `processFill`, `resolveTexts`, `onBeforeDeleteColumns`, `columnAction`. |
 | `GateContext` | `{ signal }` | The argument of an async gate. `signal` aborts when the grid stops waiting. |
 | `GateAbortReason` | `"timeout" \| "changed" \| "superseded" \| "cancelled" \| "reset"` | Why the grid stopped waiting for an async gate: the `reason` of `onGateAborted`. |
 | `RowActionSkipReason` | A union of the skip reasons | Why a row action did nothing: `readOnly`, `unloaded-rows`, `server-held`, `no-factory`, `gate-declined`, `gate-threw`, `nothing-to-do`, `view-ordered`, `group-row`, `server-groups`, `disabled`, `all-matching`, or `hidden-rows-only`. |

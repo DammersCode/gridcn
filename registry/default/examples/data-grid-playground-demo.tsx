@@ -318,6 +318,7 @@ function VirtualizedGrid({ controls }: { controls: PlaygroundControls }): ReactN
       plugins={plugins}
       rowMarkers={controls.rowMarkers}
       headerClickBehavior={controls.headerClickBehavior}
+      enableRowDelete
       readOnly={controls.readOnly}
     >
       <StreamingFeed enabled={controls.streaming} reorder={controls.streamingReorder} rowIds={rowIds} />
@@ -365,6 +366,7 @@ function PaginatedGrid({ controls }: { controls: PlaygroundControls }): ReactNod
         plugins={plugins}
         rowMarkers={controls.rowMarkers}
         headerClickBehavior={controls.headerClickBehavior}
+        enableRowDelete
         readOnly={controls.readOnly}
       >
         <StreamingFeed enabled={controls.streaming} reorder={controls.streamingReorder} rowIds={rowIds} />

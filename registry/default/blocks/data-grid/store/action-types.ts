@@ -179,6 +179,11 @@ export type DataGridActions<TData = unknown> = {
    */
   setColumnHidden(id: string, hidden: boolean): void;
   /**
+   * Scrolls to a column and opens the inline rename of its title. Call it inside `columnActions.insert` to name a new column at once: for a column that `columns` does not hold yet, it waits up
+   * to 5 seconds, and a newer call replaces it. No-op without `columnActions.rename`, on a read-only grid, under a pivot, and for a hidden column.
+   */
+  startColumnRename(columnId: string): void;
+  /**
    * Applies a partial column layout as ONE commit (the imperative twin of the `columnLayout`
    * prop): each given part (`widths`, `order`, `pins`, `hidden`) replaces that part, omitted
    * parts keep the current value. Normalized like `columnLayout` (unknown ids dropped, missing

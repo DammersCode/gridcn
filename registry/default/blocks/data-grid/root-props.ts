@@ -10,6 +10,9 @@ export type EmptyStateReason = "no-data" | "filtered";
 /** Function form of {@link DataGridRootProps.emptyState} — receives why the view is empty. */
 export type EmptyStateRenderer = (ctx: { reason: EmptyStateReason }) => ReactNode;
 
+/** Function form of {@link DataGridRootProps.renderHeaderEnd}. `addColumn` is set when `columnActions.insert` exists and the grid is not `readOnly`; it adds a column after the last one; `label` is `labels.headerEnd.addColumn`, the name for such a button. */
+export type HeaderEndRenderer = (ctx: { addColumn?: (() => void) | undefined; label: string }) => ReactNode;
+
 /** Which built-in loading presentation the slot is replacing: the skeleton (zero rows in view) or the header bar (rows present). */
 export type LoadingStateReason = "no-data" | "rows-present";
 
@@ -33,6 +36,10 @@ export type DataGridRootProps<TData = unknown> = {
   rowHeight?: number | undefined;
   /** Marker track width (px); overrides the width of the `rowMarkers` mode. Ignored with `rowMarkers="none"`. */
   markerWidth?: number | undefined;
+  /** Content of one track after the last column, such as an "Add column" button. The track has no cells in the body and is not a column. */
+  renderHeaderEnd?: HeaderEndRenderer | undefined;
+  /** Width (px) of the `renderHeaderEnd` track; default 36. */
+  headerEndWidth?: number | undefined;
   /** Row-height preset: compact 28 / default 36 / comfortable 44. Ignored when `rowHeight` is set. */
   density?: DensityMode | undefined;
   /** Sticky header track height (px) of one header row. Default follows `density`: 32, 36, or 40; a value that is not a finite number >= 1 takes it too. */
@@ -100,6 +107,8 @@ export type DataGridRootProps<TData = unknown> = {
    * intended renderer, reusing the same items as the header right-click menu.
    */
   renderHeaderMenu?: HeaderMenuRenderer | undefined;
+  /** Shows the `renderHeaderMenu` triggers at all times, not only on hover, focus, or a touch device. Default `false`. */
+  alwaysShowHeaderMenu?: boolean | undefined;
   /**
    * Per-column header filter slot: rendered inline-end in each header cell, only for columns that offer a
    * set filter (`isAnyOf` or `isNoneOf`) and are not `filterable: false`. The toolbar add-on's
@@ -140,6 +149,8 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "aria-labelledby",
   "rowHeight",
   "markerWidth",
+  "renderHeaderEnd",
+  "headerEndWidth",
   "density",
   "headerHeight",
   "columnOverscan",
@@ -152,6 +163,7 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "onRetry",
   "errorState",
   "renderHeaderMenu",
+  "alwaysShowHeaderMenu",
   "renderHeaderFilter",
   "renderMarker",
   "renderMarkerHeader",

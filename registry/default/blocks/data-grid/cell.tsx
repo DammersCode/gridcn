@@ -193,7 +193,7 @@ function cellStyleOf(cell: { pinned: CellColumn["pin"]; viewColumnIndex: number;
  * unless the editor owns focus. errorMessage re-triggers because the tooltip mount remounts the cell div, dropping DOM focus.
  * Returns the editor's focus handler.
  */
-function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActive: boolean; isEditing: boolean; errorMessage: string | null }) {
+export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActive: boolean; isEditing: boolean; errorMessage: string | null }) {
   const { isActive, isEditing, errorMessage } = cell;
   const focusLeftGridRef = useRef(false);
   // Safari does not focus a pressed button or link, so its press moves the focus to no element

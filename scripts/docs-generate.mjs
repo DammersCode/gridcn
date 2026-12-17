@@ -675,6 +675,7 @@ const ACTION_PURPOSE = {
   canSetColumnOrder: "Returns the result that `setColumnOrder` returns for the same arguments, without the move.",
   setColumnPin: "Pins a column to `\"start\"` or `\"end\"`, or unpins it with `null`.",
   setColumnHidden: "Shows or hides a column.",
+  startColumnRename: "Scrolls to a column and opens the inline rename of its title. Needs `columnActions.rename`.",
   setColumnLayout: "Applies a partial `ColumnLayout` as one commit. Omitted parts keep their value.",
   toggleSort: "Steps the sort of a column to the next direction or to no sort, as a header click does. `{ additive: true }` keeps the other sorts.",
   setSortState: "Replaces the active sorts.",

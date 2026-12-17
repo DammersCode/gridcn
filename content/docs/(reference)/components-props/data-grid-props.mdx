@@ -17,7 +17,7 @@ aliases: ["getrowid", "row id", "props"]
 | Server data | `sortMode`, `filterMode`, `totalRowCount` | [Load server rows](/docs/server-path/load-server-rows) |
 | Selection | `selection`, `defaultSelection`, `onSelectionChange`, `checkedRowsLifetime`, `rowMarkers` | [Pointer selection](/docs/selection-shortcuts/pointer-selection), [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | Column layout | `columnLayout`, `columnGroups`, `autosizeOnMount` | [Column visibility](/docs/columns/column-visibility) |
-| Editing | `validateRow`, `onBeforeEditStart`, `onEditEnd`, `onEditRejected` | [Validation](/docs/editing-cells/validation) |
+| Editing | `validateRow`, `onBeforeEditStart`, `onEditStart`, `onEditEnd`, `onEditRejected` | [Validation](/docs/editing-cells/validation) |
 | Clipboard | `processCellForClipboard`, `processPaste` | [Clipboard](/docs/clipboard-undo/clipboard) |
 | Keys | `keymap`, `commands`, `onCellKeyDown` | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping), [Veto grid keys](/docs/selection-shortcuts/veto-grid-keys) |
 | Groups and pivot | `groupBy`, `expanded`, `pivot` | [Row grouping](/docs/rows-pages-menus/row-grouping), [Pivot](/docs/rows-pages-menus/pivot) |
@@ -91,7 +91,10 @@ These props set the look and the states of the grid. When you compose the parts 
 | `onRetry` | `() => void` | none | Runs on a press of the Retry button. |
 | `errorState` | `ReactNode \| (ctx) => ReactNode` | none | Replaces the built-in error state. A function receives `{ error, retry }`. |
 | `renderHeaderMenu` | `HeaderMenuRenderer` | none | Renders a menu trigger in each header cell. |
+| `alwaysShowHeaderMenu` | `boolean` | `false` | Shows the `renderHeaderMenu` triggers at all times. With `false`, a trigger shows on hover, on focus, and on a touch device. |
 | `renderHeaderFilter` | `HeaderFilterRenderer` | none | Renders the header filter in each column that offers a set filter (`isAnyOf` or `isNoneOf`) and is not `filterable: false`. |
+| `renderHeaderEnd` | `HeaderEndRenderer` | none | Renders one track after the last column, such as an "Add column" button. A function receives `{ addColumn, label }`. `addColumn` is missing without `columnActions.insert` and while the grid is `readOnly`. See [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#header-end). |
+| `headerEndWidth` | `number` | `36` | Width of the `renderHeaderEnd` track in px. |
 | `renderMarker` | `MarkerCellRenderer` | none | Replaces the content of a row marker cell. A function receives `MarkerCellRenderCtx`. Needs a `rowMarkers` mode other than `"none"`. |
 | `renderMarkerHeader` | `MarkerHeaderRenderer` | none | Replaces the select-all checkbox of the marker header. A function receives `MarkerHeaderRenderCtx`. |
 | `renderGroupLabel` | `(ctx) => ReactNode` | `column: key (count)` | Renders the content of a group row label. |

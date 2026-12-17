@@ -39,19 +39,27 @@ export function keepKnownSorts(sorts: SortSpec[], columns: readonly AnyColumnDef
 
 /** `nodes` without the filter rows of unknown columns, groups included; the array itself when none drops. */
 export function keepKnownFilters(nodes: FilterNode[], columns: readonly AnyColumnDef[]): FilterNode[] {
-  return keepKnown(nodes, new Set(columns.map((c) => c.id)));
+  const known = new Set(columns.map((c) => c.id));
+  return keepFilters(nodes, (id) => known.has(id));
 }
 
-function keepKnown(nodes: FilterNode[], known: ReadonlySet<string>): FilterNode[] {
+/** `sorts` and `filters` without the specs of `removed` columns; the same arrays when none drops. */
+export function dropRemovedColumnSpecs(sorts: SortSpec[], filters: FilterNode[], removed: ReadonlySet<string>): { sorts: SortSpec[]; filters: FilterNode[] } {
+  if (removed.size === 0) return { sorts, filters };
+  const kept = sorts.filter((spec) => !removed.has(spec.columnId));
+  return { sorts: kept.length === sorts.length ? sorts : kept, filters: keepFilters(filters, (id) => !removed.has(id)) };
+}
+
+function keepFilters(nodes: FilterNode[], keep: (columnId: string) => boolean): FilterNode[] {
   let changed = false;
   const kept: FilterNode[] = [];
   for (const node of nodes) {
     if (!("filters" in node)) {
-      if (known.has(node.columnId)) kept.push(node);
+      if (keep(node.columnId)) kept.push(node);
       else changed = true;
       continue;
     }
-    const children = keepKnown(node.filters, known);
+    const children = keepFilters(node.filters, keep);
     if (children === node.filters) kept.push(node);
     else {
       changed = true;

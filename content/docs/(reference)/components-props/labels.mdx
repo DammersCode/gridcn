@@ -16,6 +16,9 @@ aliases: ["localization", "translation keys", "ui text"]
 | `contextMenu` | Cell and header context menu, header dropdown |
 | `keybindings` | Keybindings dialog |
 | `markers` | Row marker column |
+| [`spareRow`](#sparerow) | The placeholder and the name of the spare row |
+| [`headerEnd`](#headerend) | The name of the "Add column" button |
+| [`columnActions`](#columnactions) | The column items of the header menu and the rename box |
 | [`grouping`](#grouping) | Group rows and tree parents: the toggle names, the menu items, and the announcements |
 | [`detail`](#detail) | Detail rows: the toggle names and the name of the detail cell |
 | [`pivot`](#pivot) | Generated column headers, the pivot menu items, and the pivot column in the sort list |
@@ -97,6 +100,24 @@ In the keybindings dialog, a custom command shows its `label`. Without `label` a
 ### markers [#markers]
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridMarkerLabels" />
+
+### spareRow [#sparerow]
+
+The [spare row](/docs/editing-cells/spreadsheet-editing#spare-row) reads these labels. `rowName` is the accessible name of the row.
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels-spreadsheet.ts" name="DataGridSpareRowLabels" />
+
+### headerEnd [#headerend]
+
+`renderHeaderEnd` receives `addColumn` as `label`, the name for an "Add column" button.
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels-spreadsheet.ts" name="DataGridHeaderEndLabels" />
+
+### columnActions [#columnactions]
+
+The [column actions](/docs/editing-cells/spreadsheet-editing#column-actions) read these labels. `delete` receives the number of columns, and `failed` is the message of the `column-action-failed` error.
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels-spreadsheet.ts" name="DataGridColumnActionsLabels" />
 
 ### grouping [#grouping]
 

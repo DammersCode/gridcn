@@ -13,6 +13,7 @@ import type { GridInteractionHandlers } from "./interaction/use-grid-interaction
 import type { GridDirection } from "./virtualization/direction";
 import type { RenderedRows } from "./rows/use-class-name-revision";
 import { at } from "./lib/typed";
+import type { HeaderEndRenderer } from "./root-props";
 
 /** Cumulative left edge (px) of each column's track within the full grid template. */
 function trackLefts(widths: number[]): number[] {
@@ -56,9 +57,9 @@ export type GridColumnLayout = {
 };
 
 /** The template and track edges as CSS that grows each column by its share of the leftover client width. */
-function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: number[]; cap: number }, markerWidth: number, pins: GridColumnLayout["pins"]): { template: string; css: NonNullable<GridColumnLayout["unmeasuredCss"]> } {
+function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: number[]; cap: number }, markerWidth: number, pins: GridColumnLayout["pins"], endWidth: number): { template: string; css: NonNullable<GridColumnLayout["unmeasuredCss"]> } {
   const total = widths.reduce((a, b) => a + b, 0) + markerWidth;
-  const leftover = `max(0px, 100cqi - ${total}px)`;
+  const leftover = `max(0px, 100cqi - ${total + endWidth}px)`;
   const growth = Number.isFinite(cap) ? `min(${cap}px, ${leftover})` : leftover;
   const length = (px: number, share: number) => (share === 0 ? `${px}px` : `calc(${px}px + ${growth} * ${share})`);
   const lefts = trackLefts(widths);
@@ -70,14 +71,14 @@ function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: numbe
   // shares, lefts, and shareLefts have one entry per column
   const tracks = widths.map((width, i) => length(width, at(shares, i)));
   return {
-    template: (markerWidth > 0 ? [`${markerWidth}px`, ...tracks] : tracks).join(" "),
+    template: [...(markerWidth > 0 ? [`${markerWidth}px`] : []), ...tracks, ...(endWidth > 0 ? [`${endWidth}px`] : [])].join(" "),
     css: {
       trackLefts: lefts.map((left, i) => length(left + markerWidth, at(shareLefts, i))),
       trackRights: lefts.map((left, i) => length(left + markerWidth + at(widths, i), at(shareLefts, i) + at(shares, i))),
       pinLefts: pinLefts.map((left, i) => length(left + markerWidth, at(pinShareLefts, i))),
       pinRights: pinRights.map((right, i) => length(right, at(pinShareRights, i))),
       // the shares sum to 1
-      contentWidth: length(total, 1),
+      contentWidth: length(total + endWidth, 1),
     },
   };
 }
@@ -87,8 +88,9 @@ function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: numbe
  * overrides. `availableWidth` is the viewport's clientWidth (excludes the scrollbar) used to
  * distribute `flex` leftover space; 0 on first render/SSR before measurement, where CSS grows the
  * flex columns instead (`unmeasuredCss`), or base widths hold when CSS cannot follow (`flexShares`).
+ * `endWidth` adds the `renderHeaderEnd` track after the last column.
  */
-export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number, cssGrowth = true): GridColumnLayout {
+export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number, cssGrowth = true, endWidth = 0): GridColumnLayout {
   const ids = useMemo(() => columns.map((c) => c.id), [columns]);
   const overrides = useDataGridColumnWidths(ids);
   const rowMarkers = useDataGridRowMarkers();
@@ -99,12 +101,12 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     // Manual resize (a live override) fixes the column and removes it from flex distribution.
     const flexes = columns.map((column, i) => (overrides[i] === undefined ? column.flex : undefined));
     const maxWidths = columns.map(columnMaxWidth);
-    const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth));
+    const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth - endWidth));
     const pins = columns.map((c) => c.pin);
     const lefts = trackLefts(widths).map((l) => l + mWidth);
     const growth = !cssGrowth || availableWidth > 0 ? null : flexShares(baseWidths, flexes, maxWidths);
-    const unmeasured = growth && unmeasuredFlexLayout(widths, growth, mWidth, pins);
-    const dataTemplate = encodeTemplate(widths);
+    const unmeasured = growth && unmeasuredFlexLayout(widths, growth, mWidth, pins, endWidth);
+    const dataTemplate = encodeTemplate(widths) + (endWidth > 0 ? ` ${endWidth}px` : "");
     return {
       template: unmeasured?.template ?? (mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate),
       ...(unmeasured && { unmeasuredCss: unmeasured.css }),
@@ -116,10 +118,10 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
       trackRights: trackRights(widths, lefts),
       widths,
       pins,
-      totalWidth: widths.reduce((a, b) => a + b, 0) + mWidth,
+      totalWidth: widths.reduce((a, b) => a + b, 0) + mWidth + endWidth,
       markerWidth: mWidth,
     };
-  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth]);
+  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth, endWidth]);
 }
 
 /** A visible column paired with its real (unvirtualized) index, used for grid placement + pin var lookup. */
@@ -239,8 +241,11 @@ export type DataGridRootContextValue = {
   direction: GridDirection;
   /** Optional per-column header menu slot (ghost chevron trigger); undefined renders nothing. */
   renderHeaderMenu?: HeaderMenuRenderer | undefined;
+  alwaysShowHeaderMenu: boolean;
   /** Optional per-column header filter slot; undefined renders nothing. */
   renderHeaderFilter?: HeaderFilterRenderer | undefined;
+  /** Content of the track after the last column; undefined adds no track. */
+  renderHeaderEnd?: HeaderEndRenderer | undefined;
   /** Optional custom row-marker cell renderer; undefined renders the built-in number/checkbox. */
   renderMarker?: MarkerCellRenderer | undefined;
   /** Optional custom marker-header renderer; undefined renders the built-in select-all checkbox. Not called when `enableMultiRowSelection` is false. */

@@ -57,6 +57,27 @@ export function completeColumnOrder(columns: readonly AnyColumnDef[], columnOrde
   return repairGroupOrder(completeUngroupedOrder(columns, columnOrder), groups ?? null);
 }
 
+/** `order` without unknown ids, with each def id it lacks placed after its def predecessor. */
+export function withColumnsAtDefPlace(order: readonly string[], columns: readonly AnyColumnDef[]): string[] {
+  const defIds = new Set(columns.map((c) => c.id));
+  const placed = order.filter((id) => defIds.has(id));
+  const seen = new Set(placed);
+  columns.forEach((column, i) => {
+    if (seen.has(column.id)) return;
+    seen.add(column.id);
+    const previous = columns[i - 1];
+    placed.splice(previous ? placed.indexOf(previous.id) + 1 : 0, 0, column.id);
+  });
+  return placed;
+}
+
+/** `ids` without the ids that `columns` lacks; the array itself when none drops. */
+export function keepIds(ids: readonly string[], columns: readonly AnyColumnDef[]): readonly string[] {
+  const known = new Set(columns.map((c) => c.id));
+  const kept = ids.filter((id) => known.has(id));
+  return kept.length === ids.length ? ids : kept;
+}
+
 function completeUngroupedOrder(columns: readonly AnyColumnDef[], columnOrder: readonly string[] | null): string[] {
   const defIds = columns.map((c) => c.id);
   if (!columnOrder) return defIds;

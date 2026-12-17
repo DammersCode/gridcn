@@ -39,6 +39,7 @@ export default function DataGridContextMenuSlotsDemo(): ReactNode {
         <DataGridProvider
           defaultData={rows}
           columns={columns}
+          enableRowDelete
           createRow={createRow}
           duplicateRow={duplicateRow}
         >

@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { viewIndex, viewIndexes, type ViewCoord, type GridSelection, type CellType, type GridAction, type GridCommandCtx, type Keymap } from "../types";
-import type { RowActionName } from "../store/types";
+import type { AnyColumnDef, RowActionName } from "../store/types";
 import { getCellValue } from "../columns/column-helpers";
 import { safeHref } from "../cell-types/safe-href";
 import { getFocusCell, type DataGridActions, type DataGridStoreState } from "../store";
@@ -28,6 +28,7 @@ import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
+import { isSpareRow } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -358,6 +359,16 @@ function moveCheckedRows(d: Dispatch, action: "moveRowsUp" | "moveRowsDown"): vo
   if (moved && active) d.scrollCellIntoView(active);
 }
 
+/** Whether the columns in both lists changed places, so a column that only hides or joins is no move. */
+function reordered(prev: readonly AnyColumnDef[], next: readonly AnyColumnDef[]): boolean {
+  const before = new Set(prev.map((column) => column.id));
+  const after = new Set(next.map((column) => column.id));
+  const kept = next.filter((column) => before.has(column.id));
+  return prev.filter((column) => after.has(column.id)).some((column, i) => column.id !== kept[i]?.id);
+}
+
+const pendingMoves = new WeakMap<object, () => void>();
+
 function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveColumnTowardEnd"): void {
   const { state, storeApi } = d;
   if (!state.enableColumnReorder) return;
@@ -367,9 +378,21 @@ function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveCo
   const column = state.visibleColumns[index];
   const move = column && columnStepMove(state.visibleColumns, state.columnGroupModel, column.id, step);
   if (!column || !move || !d.actions.setColumnOrder(move.moving, move.targetId, move.place).ok) return;
-  announceColumn(d, "columnMoved", storeApi.getState().visibleColumns.findIndex((candidate) => candidate.id === column.id) + 1, column);
-  const active = storeApi.getState().activeCell;
-  if (active) d.scrollCellIntoView(active);
+  const announceMoved = () => {
+    announceColumn(d, "columnMoved", storeApi.getState().visibleColumns.findIndex((candidate) => candidate.id === column.id) + 1, column);
+    const active = storeApi.getState().activeCell;
+    if (active) d.scrollCellIntoView(active);
+  };
+  if (!state.columnActions?.move) return announceMoved();
+  // the app moves the column: speak once its new `columns` shows the move, and never for a move it refused
+  pendingMoves.get(storeApi)?.();
+  const off = storeApi.subscribe((next, prev) => {
+    if (next.visibleColumns === prev.visibleColumns) return;
+    off();
+    // the columns sync runs during a render
+    if (reordered(prev.visibleColumns, next.visibleColumns)) queueMicrotask(announceMoved);
+  });
+  pendingMoves.set(storeApi, off);
 }
 
 function resizeTargetColumn(d: Dispatch, action: "widenColumn" | "narrowColumn"): void {
@@ -462,6 +485,8 @@ function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
   handler?.(d, action);
 }
 
+const SPARE_ROW_SKIPS: ReadonlySet<string> = new Set(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "toggleDetail", "openLink", "openCellMenu"]);
+
 /**
  * Executes one already-resolved keymap action against the store — the dispatch shared by the
  * in-grid keydown handler and the global-shortcut window layer, so a globally registered action
@@ -480,8 +505,10 @@ export function dispatchGridAction(args: GridActionDispatch): void {
     pageInset: args.layout ? args.layout.dataRowTop + args.layout.pinnedBottomHeight : 0,
   };
   if (runCommand(d) || !hasHandler(args.action)) return;
+  // the spare row holds no data, so a row or range action has nothing to act on
+  if (isSpareRow(state, state.activeCell?.row ?? 0) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
-  if (d.rowCount === 0 && NAVIGATION_HANDLERS[args.action]) return;
+  if (d.rowCount === 0 && !isSpareRow(state, 0) && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);
 }
 

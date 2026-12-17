@@ -11,6 +11,8 @@ import { deleteRowsImpl, deleteRowsAtImpl } from "./row-deletes";
 import { duplicateRowsImpl, duplicateRowsAtImpl } from "./row-duplicates";
 import { moveRowsAtImpl, moveRowsByImpl, moveRowsImpl } from "./row-moves";
 import { commitCellEditImpl, commitValueAt } from "./cell-commits";
+import { commitSpareActivation } from "./spare-row";
+import { isSpareRow } from "./spare-row-view";
 import { commitChangeCore } from "./commit-change";
 import { replaceRowIdsImpl } from "./row-id-swap";
 import type { CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
@@ -23,7 +25,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 export {
   createDataWriteContext,
   editEndOf,
-  editRejectedOf,
+  editCellOf,
   emitAfterWrites,
   emitFromListener,
   resolveRefOrWarn,
@@ -108,7 +110,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     commitCellValueAt(coord, value) {
       void commitValueAt(env, coord, value, { reportRejection: false });
     },
-    _commitActivation: (coord, value) => commitValueAt(env, coord, value, { reportRejection: true }),
+    _commitActivation: (coord, value) => (get().spareDraft && isSpareRow(get(), coord.row) ? commitSpareActivation(env, coord, value) : commitValueAt(env, coord, value, { reportRejection: true })),
     deleteSelection: () => deleteSelectionImpl(env),
     _skipRowAction(action, reason) {
       skippedBy(env, action, reason);

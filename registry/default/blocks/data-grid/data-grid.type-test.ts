@@ -562,7 +562,7 @@ export {};
 assertEqual<((row: Readonly<Row>, rowId: string, ctx: { signal: AbortSignal }) => Record<string, string> | null | Promise<Record<string, string> | null>) | undefined, DataGridSyncProps<Row>["validateRow"]>(true);
 assertEqual<((payload: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; signal: AbortSignal }, ctx: { signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined, DataGridSyncProps<Row>["processPaste"]>(true);
 assertEqual<((cell: ViewCellRef, ctx: { signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined, DataGridSyncProps<Row>["onBeforeEditStart"]>(true);
-assertEqual<((index: number, ctx: { signal: AbortSignal } & { anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["createRow"]>(true);
+assertEqual<((index: number, ctx: { signal: AbortSignal } & { anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" | "spare" | "fill" }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["createRow"]>(true);
 assertEqual<((row: Readonly<Row>, index: number, ctx: { signal: AbortSignal } & { parentId?: string | null | undefined }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["duplicateRow"]>(true);
 const asyncGateProps: DataGridSyncProps<Row> = {
   columns: [],

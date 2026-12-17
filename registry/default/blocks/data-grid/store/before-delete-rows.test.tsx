@@ -21,7 +21,7 @@ function mount(onBeforeDeleteRows: Gate | undefined, props: Partial<DataGridSync
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
-    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={rows()} onBeforeDeleteRows={onBeforeDeleteRows} {...next}>
+    <DataGridProvider enableRowDelete columns={columns} getRowId={(row: Row) => row.id} defaultData={rows()} onBeforeDeleteRows={onBeforeDeleteRows} {...next}>
       <Probe />
     </DataGridProvider>
   );

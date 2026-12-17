@@ -41,14 +41,16 @@ function MyGrid() {
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `createRow` | `(index: number, ctx: { signal: AbortSignal; anchorRowId: string \| null; position: "above" \| "below"; parentId: string \| null; source: "insert" \| "paste" }) => TData \| Promise<TData>` | none |
+| `createRow` | `(index: number, ctx: { signal: AbortSignal; anchorRowId: string \| null; position: "above" \| "below"; parentId: string \| null; source: "insert" \| "paste" \| "spare" \| "fill" }) => TData \| Promise<TData>` | none |
 | `duplicateRow` | `(row: TData, index: number, ctx: { signal: AbortSignal; parentId?: string \| null }) => TData \| Promise<TData>` | none |
-| `enableRowDelete` | `boolean` | `true` |
+| `enableRowDelete` | `boolean` | `false` |
 | `onBeforeDeleteRows` | `(payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean \| Promise<boolean>` | none |
+
+`enableRowDelete` turns on the delete key and the Delete rows menu item. Set it only when your save code handles the `delete` operation.
 
 Without a factory, the operation does nothing, the context menu hides its item, and a programmatic call warns in development. `useDataGridRowOps()` from `data-grid-context-menu` returns `canCreateRow` and `canDuplicateRow`.
 
-`createRow` receives the data index of the new row. A tree places the row under its [parent](/docs/rows-pages-menus/tree-data#filter-sort). `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id. A tree also passes [`ctx.parentId`](/docs/rows-pages-menus/tree-subtree-checks#copies).
+`createRow` receives the data index of the new row. `ctx.source` names the gesture, see the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row). A tree places the row under its [parent](/docs/rows-pages-menus/tree-data#filter-sort). `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id. A tree also passes [`ctx.parentId`](/docs/rows-pages-menus/tree-subtree-checks#copies).
 
 Both factories can return a promise. The grid writes one change after every row settles. A newer insert or duplicate aborts the pending one and runs instead. A rejection cancels the operation. The grid drops a late result when it became `readOnly` or the anchor or source row is gone. `ctx.signal` aborts in those cases, when `gateTimeoutMs` runs out, and when the grid unmounts.
 
@@ -96,15 +98,13 @@ What the operations do to the view:
 | Duplicate rows | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> | `duplicateRow` |
 | Delete rows | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | `deleteRows` |
 
-Insert works at the active cell. Duplicate and delete work on the selected rows, else on the active row. With `'until-cleared'` or `'across-filters'` and at least one checked row, they work on the checked rows only. A `readOnly` grid ignores all four keys and turns the menu items off, as the Read-only switch of the demo shows. `enableRowDelete={false}` turns off the delete key and the Delete rows menu item. [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results#action-results) tells why a key did nothing. The <kbd>Delete</kbd> key clears cell contents and never deletes rows.
+Insert works at the active cell. Duplicate and delete work on the selected rows, else on the active row. With `'until-cleared'` or `'across-filters'` and at least one checked row, they work on the checked rows only. A `readOnly` grid ignores all four keys and turns the menu items off. [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results#action-results) tells why a key did nothing. The <kbd>Delete</kbd> key clears cell contents and never deletes rows.
 
 Remap or remove these keys in `keymap`, as [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) shows.
 
 ## Confirm a delete
 
-`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds a `signal` that aborts when the grid turns `readOnly`, the rows change, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once.
-
-A bulk delete button calls `deleteRows`, so this check runs too. [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) builds the bar.
+`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds a `signal` that aborts when the grid turns `readOnly`, the rows change, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once. A [bulk delete button](/docs/recipes-custom-code/run-bulk-actions) calls `deleteRows`, so the check runs too.
 
 This sample resolves a promise from the buttons of a dialog:
 
@@ -126,7 +126,6 @@ type Ask = { count: number; answer: (ok: boolean) => void };
 const columns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name" },
 ]);
-
 const rows: Row[] = [{ id: "1", name: "Ada" }];
 
 function GridWithConfirm() {
@@ -147,6 +146,7 @@ function GridWithConfirm() {
       <DataGrid aria-label="Rows"
         defaultData={rows}
         columns={columns}
+        enableRowDelete
         onBeforeDeleteRows={confirmDelete}
       />
       <Dialog

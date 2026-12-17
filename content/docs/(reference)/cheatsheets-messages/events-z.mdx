@@ -14,6 +14,7 @@ Each row is a callback prop of the grid. Add-on callbacks are on [Options A to Z
 | Callback | Purpose | Page |
 | --- | --- | --- |
 | `onActiveCellChange` | The active cell becomes a different cell, or clears. | [Selection and cell events](/docs/events-state/selection-cell-events#onactivecellchange) |
+| `onBeforeDeleteColumns` | Confirms a column delete before `columnActions.remove` runs. `false`, or a promise of `false`, cancels it. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `onBeforeDeleteRows` | Runs before a row delete and can cancel it. | [Data change events](/docs/events-state/data-change-events#onbeforedeleterows) |
 | `onBeforeEditStart` | An editor is about to open. | [Edit and validation events](/docs/events-state/edit-validation-events#onbeforeeditstart) |
 | `onCellClick` | A click lands on a cell. | [Selection and cell events](/docs/events-state/selection-cell-events#oncellclick) |
@@ -26,6 +27,7 @@ Each row is a callback prop of the grid. Add-on callbacks are on [Options A to Z
 | `onDetailExpandedChange` | Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |
 | `onEditEnd` | A session ends. | [Edit and validation events](/docs/events-state/edit-validation-events#oneditend) |
 | `onEditRejected` | Validation refuses a commit attempt, and the session stays open. | [Edit and validation events](/docs/events-state/edit-validation-events#oneditrejected) |
+| `onEditStart` | A session starts. | [Edit and validation events](/docs/events-state/edit-validation-events#oneditstart) |
 | `onError` | Receives each failed operation once: a load, a refused or timed-out save, a conflict past the round limit, and the requests of the add-ons. | [Event shapes](/docs/events-state/event-shapes#operational-errors) |
 | `onExpandedChange` | Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. | [Tree data](/docs/rows-pages-menus/tree-data#control) |
 | `onFilterJoinChange` | Fires with the next join of the top-level filters. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-onfilterjoinchange) |

@@ -9,8 +9,10 @@ import type { GridAction } from "./types";
 import { buildDefaultLabels } from "./label-defaults";
 import { isRecord } from "./lib/typed";
 import type { DataGridCommentsLabels } from "./labels-comments";
+import type { DataGridColumnActionsLabels, DataGridHeaderEndLabels, DataGridSpareRowLabels } from "./labels-spreadsheet";
 
 export type { DataGridCommentsLabels } from "./labels-comments";
+export type { DataGridColumnActionsLabels, DataGridHeaderEndLabels, DataGridSpareRowLabels } from "./labels-spreadsheet";
 
 /** Toolbar add-on strings: quick-search, filter menu, columns menu. */
 export type DataGridToolbarLabels = {
@@ -690,6 +692,9 @@ export interface DataGridLabels {
   statusBar: DataGridStatusBarLabels;
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
+  spareRow: DataGridSpareRowLabels;
+  headerEnd: DataGridHeaderEndLabels;
+  columnActions: DataGridColumnActionsLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
   comments?: Partial<DataGridCommentsLabels> | undefined;
   /** Overrides for every `lookup` column; a column's `options.labels` wins. */

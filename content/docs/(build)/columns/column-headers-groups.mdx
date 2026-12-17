@@ -71,7 +71,7 @@ export function Scores({ rows }: { rows: Row[] }) {
 }
 ```
 
-If `header` is a node, the screen reader label, the header menu, the export, and the import matching read its text. In `<span><User /> Name</span>`, that text is `Name`. A component inside the node adds no text. Set `headerText` when the label comes from a component or when it differs from the visible text. A node header with no text and no `headerText` reads the column id. `columnLabelText(column)` returns this label.
+If `header` is a node, the screen reader label, the header menu, the rename input, the export, and the import matching read its text. In `<span><User /> Name</span>`, that text is `Name`. A component inside the node adds no text. Set `headerText` when the label comes from a component or when it differs from the visible text. A node header with no text and no `headerText` reads the column id. `columnLabelText(column)` returns this label.
 
 `headerClassName` adds classes to the header cell.
 
@@ -98,6 +98,8 @@ export function CustomHeaderGrid() {
   );
 }
 ```
+
+While the user [renames a column](/docs/editing-cells/spreadsheet-editing#column-actions), its header shows the default content with the rename input instead of your content.
 
 A press that starts on a [control](/docs/editing-cells/display-override#control-in-cell) or an editable element does not sort, select, or start a reorder. With `DataGridRoot` children, pass `renderHeaderCell` to `DataGridHeader`.
 

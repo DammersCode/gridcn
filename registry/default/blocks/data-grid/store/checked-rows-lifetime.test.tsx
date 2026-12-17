@@ -23,7 +23,7 @@ function mount(props: Partial<DataGridSyncProps<Row>>) {
     return null;
   }
   render(
-    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={rows()} {...props}>
+    <DataGridProvider enableRowDelete columns={columns} getRowId={(row: Row) => row.id} defaultData={rows()} {...props}>
       <Probe />
     </DataGridProvider>,
   );

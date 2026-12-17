@@ -11,6 +11,14 @@ export const GRID_ATTR = {
   pinned: "data-pinned",
   /** cell.tsx: present (`""`) on a `data-grid-pinned-rows` band cell (rendered via `DataGridCell`'s `pinned` mode). */
   pinnedRow: "data-grid-pinned-row",
+  /** rows/spare-row.tsx: present (`""`) on the spare row. */
+  spareRow: "data-spare-row",
+  /** header.tsx: present (`""`) on the `renderHeaderEnd` track. */
+  headerEnd: "data-grid-header-end",
+  /** header-cell.tsx: present (`""`) on the title of a string header while `columnActions.rename` is set; a double-click on it renames the column. */
+  headerTitle: "data-grid-header-title",
+  /** columns/column-rename.tsx: present (`""`) on the inline rename input of a header. */
+  headerRenameInput: "data-grid-header-rename",
   /** cell.tsx: present (`""`) on the focused cell. */
   active: "data-active",
   /** cell.tsx: present (`""`) while the cell is in edit mode. */
