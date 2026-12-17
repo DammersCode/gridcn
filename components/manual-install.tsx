@@ -18,13 +18,16 @@ import type { RegistryItemName } from "@/lib/registry-items";
 type ManualInstallProps = {
   /** Registry item name, e.g. "data-grid-fill". */
   item: RegistryItemName;
-  /** Render a file tree instead of per-file collapsed code blocks — for items too large to copy-paste (the core). */
+  /** Render a file tree instead of per-file collapsed code blocks. Items above {@link INLINE_SOURCE_LIMIT} always render as a tree. */
   tree?: boolean;
 };
 
 function langFromTarget(target: string): string {
   return target.endsWith(".tsx") ? "tsx" : "ts";
 }
+
+// inlined highlighted source costs about 10x its size per page, and every cold page read is billed origin transfer
+const INLINE_SOURCE_LIMIT = 100_000;
 
 const GITHUB_BASE = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
 // fumadocs-ui's File/Folder rows render plain divs without href support — same row look, as anchors.
@@ -105,14 +108,16 @@ function renderTree(node: TreeNode, depth = 0): ReactNode[] {
   ];
 }
 
-/** Manual-tab body for a docs page: prerequisites, npm deps, the source files (per-file collapsed code, or a `<Files>` tree when `tree`), then the import-path note. Reads `public/r/<item>.json`, the same payload the CLI installs from. */
+/** Manual-tab body for a docs page: prerequisites, npm deps, the source files (per-file collapsed code, or a `<Files>` tree when `tree` or above `INLINE_SOURCE_LIMIT`), then the import-path note. Reads `public/r/<item>.json`, the same payload the CLI installs from. */
 export async function ManualInstall({ item, tree = false }: ManualInstallProps): Promise<ReactNode> {
   const registryItem = readRegistryItem(item);
   const ownPrefix = `${GRIDCN_REGISTRY}/`;
   const gridcnPrereqs = registryItem.registryDependencies.filter((dep) => dep.startsWith(ownPrefix));
   const shadcnPrereqs = registryItem.registryDependencies.filter((dep) => !dep.startsWith(ownPrefix));
 
-  const highlightedFiles = tree
+  const asTree = tree || registryItem.files.reduce((size, file) => size + file.content.length, 0) > INLINE_SOURCE_LIMIT;
+
+  const highlightedFiles = asTree
     ? []
     : await Promise.all(
         registryItem.files.map(async (file) => ({
@@ -160,7 +165,7 @@ export async function ManualInstall({ item, tree = false }: ManualInstallProps):
             )}
           </Step>
         )}
-        {tree ? (
+        {asTree ? (
           <Step>
             <h3 className="text-xl font-semibold leading-relaxed">Source files</h3>
             <p>
