@@ -6,7 +6,7 @@ type: task
 aliases: ["unknown registry", "overwrite", "already exists", "grid shows nothing", "blank grid", "empty grid", "no rows", "nothing renders", "tooltip provider", "github registry", "monorepo", "pnpm workspace", "self-host registry"]
 ---
 
-Find your symptom below. The sections cover a failed install, a broken import, and a grid that does not render. The shadcn CLI copies gridcn source into your project. Most problems come from the CLI setup or your path mapping. To install gridcn, see [Install gridcn](/docs/learning-path/install-gridcn).
+Find your symptom below. The shadcn CLI copies gridcn source into your project. Most problems come from the CLI setup or your path mapping. To install gridcn, see [Install gridcn](/docs/learning-path/install-gridcn).
 
 ## Install from the GitHub registry [#alternative-github-registry-no-setup]
 
@@ -48,6 +48,10 @@ The CLI rewrites the imports of gridcn files with the `aliases` of your `compone
 3. Map the same prefix in the path settings of your project, as the next sections show.
 4. Edit the remaining wrong import lines by hand. The installed files belong to you.
 
+### Imports from components/blocks [#blocks-imports]
+
+A GitHub path install of an add-on up to v2.2.0 can leave imports from `@/components/blocks/…`, which does not exist. Remove `blocks/` from these paths, or install the add-on from `@gridcn`.
+
 ### Next.js [#nextjs]
 
 Set `"@/*": ["./*"]` in `compilerOptions.paths` of `tsconfig.json`. If your code lives in `src`, use `["./src/*"]`.
@@ -85,6 +89,8 @@ Each add-on has its own folder with the same pattern, for example `components/da
 ### Keep your components/ui files [#keep-ui-files]
 
 The core depends on shadcn/ui primitives such as `button` and `popover`. If a file already exists in `components/ui`, the CLI asks `The file <path> already exists. Would you like to overwrite?`. Answer no to keep your version. Run `npx shadcn add @gridcn/data-grid --dry-run` first to list each file marked `overwrite`.
+
+Without a terminal, as in CI, the CLI stops at the first question with exit code 0 and writes no file. It can already have changed `package.json`. Use `--overwrite` there, and [restore the files you changed](/docs/support-upgrades/upgrade-gridcn#keep-ui-files).
 
 ## Add a tooltip provider [#tooltips]
 

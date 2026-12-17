@@ -75,6 +75,17 @@ A reinstall with `--overwrite` rewrites every file of the item, edited ones incl
 primitives it depends on (`components/ui/*`). Save the locally edited files first, and review every
 `components/ui/*` change afterwards: restore any primitive the user customized.
 
+You run without a terminal prompt, so the CLI cannot ask. Without `--overwrite` it stops at the first
+file that differs, exits with code 0, and writes no file, but it can already have changed
+`package.json` and the lockfile. Exit code 0 is therefore no proof of an install: check `git status`.
+With Git, use this order:
+
+1. Make sure that the work is committed. List the primitives the user changed:
+   `git log --format= --name-only --diff-filter=M -- components/ui | sort -u`.
+2. Install with `--overwrite`.
+3. Restore each listed primitive: `git checkout -- components/ui/button.tsx`.
+4. Merge the upstream change into the other edited files, then run `npx tsc --noEmit`.
+
 - **Unmodified files**: install the item at the pinned SHA from step 1, through the GitHub
   registry path:
   ```
@@ -89,7 +100,7 @@ primitives it depends on (`components/ui/*`). Save the locally edited files firs
   default branch. Read `registryDependencies` in the item's payload. Install each gridcn dependency
   (always `data-grid`, sometimes `data-grid-pagination`, `use-debounce`, or `dropzone`) at the pinned
   SHA first, then the add-on at the same SHA. Answer no when the CLI asks to overwrite a dependency
-  file.
+  file. With `--overwrite`, install the dependencies at the pinned SHA again after the add-on.
 - **Locally edited files**: never let the reinstall silently clobber them. Inspect first with:
   ```
   npx shadcn add DammersCode/gridcn/<item>#<sha> --diff <path-to-file>
