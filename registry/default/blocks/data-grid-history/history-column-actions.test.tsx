@@ -7,7 +7,10 @@ import { getInternalActions } from "@/registry/default/blocks/data-grid/store/in
 import { DataGridProvider, DataGridRoot, type ColumnDef, type DataGridColumnActions, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
-afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 type Row = { id: string; a?: string; b?: string; c?: string };
 type Col = ColumnDef<Row, unknown>;
@@ -24,13 +27,13 @@ type Calls = { insert: unknown[][]; rename: unknown[][]; remove: unknown[][]; mo
 /** An app that owns `columns` and `data`: a remove also drops the column's values from the rows. */
 type Pending = { resolve: () => void; reject: (error: Error) => void };
 
-function mount(opts: { failRenameAfter?: number; onBeforeDeleteColumns?: () => boolean; only?: (keyof DataGridColumnActions<Row>)[]; asyncRename?: Pending[]; gateTimeoutMs?: number; getRowId?: (row: Row) => string; rows?: Row[]; insertGate?: (call: number) => Promise<void> } = {}) {
+function mount(opts: { failRenameAfter?: number; onBeforeDeleteColumns?: () => boolean; only?: (keyof DataGridColumnActions<Row>)[]; asyncRename?: Pending[]; gateTimeoutMs?: number; getRowId?: (row: Row) => string; rows?: Row[]; insertGate?: (call: number) => Promise<void>; skipInsert?: () => boolean; firstColumn?: Col } = {}) {
   const calls: Calls = { insert: [], rename: [], remove: [], move: [] };
   const onError = vi.fn<(event: GridErrorEvent) => void>();
   const ref: { store: StoreApi<DataGridStoreState> | null; history: UseDataGridHistoryResult<Row> | null; rows: Row[]; columns: Col[] } = { store: null, history: null, rows: opts.rows ?? startRows, columns: [] };
   let next = 0;
   function App() {
-    const [columns, setColumns] = useState<Col[]>([col("a"), col("b"), col("c")]);
+    const [columns, setColumns] = useState<Col[]>([opts.firstColumn ?? col("a"), col("b"), col("c")]);
     const [rows, setRows] = useState<Row[]>(opts.rows ?? startRows);
     const history = useDataGridHistory<Row>();
     ref.history = history;
@@ -39,6 +42,7 @@ function mount(opts: { failRenameAfter?: number; onBeforeDeleteColumns?: () => b
     const actions: DataGridColumnActions<Row> = {
       insert: (at) => {
         calls.insert.push([at]);
+        if (opts.skipInsert?.()) return;
         const added = at.column ?? col(`n${next++}`);
         const apply = () => setColumns((cs) => [...cs.slice(0, at.index), added, ...cs.slice(at.index)]);
         return opts.insertGate ? opts.insertGate(calls.insert.length).then(apply) : apply();
@@ -174,16 +178,63 @@ describe("column actions in useDataGridHistory", () => {
   });
 
   it("ends a replay whose callback never settles at gateTimeoutMs, so undo works again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const pending: Pending[] = [];
     const t = mount({ asyncRename: pending, gateTimeoutMs: 20 });
     await t.step(() => t.internal()._renameColumn("a", "First"));
     await t.step(() => pending.shift()!.resolve());
     await t.step(() => t.ref.history!.undo());
     expect(t.calls.rename).toHaveLength(2);
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 60)));
+    await act(() => vi.advanceTimersByTimeAsync(20));
     expect(t.ref.history!.historySize).toBe(1);
     await t.step(() => t.ref.history!.undo());
     expect(t.calls.rename).toHaveLength(3);
+  });
+
+  it("stops an undo of two columns whose insert shows none after 5 seconds, so undo works again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let held = true;
+    const t = mount({ skipInsert: () => held });
+    await t.step(() => t.internal()._removeColumns(["a", "b"]));
+    await t.step(() => t.ref.history!.undo());
+    expect(t.calls.insert).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(t.ref.history!.historySize).toBe(1);
+    held = false;
+    await t.step(() => t.ref.history!.undo());
+    expect(t.ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("records each of two quick inserts once: the second waits for the first", async () => {
+    const answers: (() => void)[] = [];
+    const t = mount({ insertGate: () => new Promise<void>((resolve) => answers.push(resolve)) });
+    await t.step(() => t.internal()._insertColumn("c", "right"));
+    await t.step(() => t.internal()._insertColumn("c", "right"));
+    expect(t.calls.insert).toHaveLength(1);
+    await t.step(() => answers[0]!());
+    expect(t.ref.history!.historySize).toBe(1);
+    await t.step(() => t.internal()._insertColumn("c", "right"));
+    expect(t.calls.insert).toHaveLength(2);
+  });
+
+  it("redoes a typed value into an inserted column that came back under a new id", async () => {
+    const t = mount();
+    await t.step(() => t.internal()._insertColumn("c", "right"));
+    await t.step(() => t.ref.store!.getState().actions.updateCells([{ rowId: "1", columnId: "n0", value: "x" }], { source: "edit" }));
+    expect(t.ref.history!.historySize).toBe(2);
+    await t.step(() => t.ref.history!.undo());
+    await t.step(() => t.ref.history!.undo());
+    await t.step(() => t.ref.history!.redo());
+    await t.step(() => t.ref.history!.redo());
+    expect(t.ids()).toEqual(["a", "b", "c", "n1"]);
+    expect(t.ref.rows[0]).toMatchObject({ n1: "x" });
+  });
+
+  it("starts a rename from headerText, and undo puts it back", async () => {
+    const t = mount({ firstColumn: { ...col("a"), header: null, headerText: "Unit price" } });
+    await t.step(() => t.internal()._renameColumn("a", "Price"));
+    await t.step(() => t.ref.history!.undo());
+    expect(t.calls.rename).toEqual([["a", "Price"], ["a", "Unit price"]]);
   });
 
   it("drops an entry whose inverse callback is not set, so older entries still undo", async () => {

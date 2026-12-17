@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DataGridCell, useCellFocus } from "../cell";
@@ -76,7 +76,7 @@ type DataGridSpareRowProps = {
 };
 
 /** The empty row after the last row: typing, paste or fill into it creates a row through `createRow`. */
-export function DataGridSpareRow({ placement, renderedColumns, layout, template, rowHeight, top, ariaRowIndex }: DataGridSpareRowProps): ReactNode {
+export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, renderedColumns, layout, template, rowHeight, top, ariaRowIndex }: DataGridSpareRowProps): ReactNode {
   const labels = useDataGridLabels().spareRow;
   const activeCol = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.row === s.viewIndex.length ? s.activeCell.col : -1));
   const editing = useDataGridStore((s) => (s.editing !== null && s.spareDraft !== null && s.editing.rowId === s.spareDraft.rowId ? s.editing : null));
@@ -152,4 +152,4 @@ export function DataGridSpareRow({ placement, renderedColumns, layout, template,
       </div>
     </div>
   );
-}
+});

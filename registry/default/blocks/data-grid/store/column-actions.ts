@@ -6,6 +6,7 @@ import type { StoreKit } from "./store-kit";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { gestureRefusal } from "./write-refusal";
 import { callIsolated } from "./write-ack";
+import { columnLabelText } from "../columns/column-format-helpers";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import type { ColumnActionRecord } from "./sync-props-types";
 import type { DataOp } from "../types";
@@ -14,8 +15,8 @@ import { findLastIndex } from "../lib/typed";
 type ColumnActionInternals = Pick<DataGridInternalActions, "_insertColumn" | "_renameColumn" | "_removeColumns" | "_setRenamingColumn" | "_replayColumnAction">;
 type RemovedColumns = Extract<ColumnActionRecord, { kind: "remove" }>["columns"];
 
-/** The title a rename compares with: a string header, else the column id. */
-export const columnTitleOf = (column: AnyColumnDef): string => (typeof column.header === "string" ? column.header : column.id);
+/** The title a rename starts from and compares with: the header text, else the column id. */
+export const columnTitleOf = (column: AnyColumnDef): string => columnLabelText(column);
 
 const refused = (s: DataGridStoreState): boolean => gestureRefusal(s) !== null;
 
@@ -128,6 +129,9 @@ function restoreColumnValues(kit: StoreKit, entry: RemovedColumns[number], colum
   if (ops.length > 0) s.actions.commitChange({ ops, source: "history" });
 }
 
+/** How long an undo of a multi-column remove waits for one column to show before it stops. */
+const COLUMN_SHOW_MS = 5000;
+
 /** How a replay ended: `"unavailable"` when the grid has no callback for it, so it can never run. */
 export type ColumnReplayResult = "applied" | "failed" | "unavailable";
 
@@ -169,7 +173,9 @@ async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, dir
         const result = await gate(entry.column.id, (ctx) => (columnActions?.insert ?? insert)(at, ctx));
         if (result !== "applied") return result;
         const shown = new Promise<boolean>((resolve) => {
+          const limit = setTimeout(() => resolve(false), COLUMN_SHOW_MS);
           whenColumnAdded(kit, before, (columnId) => {
+            clearTimeout(limit);
             if (columnId !== null) {
               onInserted?.(entry.column.id, columnId);
               restore(entry, columnId);
@@ -179,8 +185,7 @@ async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, dir
         });
         if (i === record.columns.length - 1) break;
         // the next insert counts its place, and its callback reads the columns, with this one in them
-        const answer = await runColumnGate(kit, "columnAction", entry.column.id, () => shown);
-        if (!answer?.value) return "failed";
+        if (!(await shown) || refused(kit.get())) return "failed";
       }
       return "applied";
     }
@@ -206,8 +211,11 @@ export function requestColumnMoves(kit: StoreKit, movedId: string, order: readon
   const members = current.includes(movedId) ? [movedId] : current.filter((id) => kit.memory.groupModel?.paths.get(id)?.includes(movedId));
   if (members.length === 0) return;
   // only the moved columns move: a column left of its place moves there now, one right of it when the scan reaches its place
-  for (const [i, id] of columnsAfterMove(current, members, order).entries()) {
-    if (current[i] === id || !members.includes(id)) continue;
+  const places = [...columnsAfterMove(current, members, order).entries()].filter(([, id]) => members.includes(id));
+  // a block that moves right goes last member first, else each removal shifts the members already placed
+  if (places.some(([i, id]) => i > current.indexOf(id))) places.reverse();
+  for (const [i, id] of places) {
+    if (current[i] === id) continue;
     const from = current.indexOf(id);
     current.splice(from, 1);
     current.splice(i, 0, id);
@@ -218,16 +226,19 @@ export function requestColumnMoves(kit: StoreKit, movedId: string, order: readon
 /** The column actions behind the header menu, the header end track, and the inline rename. */
 export function createColumnActionInternals(kit: StoreKit): ColumnActionInternals {
   const { get, set } = kit;
+  let inserting = false;
   return {
     _insertColumn(anchorColumnId, side) {
       const s = get();
       const insert = s.columnActions?.insert;
-      if (!insert || refused(s)) return;
+      if (!insert || inserting || refused(s)) return;
       const anchor = anchorColumnId === null ? -1 : s.columns.findIndex((c) => c.id === anchorColumnId);
       const index = anchor < 0 ? s.columns.length : side === "left" ? anchor : anchor + 1;
       const at = { index, side, anchorColumnId };
       const before = new Set(s.columns.map((c) => c.id));
+      inserting = true;
       whenSettled(runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx)), (answer) => {
+        inserting = false;
         if (answer) whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, { kind: "insert", columnId, at }));
       });
     },
@@ -248,7 +259,7 @@ export function createColumnActionInternals(kit: StoreKit): ColumnActionInternal
       const columnIds = requested.filter((id) => known.has(id));
       if (!remove || refused(s) || columnIds.length === 0) return;
       const removeNow = (): void => {
-        const columns = removedColumnsOf(kit, columnIds);
+        const columns = get().plugins.columnObservers.length > 0 ? removedColumnsOf(kit, columnIds) : [];
         whenSettled(runColumnGate(kit, "columnAction", columnIds[0], (ctx) => remove([...columnIds], ctx)), (answer) => answer && emitColumnAction(kit, { kind: "remove", columns }));
       };
       const confirm = s.onBeforeDeleteColumns;

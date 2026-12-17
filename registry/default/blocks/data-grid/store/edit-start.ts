@@ -69,6 +69,8 @@ export function createEditStart({ getStore, gates, rowIndexCache }: EditStartDep
         editingError: null,
         editingRejectionCount: 0,
         activeCell: coord,
+        // the cancel above dropped the draft this edit opens on
+        spareDraft: s.spareDraft?.rowId === rowId ? s.spareDraft : null,
       });
     },
     /** Runs `onBeforeEditStart` for a cell, then `proceed` when it allows (at once for a sync verdict, after the promise for an async one). */

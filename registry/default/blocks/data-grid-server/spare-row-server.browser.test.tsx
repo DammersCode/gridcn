@@ -5,7 +5,7 @@ import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest } 
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
-const COUNT = 1_000;
+const COUNT = 100_000;
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 180 }] as const);
 
 const fetchRows = ({ start, end }: ServerRowsRequest): Promise<ServerRowsAnswer<Row>> =>

@@ -1,7 +1,7 @@
 import type { ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
-import { clampIndex, computeSearchMatches, mergeCellErrors, selectCellOf } from "./compute";
+import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { editEndOf, editRejectedOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
@@ -36,7 +36,8 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
   const createRow = s.createRow;
   if (!column || !createRow || !isSpareRow(s, coord.row)) return;
   if (Boolean(s.cellTypes[column.type ?? "text"]?.activate) !== (activate !== undefined)) return;
-  const waiting = edits.slot.run && pendingStarts.get(edits.slot.run);
+  const held = edits.slot.run;
+  const waiting = held && !held.aborted ? pendingStarts.get(held) : undefined;
   if (waiting?.columnId === column.id) {
     if (initialText !== undefined) waiting.text = (waiting.text ?? "") + initialText;
     return;
@@ -50,7 +51,7 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
   const open = (row: unknown): void => {
     const now = get();
     const at = { row: now.viewIndex.length, col: now.visibleColumns.findIndex((c) => c.id === column.id) };
-    if (row === undefined || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
+    if (row == null || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
     const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
     const draft = { row, rowId: ref.rowId };
     set({ spareDraft: draft });
@@ -79,7 +80,7 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
     });
 }
 
-/** The view after rows were added at the spare row: they stay last until the next sort, filter, or page change. */
+/** The view after rows were added at the spare row: they stay last until the next sort or filter; with pages the view is rebuilt. */
 export function viewWithNewLastRows(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
   if (s.pageSize !== null) return rebuildRowOpView(s, nextData);
   const viewIndex = s.viewIndex.concat(Array.from({ length: nextData.length - s.data.length }, (_, i) => s.data.length + i));
@@ -101,9 +102,13 @@ function insertSpareRow(env: WriteEnv, s: DataGridStoreState, result: CommitWrit
   ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
-  const view = viewWithNewLastRows(s, nextData);
+  // a full last page turns with the new row
+  const turned = s.pageSize !== null && s.viewIndex.length === s.pageSize && !viewReordersRows({ ...s, pageSize: null }) ? lastPageOf(nextData.length, s.pageSize) : null;
+  const page = turned !== null && !s.pageControlled ? { page: turned } : {};
+  const view = { ...viewWithNewLastRows({ ...s, ...page }, nextData), ...page };
+  const cursorRow = "page" in page ? cursor.row - s.viewIndex.length : cursor.row;
   const cellErrors = env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(ops));
-  const activeCell = { row: clampIndex(cursor.row, view.viewIndex.length), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length - 1)) };
+  const activeCell = { row: clampIndex(cursorRow, view.viewIndex.length), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length - 1)) };
   writeThenEmit(ctx, s, { next: nextData, change }, () =>
     land({
       data: nextData,
@@ -115,6 +120,7 @@ function insertSpareRow(env: WriteEnv, s: DataGridStoreState, result: CommitWrit
       selection: selectCellOf({ ...s, ...view }, activeCell),
     }),
   );
+  if (turned !== null) emitAfterWrites(ctx, ["onPageChange", () => s.onPageChange?.(turned)]);
 }
 
 /** Commits an `activate` result on the spare row as one `insert`: `true` wrote, `false` refused, `null` did nothing; a promise of it while an async schema answers. */

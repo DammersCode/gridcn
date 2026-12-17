@@ -3,6 +3,8 @@ DropzoneRejectionReason # union of accept, maxSize, minSize, maxFiles; Import op
 FilterFilesOptions # options of filterFiles; Import options names the same four limits as the Dropzone props
 DropzoneEmptyStateProps # title and description; Import options names both
 DropzoneContentProps # children only; Import options names it
+UseDataGridServerRowsProviderProps.atResultEnd # internal field; the hook sets it for the spare row
+UseDataGridServerRowsScrollProviderProps.atResultEnd # internal field; the hook sets it for the spare row
 DataGridCellProps.gridReadOnly # prop of the internal cell component; the grid and the pinned rows add-on set it
 DataGridCellProps.gridColOffset # prop of the internal cell component; the grid and the pinned rows add-on set it
 DataGridCellProps.pinnedRow # prop of the internal cell component; the grid and the pinned rows add-on set it

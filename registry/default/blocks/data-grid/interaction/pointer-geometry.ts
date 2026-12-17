@@ -114,7 +114,8 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
   // and matches the space trackLefts/trackRights/pin widths are already expressed in, so no
   // hit-testing below this point knows or asks about direction.
   const inlineX = inlineStartX(clientX, rect, layout.direction ?? "ltr");
-  const contentX = inlineX + normalizeScrollLeft(scrollElement.scrollLeft);
+  const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
+  const contentX = inlineX + scrollLeft;
   const y = clientY - rect.top - layout.dataRowTop + getElementStore(scrollElement).readVirtualTop();
   const col = columnAtX(
     inlineX,
@@ -123,7 +124,8 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
     layout.trackRights,
     layout.pins,
     layout.pinnedLeftWidth,
-    scrollElement.clientWidth,
+    // the end pins stop at the last column, left of a `renderHeaderEnd` track
+    Math.min(scrollElement.clientWidth, (layout.trackRights.at(-1) ?? 0) - scrollLeft),
     layout.pinnedRightWidth,
   );
   const row = rowAtY(y, layout.rowGeometry, rowCount);

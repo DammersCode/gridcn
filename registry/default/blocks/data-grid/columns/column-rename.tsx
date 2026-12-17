@@ -34,7 +34,8 @@ export function useColumnRename(column: AnyColumnDef, enabled: boolean) {
     renaming,
     /** Runs `sort` now, or after the double-click window for a click on the title of a renamable column; `true` when it took the click. */
     holdTitleClick(event: ReactMouseEvent<HTMLElement>, sort: () => void): boolean {
-      if (!canRename || !onTitle(event.target)) return false;
+      // a script or assistive technology clicks with detail 0 and never double-clicks
+      if (!canRename || event.detail === 0 || !onTitle(event.target)) return false;
       clearClick();
       if (event.detail === 1) clickTimer.current = setTimeout(() => {
         clickTimer.current = null;

@@ -46,17 +46,22 @@ describe("a grid without the spreadsheet editing props", () => {
 
     await page.getByRole("gridcell", { name: "Beta" }).click();
     await frame();
-    const steps: number[] = [];
-    for (const key of ["{ArrowDown}", "x", "{Enter}"]) {
-      const before = rowRenders;
-      await userEvent.keyboard(key);
-      await frame();
-      steps.push(rowRenders - before);
-    }
-    expect(steps).toEqual(STEP_RENDERS);
+    const active = () => el.querySelector('[role="gridcell"][data-active]')?.textContent;
+    const editing = () => el.querySelector("[data-editing]");
+    await expect.poll(active).toBe("Beta");
+    const before = rowRenders;
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(active).toBe("Gamma");
+    await userEvent.keyboard("x");
+    await expect.poll(editing).not.toBeNull();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(editing).toBeNull();
+    await expect.poll(active).toBe("x");
+    await frame();
+    expect(rowRenders - before).toBe(KEY_RENDERS);
     expect(el.querySelectorAll('[role="row"]').length).toBe(4);
   });
 });
 
 const MOUNT_RENDERS = 6;
-const STEP_RENDERS = [4, 2, 2];
+const KEY_RENDERS = 8;

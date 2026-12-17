@@ -57,8 +57,8 @@ import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-r
 import { hasActiveFilters } from "./sort-filter/filter-tree";
 import { useSpareRowMode } from "./rows/spare-row";
 
-// The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const HEADER_END_WIDTH = 36;
+// The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
 // An open edge fades into the background unless `--grid-scroll-shadow` sets a shadow color.
 const OPEN_EDGE_COLOR = "var(--grid-scroll-shadow, var(--grid-scroll-fade-color, var(--color-background)))";
@@ -128,6 +128,8 @@ function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean
     // so the transforms multiply the scroll offset by this and the per-tick scroll write is identical in both directions.
     "--grid-dir": directionSign(direction),
   };
+  const lastRight = layout.trackRights.at(-1) ?? 0;
+  if (lastRight < layout.totalWidth) viewportStyle["--grid-columns-end"] = layout.unmeasuredCss?.trackRights.at(-1) ?? `${lastRight}px`;
   for (let i = 0; i < columnCount; i++) {
     // Recomputed meaning: static parts only — the live scroll term is added in
     // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
@@ -496,7 +498,7 @@ type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootSha
 /** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
 function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
   const { renderHeaderMenu, renderHeaderFilter, renderHeaderEnd, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
-  const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, errorRowCount, direction, labels, rowCount } = shape;
+  const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, errorRowCount, direction, labels, rowCount, spareRowCount } = shape;
   const pinnedTopCount = topBandRowCount + errorRowCount;
   const { template } = layout;
   const renderedRowsRef = useRef<RenderedRows | null>(null);
@@ -508,7 +510,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
   const cellTypes = useDataGridCellTypes();
   // With zero rows the header buttons are the tab stops; without one, the root stays a stop so the keyboard can scroll it.
   const headerButtons = { hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter), cellTypes };
-  const rootIsTabStop = !hasActiveCell && (rowCount > 0 || (!renderHeaderEnd && !visibleColumns.some((column) => hasHeaderButton(column, headerButtons))));
+  const rootIsTabStop = !hasActiveCell && (rowCount + spareRowCount > 0 || (!renderHeaderEnd && !visibleColumns.some((column) => hasHeaderButton(column, headerButtons))));
   const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes, labels }), [interaction, cellErrorScope, cellTypes, labels]);
   const contextValue = useMemo(
     () => ({
@@ -663,7 +665,7 @@ export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData
   const props = useDataPropPending() && !rootProps.loading ? { ...rootProps, loading: true } : rootProps;
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
   const shape = useRootShape(props);
-  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowCount, visibleColumns, gatesPending } = shape;
+  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowCount, spareRowCount, visibleColumns, gatesPending } = shape;
   const interaction = useRootInteraction(props, shape);
   const { storeApi, actions, ariaMultiselectable, readOnly } = interaction;
   const handlers = interaction.interaction;
@@ -709,7 +711,7 @@ export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData
         onFocus={(event) => {
           // Only a Tab onto the root seeds the first cell: a header or marker click keeps its selection, and a cell's bubbled focus never re-seeds.
           // The store holds the cursor, not the render: an api call can set it in the same tick.
-          if (event.target === event.currentTarget && !pointerInteractionRef.current && storeApi.getState().activeCell === null && rowCount > 0) {
+          if (event.target === event.currentTarget && !pointerInteractionRef.current && storeApi.getState().activeCell === null && rowCount + spareRowCount > 0) {
             actions.selectCellAt({ col: 0, row: 0 });
           }
           pointerInteractionRef.current = false;

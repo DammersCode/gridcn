@@ -10,7 +10,7 @@ export type EmptyStateReason = "no-data" | "filtered";
 /** Function form of {@link DataGridRootProps.emptyState} — receives why the view is empty. */
 export type EmptyStateRenderer = (ctx: { reason: EmptyStateReason }) => ReactNode;
 
-/** Function form of {@link DataGridRootProps.renderHeaderEnd}. `addColumn` is set when `columnActions.insert` exists and adds a column after the last one; `label` is `labels.headerEnd.addColumn`, the name for such a button. */
+/** Function form of {@link DataGridRootProps.renderHeaderEnd}. `addColumn` is set when `columnActions.insert` exists and the grid is not `readOnly`; it adds a column after the last one; `label` is `labels.headerEnd.addColumn`, the name for such a button. */
 export type HeaderEndRenderer = (ctx: { addColumn?: (() => void) | undefined; label: string }) => ReactNode;
 
 /** Which built-in loading presentation the slot is replacing: the skeleton (zero rows in view) or the header bar (rows present). */

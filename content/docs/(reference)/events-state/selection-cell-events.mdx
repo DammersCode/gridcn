@@ -102,6 +102,8 @@ The payload is a `ViewCellRef` or `null`. The callback fires when:
 - another record comes under the active cell, such as a lazy row that loads,
 - the grid clears the active cell.
 
+On the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row), `rowId` is `""`, because the row is not part of `data`. Check for it before you load a record by id.
+
 Re-selecting the same cell does not fire it. A rebuild that keeps the record and column in place does not fire it. A value-only write to the cell does not fire it.
 
 When the row or column of the active cell leaves the view, the grid moves the active cell to the nearest cell in the view. The selection collapses onto that cell. If the active cell is the edited cell, the edit cancels and the active cell becomes `null`. When the view becomes empty, the active cell is `null` and the current range clears.

@@ -359,6 +359,8 @@ function moveCheckedRows(d: Dispatch, action: "moveRowsUp" | "moveRowsDown"): vo
   if (moved && active) d.scrollCellIntoView(active);
 }
 
+const pendingMoves = new WeakMap<object, () => void>();
+
 function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveColumnTowardEnd"): void {
   const { state, storeApi } = d;
   if (!state.enableColumnReorder) return;
@@ -374,13 +376,15 @@ function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveCo
     if (active) d.scrollCellIntoView(active);
   };
   if (!state.columnActions?.move) return announceMoved();
-  // the app moves the column: speak once its new `columns` shows the move
+  // the app moves the column: speak once its new `columns` shows the move, and never for a move it refused
+  pendingMoves.get(storeApi)?.();
   const off = storeApi.subscribe((next, prev) => {
     if (next.visibleColumns === prev.visibleColumns) return;
     off();
     // the columns sync runs during a render
-    queueMicrotask(announceMoved);
+    if (next.visibleColumns.findIndex((candidate) => candidate.id === column.id) !== index) queueMicrotask(announceMoved);
   });
+  pendingMoves.set(storeApi, off);
 }
 
 function resizeTargetColumn(d: Dispatch, action: "widenColumn" | "narrowColumn"): void {
@@ -473,6 +477,8 @@ function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
   handler?.(d, action);
 }
 
+const SPARE_ROW_SKIPS: ReadonlySet<string> = new Set(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "toggleDetail", "openLink", "openCellMenu"]);
+
 /**
  * Executes one already-resolved keymap action against the store — the dispatch shared by the
  * in-grid keydown handler and the global-shortcut window layer, so a globally registered action
@@ -481,8 +487,6 @@ function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
  * actions that would preventDefault in-grid.
  * Not part of the public hook surface.
  */
-const SPARE_ROW_SKIPS: ReadonlySet<string> = new Set(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "toggleDetail", "openLink", "openCellMenu"]);
-
 export function dispatchGridAction(args: GridActionDispatch): void {
   const state = args.storeApi.getState();
   const d: Dispatch = {
@@ -494,9 +498,9 @@ export function dispatchGridAction(args: GridActionDispatch): void {
   };
   if (runCommand(d) || !hasHandler(args.action)) return;
   // the spare row holds no data, so a row or range action has nothing to act on
-  if (state.activeCell !== null && isSpareRow(state, state.activeCell.row) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
+  if (isSpareRow(state, state.activeCell?.row ?? 0) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
-  if (d.rowCount === 0 && NAVIGATION_HANDLERS[args.action]) return;
+  if (d.rowCount === 0 && !isSpareRow(state, 0) && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);
 }
 

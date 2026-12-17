@@ -111,6 +111,14 @@ describe("spare row and header end slot accessibility", () => {
     expect(await violations()).toBe("");
   });
 
+  it("takes the first row of an empty grid by keyboard alone", async () => {
+    await mount(0);
+    document.querySelector<HTMLElement>('[role="grid"]')!.focus();
+    await vi.waitFor(() => expect(spareCell(0)?.hasAttribute("data-active")).toBe(true));
+    await userEvent.keyboard("x{Enter}");
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-grid-rows-canvas] [role="row"]')).toHaveLength(1));
+  });
+
   it("counts the spare row in aria-rowcount and gives it the last aria-rowindex", async () => {
     await mount(3);
     const grid = document.querySelector('[role="grid"]')!;

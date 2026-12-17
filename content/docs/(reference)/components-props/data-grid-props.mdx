@@ -92,6 +92,8 @@ These props set the look and the states of the grid. When you compose the parts 
 | `errorState` | `ReactNode \| (ctx) => ReactNode` | none | Replaces the built-in error state. A function receives `{ error, retry }`. |
 | `renderHeaderMenu` | `HeaderMenuRenderer` | none | Renders a menu trigger in each header cell. |
 | `renderHeaderFilter` | `HeaderFilterRenderer` | none | Renders the header filter in each column that offers a set filter (`isAnyOf` or `isNoneOf`) and is not `filterable: false`. |
+| `renderHeaderEnd` | `HeaderEndRenderer` | none | Renders one track after the last column, such as an "Add column" button. A function receives `{ addColumn, label }`. `addColumn` is missing without `columnActions.insert` and while the grid is `readOnly`. See [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#header-end). |
+| `headerEndWidth` | `number` | `36` | Width of the `renderHeaderEnd` track in px. |
 | `renderMarker` | `MarkerCellRenderer` | none | Replaces the content of a row marker cell. A function receives `MarkerCellRenderCtx`. Needs a `rowMarkers` mode other than `"none"`. |
 | `renderMarkerHeader` | `MarkerHeaderRenderer` | none | Replaces the select-all checkbox of the marker header. A function receives `MarkerHeaderRenderCtx`. |
 | `renderGroupLabel` | `(ctx) => ReactNode` | `column: key (count)` | Renders the content of a group row label. |

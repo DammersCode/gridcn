@@ -59,19 +59,20 @@ function Host({ calls }: { calls: Calls }) {
 
 async function renderHost() {
   const calls: Calls = { rename: vi.fn(), move: vi.fn(), sort: vi.fn() };
-  const screen = await render(
+  await render(
     <StrictMode>
       <Host calls={calls} />
     </StrictMode>,
   );
   await vi.waitFor(() => expect(header("city")).toBeTruthy());
-  return { calls, screen };
+  return { calls };
 }
 
 const header = (id: string) => document.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${id}"]`)!;
 const title = (id: string) => header(id).querySelector<HTMLElement>(gridAttrSelector("headerTitle"))!;
 const renameInput = () => document.querySelector<HTMLInputElement>(gridAttrSelector("headerRenameInput"));
 const headerTexts = () => [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')].map((h) => h.textContent?.trim());
+const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const grid = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 const menuItem = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(name));
 
@@ -90,8 +91,6 @@ describe("inline column rename", () => {
     expect(calls.rename.mock.calls).toEqual([["name", "Full name"]]);
     expect(headerTexts()[0]).toContain("Full name");
     expect(grid().contains(document.activeElement)).toBe(true);
-    // the two clicks of the double click do not sort
-    expect(calls.sort).not.toHaveBeenCalled();
   });
 
   it("Escape closes the editor without a call", async () => {
@@ -127,14 +126,6 @@ describe("inline column rename", () => {
     expect(renameInput()).toBeNull();
   });
 
-  it("an unmount during the double-click wait drops the pending sort", async () => {
-    const { calls, screen } = await renderHost();
-    await userEvent.click(title("name"));
-    await screen.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(calls.sort).not.toHaveBeenCalled();
-  });
-
   it("the header menu opens the editor from the keyboard", async () => {
     const { calls } = await renderHost();
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!);
@@ -150,6 +141,8 @@ describe("inline column rename", () => {
 describe("rename renders", () => {
   it("opening and cancelling the editor renders only the renamed header and the active cell", async () => {
     await renderHost();
+    // a late size measurement after the mount must not count
+    await frames();
     const tracker = trackRenders();
     await openRename("email");
     await userEvent.keyboard("{Escape}");

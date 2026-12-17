@@ -11,10 +11,8 @@ export const GRID_ATTR = {
   pinned: "data-pinned",
   /** cell.tsx: present (`""`) on a `data-grid-pinned-rows` band cell (rendered via `DataGridCell`'s `pinned` mode). */
   pinnedRow: "data-grid-pinned-row",
-  /** rows/spare-row.tsx: present (`""`) on the spare row and its cells. */
+  /** rows/spare-row.tsx: present (`""`) on the spare row. */
   spareRow: "data-spare-row",
-  /** rows/spare-row.tsx: present (`""`) on the spare row while it sits at the bottom of the viewport. */
-  spareRowStuck: "data-spare-row-stuck",
   /** header.tsx: present (`""`) on the `renderHeaderEnd` track. */
   headerEnd: "data-grid-header-end",
   /** header-cell.tsx: present (`""`) on the title of a string header; a double-click on it renames the column. */

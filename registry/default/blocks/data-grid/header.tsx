@@ -28,7 +28,7 @@ import type { HeaderEndRenderer } from "./root-props";
 
 /** The `renderHeaderEnd` track: not a column, so copy, export, find, and the columns menu never see it. */
 function DataGridHeaderEnd({ render, lastColumnId, gridColumnStart, rowSpan }: { render: HeaderEndRenderer; lastColumnId: string | null; gridColumnStart: number; rowSpan: number }): ReactNode {
-  const canInsert = useDataGridStore((s) => s.columnActions?.insert !== undefined);
+  const canInsert = useDataGridStore((s) => !s.readOnly && s.columnActions?.insert !== undefined);
   const { _insertColumn } = useDataGridInternalActions();
   const label = useDataGridLabels().headerEnd.addColumn;
   const addColumn = canInsert ? () => _insertColumn(lastColumnId, "right") : undefined;
@@ -199,7 +199,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     />
   );
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
-  const headerEnd = renderHeaderEnd && <DataGridHeaderEnd render={renderHeaderEnd} lastColumnId={columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
+  const headerEnd = renderHeaderEnd && <DataGridHeaderEnd render={renderHeaderEnd} lastColumnId={columns.at(-1)?.pin === "end" ? null : columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
   const indicator = dragState && dropIndicator && (
     <div style={dropIndicator.style}>
       <DropLine edge={dragState.position} orientation="vertical" place={dropIndicator.place} />

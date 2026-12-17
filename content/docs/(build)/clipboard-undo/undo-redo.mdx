@@ -14,7 +14,7 @@ A user who pastes over the wrong cells needs a way back. The `data-grid-history`
 
 ## How it works [#how-it-works]
 
-Each entry on the stack is one change: the operations (`ops`) of one `onDataChange` call. A paste, a fill, and the delete of a range are one entry each. Operations address rows by row id, so an entry finds its row again after a sort or a filter moves it.
+Each entry on the stack is one change: the operations (`ops`) of one `onDataChange` call. A paste, a fill, and the delete of a range are one entry each. Operations address rows by row id, so an entry finds its row again after a sort or a filter moves it. A [column action](/docs/editing-cells/spreadsheet-editing#column-actions) is one entry too.
 
 Undo applies the inverse of the most recent entry as one change with `source: "history"`. Redo applies the entry again. A new change clears the redo stack.
 
@@ -22,7 +22,7 @@ If a row that the entry needs is missing from the data, undo and redo apply noth
 
 ## Quick start: useDataGridState [#quick-start-usedatagridstate]
 
-`useDataGridState` is the short path to undo and redo. It owns the `data` array and passes it to the grid as the controlled `data` prop. Each undo writes through the grid, and the hook stores the result. Spread the result onto `DataGrid`:
+`useDataGridState` owns the `data` array and passes it to the grid as the controlled `data` prop. Each undo writes through the grid, and the hook stores the result. Spread the result onto `DataGrid`:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -116,7 +116,7 @@ A `readOnly` grid refuses writes, so it records nothing. The keys, `undo`, and `
 
 Undo works in every data mode. Entries address rows by row id, so they follow server sort and server filter. In server pagination, `data` holds one page. An undo or redo for a row of another page keeps its entry and reports `"unloaded-rows"` to `onSkip`. It applies when the page shows again.
 
-`onSave` receives an undo or a redo as a change with `source: "history"`. Your handler sends the inverse change to the server like any other change. If `onSave` refuses all or part of a change, the grid reverts the refused rows. See [Refused undo and redo](#refused-undo).
+`onSave` receives an undo or a redo as a change with `source: "history"`. Your handler sends it to the server like any other change. If `onSave` refuses all or part of a change, the grid reverts the refused rows. See [Refused undo and redo](#refused-undo).
 
 If your `onDataChange` writes to your backend and you pass no `onSave`, the stack does not learn whether the server accepted the write. After a failed save, call `rollback(change)`.
 

@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, GridAction } from "../types";
@@ -9,7 +9,7 @@ import { buildExportHeaders, buildExportRows, exportRowPlan } from "@/registry/d
 import { DataGridRoot } from "../root";
 import { DataGridHeader } from "../header";
 import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
-import { computeSelectionStats } from "@/registry/default/blocks/data-grid-status-bar/compute-selection-stats";
+import { DataGridStatusBar } from "@/registry/default/blocks/data-grid-status-bar/status-bar";
 
 type Row = { id: string; name: string; n: number };
 const columns: ColumnDef<Row, unknown>[] = [
@@ -57,19 +57,31 @@ describe("what leaves the spare row out", () => {
   it("find and replace never matches the draft", () => {
     const s = mountWithDraft().getState();
     expect(planReplace(s, "draft", "y").patches).toEqual([]);
+    // "a" is in the first row and in the draft
+    expect(planReplace(s, "a", "y").patches).toHaveLength(1);
   });
 
-  it("the status bar counts no cell of the spare row", () => {
-    const s = mountWithDraft().getState();
-    const stats = computeSelectionStats({
-      rects: [{ x: 0, y: 2, width: 2, height: 2 }],
-      rowCount: s.viewIndex.length,
-      colCount: 2,
-      valueAt: (row, col) => (s.data[s.viewIndex[row]!] as Row | undefined)?.[col === 0 ? "name" : "n"],
-      isEmptyAt: () => false,
-      columnIdAt: (col) => columns[col]!.id,
-    });
-    expect(stats.count).toBe(2);
+  it("the status bar counts the data rows only, also while a new draft is open", () => {
+    let api: StoreApi<DataGridStoreState> | null = null;
+    let next = 0;
+    function Probe() {
+      api = useDataGridRawStore();
+      return null;
+    }
+    render(
+      <DataGridProvider columns={columns} defaultData={rows} getRowId={(r: Row) => r.id} spareRow createRow={() => ({ id: `new${next++}`, name: "", n: 9 })}>
+        <Probe />
+        <DataGridStatusBar aggregates={["count", "sum"]} />
+      </DataGridProvider>,
+    );
+    const { actions } = api!.getState();
+    act(() => actions.startEditingAt({ row: 3, col: 0 }, "d"));
+    act(() => actions.commitEditing("d"));
+    act(() => actions.selectColumnAt(1));
+    expect(screen.getByRole("status").textContent).toBe("Count 4Sum 15");
+    act(() => actions.startEditingAt({ row: 4, col: 0 }, "x"));
+    expect(api!.getState().spareDraft?.rowId).toBe("new1");
+    expect(screen.getByRole("status").textContent).toBe("Count 4Sum 15");
   });
 
   it("a column copy holds the data rows only", () => {

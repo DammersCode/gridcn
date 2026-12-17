@@ -127,6 +127,8 @@ The grid adds no rows in these cases:
 - A sort, a filter, groups, a tree, pages, or `totalRowCount` order the view.
 - The grid is `readOnly`, or the server hook holds the rows.
 
+A paste into the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row) adds rows whenever the spare row shows. `enablePasteNewRows={false}`, a sort, a filter, pages, and `totalRowCount` do not stop it.
+
 ## Result
 
 Copy writes `$1.5` for the price, and a paste of `$1.5` stores `1.5`. A `processPaste` that returns `false` writes nothing.

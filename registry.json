@@ -3939,13 +3939,15 @@
       "name": "data-grid-spreadsheet-demo",
       "type": "registry:example",
       "title": "Data Grid Spreadsheet Demo",
-      "description": "A table editor: a spare row after the last row adds rows, an Add column button after the last header, and column insert, rename, delete and move through columnActions.",
+      "description": "A table editor: a spare row after the last row adds rows, an Add column button after the last header, and column insert, rename, delete and move through columnActions, with a header menu and undo.",
       "author": "gridcn",
       "dependencies": [
         "lucide-react@^1.46.0"
       ],
       "registryDependencies": [
         "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-context-menu",
+        "DammersCode/gridcn/data-grid-history",
         "button"
       ],
       "files": [

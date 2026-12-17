@@ -98,6 +98,7 @@ describe("undo after column actions and spare-row inserts", () => {
       fc.asyncProperty(fc.array(command, { minLength: 1, maxLength: 8 }), async (commands) => {
         const t = mount();
         for (const c of commands) await t.run(c);
+        if (commands.some((c) => c.kind === "insert" || c.kind === "spare")) expect(t.ref.history!.historySize).toBeGreaterThan(0);
         for (let i = 0; i < 40 && t.ref.history!.canUndo; i++) await t.step(() => t.ref.history!.undo());
         expect(t.ref.columns.map((c) => [c.id, c.header])).toEqual(startColumns.map((c) => [c.id, c.header]));
         expect(t.ref.rows).toEqual(startRows);

@@ -211,6 +211,22 @@ describe("paste into the spare row", () => {
     expect(changes[0]!.ops.map((op) => op.type)).toEqual(["insert", "insert"]);
   });
 
+  it("follows the spare row and its column when a row and a column arrive during processPaste", async () => {
+    let answer: (cells: string[][]) => void = () => {};
+    const { store } = setup({ spareRow: true, processPaste: () => new Promise<string[][]>((resolve) => (answer = resolve)) });
+    store.getState().actions.selectCellAt({ col: 1, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "x", undefined, store);
+    store.getState().actions.insertRowsAt(2, 1, "below");
+    store.getState().actions.setColumnOrder("b", "a", "before");
+    answer([["x"]]);
+    await Promise.resolve();
+    await Promise.resolve();
+    const data = store.getState().data as Row[];
+    expect(data).toHaveLength(5);
+    expect(data[3]).toMatchObject({ a: "", b: "" });
+    expect(data[4]).toMatchObject({ a: "", b: "x" });
+  });
+
   it("keeps the new rows last under a sort and a filter until the view changes", () => {
     const { store } = setup({ spareRow: true, sortState: [{ columnId: "a", direction: "desc" }], filterState: [{ columnId: "a", operator: "contains", value: "a" }] });
     store.getState().actions.selectCellAt({ col: 0, row: 3 });

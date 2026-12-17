@@ -226,7 +226,7 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
           const priorId = priorIds.get(op);
           return priorId !== undefined && loaded(priorId) ? { ...op, rowId: priorId } : op;
         }) };
-        return rebaseOntoCurrent(target, { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById });
+        return rebaseOntoCurrent(withShownCells(target, columnRecords.ids), { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById });
       };
       const change = direction === "undo" ? history.undo(rebase) : history.redo(rebase);
       if (!change) return;
@@ -495,6 +495,13 @@ function setShownId(ids: Map<string, string>, recordedId: string, columnId: stri
   for (const [key, value] of ids) if (value === prev) ids.set(key, columnId);
   ids.set(recordedId, columnId);
   ids.set(prev, columnId);
+}
+
+/** `change` with the cells of its updates on the column ids shown now: an inserted column can come back under a new id. */
+function withShownCells<TData>(change: DataChange<TData>, ids: ReadonlyMap<string, string>): DataChange<TData> {
+  if (ids.size === 0) return change;
+  const ops = change.ops.map((op) => (op.type === "update" && op.cells ? { ...op, cells: op.cells.map((cell) => ({ ...cell, columnId: ids.get(cell.columnId) ?? cell.columnId })) } : op));
+  return { ...change, ops };
 }
 
 /** `record` with each column id replaced by the id its column shows now. */

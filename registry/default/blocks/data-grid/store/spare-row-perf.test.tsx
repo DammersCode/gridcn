@@ -34,10 +34,9 @@ const typeIntoSpareRow = (store: StoreApi<DataGridStoreState>) => () =>
   });
 
 describe("the spare row at scale", () => {
-  const small = mount(1_000);
-  const large = mount(100_000);
-
   it("decides whether it shows in constant time: 100 times the rows take less than 4 times as long", () => {
+    const small = mount(1_000);
+    const large = mount(100_000);
     const shown = (store: StoreApi<DataGridStoreState>) => () => {
       const s = store.getState();
       for (let i = 0; i < 20_000; i++) spareRowShown(s);
@@ -46,10 +45,12 @@ describe("the spare row at scale", () => {
     expect(pairedMedian(shown(small), shown(large), (smallMs, largeMs) => largeMs / Math.max(smallMs, 0.05), 7)).toBeLessThan(4);
   });
 
-  it("commits a typed row in at most linear time: 100 times the rows take less than 150 times as long", () => {
-    const before = large.getState().data.length;
-    // one data copy per commit grows 100 times; a scan per row would grow 10,000 times
-    expect(pairedMedian(typeIntoSpareRow(small), typeIntoSpareRow(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(150);
-    expect(large.getState().data.length).toBe(before + 7);
+  it("commits a typed row in at most linear time: 100 times the rows take less than 60 times as long", () => {
+    // mounted here, so every run also times the React updates of the open grids
+    const small = mount(1_000);
+    const large = mount(100_000);
+    // The fixed cost of a commit hides most of the data copy: 12 runs measured 6-16, 4 runs with coverage 10-30. A scan per row grows 10,000 times.
+    expect(pairedMedian(typeIntoSpareRow(small), typeIntoSpareRow(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(60);
+    expect(large.getState().data.length).toBe(100_007);
   });
 });

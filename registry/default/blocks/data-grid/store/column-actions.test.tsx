@@ -163,6 +163,25 @@ describe("columnActions.move", () => {
     expect(store.getState().columnOrder).toBeNull();
   });
 
+  it.each([
+    ["right", "c", "after", ["c", "a", "b", "d"]],
+    ["to the end", "d", "after", ["c", "d", "a", "b"]],
+  ] as const)("moves a group %s as one block", (_name, target, place, expected) => {
+    const start = [col("a"), col("b"), col("c"), { ...col("b"), id: "d" }];
+    const { calls, ids, store } = mount({ columnGroups: [{ id: "g", header: "G", children: ["a", "b"] }] }, { start });
+    act(() => void store.getState().actions.setColumnOrder("g", target, place));
+    expect(calls.move).toHaveLength(2);
+    expect(store.getState().columns.map((c) => c.id)).toEqual(expected);
+    expect(ids()).toEqual(expected);
+  });
+
+  it("moves a group to the left as one block", () => {
+    const start = [{ ...col("b"), id: "d" }, col("c"), col("a"), col("b")];
+    const { store } = mount({ columnGroups: [{ id: "g", header: "G", children: ["a", "b"] }] }, { start });
+    act(() => void store.getState().actions.setColumnOrder("g", "d", "before"));
+    expect(store.getState().columns.map((c) => c.id)).toEqual(["a", "b", "d", "c"]);
+  });
+
   it("counts toIndex in columns, with pinned and hidden columns in it", () => {
     const start = [col("a"), { ...col("b"), pin: "start" as const }, { ...col("h"), hidden: true }, col("c")];
     const { calls, ids, store } = mount({}, { start });

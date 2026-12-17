@@ -260,7 +260,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
       onClick={handleClick}
       onDoubleClick={rename.onDoubleClick}
     >
-      {renderHeaderCell ? renderHeaderCell({ column, index, width, headerClickBehavior, sortState }, defaultContent) : defaultContent}
+      {renderHeaderCell && !rename.renaming ? renderHeaderCell({ column, index, width, headerClickBehavior, sortState }, defaultContent) : defaultContent}
       {columnResizable && (
         <div
           data-grid-resize-handle=""

@@ -327,6 +327,16 @@ function withRowsAtEnd(s: DataGridReadState, rows: readonly unknown[]): DataGrid
   return { ...s, data: s.data.concat(rows), viewIndex: s.viewIndex.concat(rows.map((_, i) => s.data.length + i)) };
 }
 
+/** A check that the rows of a fill still sit where they sat in `s`: a fill that adds a row addresses them by position. */
+function sameFillRows(s: DataGridReadState, source: GridRect, strip: GridRect): (now: DataGridReadState) => boolean {
+  const rows = [...rowsOf(source), ...rowsOf(strip)];
+  const before = candidateRowIds(s, rows);
+  return (now) => {
+    const ids = candidateRowIds(now, rows);
+    return ids.length === before.length && ids.every((id, i) => id === before[i]);
+  };
+}
+
 /** Applies processed fill text: one `applyCellUpdates` batch, held while an async schema validates, and the selection expanded over source and strip. */
 function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   const actions = useDataGridActions();
@@ -343,7 +353,7 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
       const resolution = resolveBulkWrites(candidates, s);
       if (resolution instanceof Promise) {
         const token = guard.begin();
-        const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+        const snapshot = snapshotBulkBatch(s, candidateRowIds(now, candidates));
         if (heldRunRef.current && !heldRunRef.current.aborted) gates.abortRun(heldRunRef.current, "superseded");
         const settle = holdRun(gates, heldRunRef, gates.begin("validate", fillRefused));
         void resolution.then((resolved) => {
@@ -381,9 +391,10 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
       if (!rows) return;
       if (!rows.some(isThenable)) return writeFill(now, source, strip, processed, rows);
       const settle = holdRun(gates, heldRunRef, run);
+      const inPlace = sameFillRows(now, source, strip);
       void Promise.all(rows).then((resolved) => {
         const current = storeApi.getState();
-        if (settle() && !fillRefused(current) && current.data.length === now.data.length && spareRowOf(storeApi) !== null) writeFill(current, source, strip, processed, resolved);
+        if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === strip.y + strip.height - 1) writeFill(current, source, strip, processed, resolved);
       }, (error: unknown) => {
         if (settle()) reportCallbackError("createRow rejected, so the fill is cancelled:", error, "[data-grid-fill]");
       }).catch(fillThrew);
@@ -440,10 +451,11 @@ function useRunFill(input: FillRunInput) {
       const settle = holdRun(gates, heldRunRef, run);
       const token = guard.begin();
       const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
+      const inPlace = strip.y + strip.height - 1 === spareRowOf(storeApi) ? sameFillRows(s, source, strip) : null;
       void processed.then(
         (final) => {
           const current = storeApi.getState();
-          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
+          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot) || inPlace?.(current) === false) return;
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
@@ -661,9 +673,9 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     const rowCount = s.viewIndex.length;
     const colCount = s.visibleColumns.length;
     const pointed = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
-    // the spare row is one more row a fill can reach
+    // the spare row is one more row a fill can reach, but not while it sticks over rows further up
     const spare = spareRowOf(storeApi) !== null;
-    const overSpare = spare && pointed !== null && scrollElement.ownerDocument.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-spare-row]") != null;
+    const overSpare = spare && pointed?.row === rowCount - 1 && scrollElement.ownerDocument.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-spare-row]") != null;
     const coord = overSpare && pointed ? { ...pointed, row: rowCount } : pointed;
     fillStore.getState().setFillPreview(computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount: rowCount + (spare ? 1 : 0), colCount }));
   }, [fillStore, scrollRef, storeApi]);

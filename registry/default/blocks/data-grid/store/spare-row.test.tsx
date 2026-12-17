@@ -52,6 +52,12 @@ describe("spareRowShown", () => {
     const { store } = mount(extra);
     expect(spareRowShown(store.getState())).toBe(shown);
   });
+
+  it("is false while every matching row is selected", () => {
+    const { store } = mount();
+    act(() => store.setState({ allMatching: true }));
+    expect(spareRowShown(store.getState())).toBe(false);
+  });
 });
 
 describe("the spare row", () => {
@@ -99,13 +105,59 @@ describe("the spare row", () => {
     expect(store.getState().spareDraft).toBeNull();
   });
 
-  it("keeps a new row last under a sort until the next view change", () => {
-    const { store, actions, names } = mount({ defaultSortState: [{ columnId: "name", direction: "asc" }] });
-    expect(names()).toEqual(["a", "b", "c"]);
+  it.each([
+    ["a sort", { defaultSortState: [{ columnId: "name", direction: "asc" as const }] }],
+    ["a filter that hides it", { defaultFilterState: [{ columnId: "name", operator: "notEquals", value: "0" }] }],
+  ])("keeps a new row last and the cursor on the next spare row under %s, until the next sort", (_name, extra) => {
+    const { store, actions, names } = mount(extra);
+    expect([...names()].sort()).toEqual(["a", "b", "c"]);
     act(() => actions().startEditingAt({ row: 3, col: 0 }, "0"));
-    act(() => actions().commitEditing("0"));
-    expect(names()).toEqual(["a", "b", "c", "0"]);
+    act(() => actions().commitEditing("0", { dx: 0, dy: 1 }));
+    expect(names().at(-1)).toBe("0");
     expect(store.getState().viewStale).toBe(true);
+    expect(store.getState().activeCell).toEqual({ row: 4, col: 0 });
+    act(() => actions().setSortState([{ columnId: "name", direction: "desc" }]));
+    expect(names()).toEqual("defaultSortState" in extra ? ["c", "b", "a", "0"] : ["c", "b", "a"]);
+  });
+
+  it("counts a new row in the search matches", () => {
+    const { store, actions } = mount();
+    act(() => actions().setSearchText("zz"));
+    expect(store.getState().searchMatches).toHaveLength(0);
+    act(() => actions().startEditingAt({ row: store.getState().viewIndex.length, col: 0 }, "zz"));
+    act(() => actions().commitEditing("zz"));
+    expect(store.getState().searchMatches).toHaveLength(1);
+  });
+
+  it("opens on its own draft while an edit with an error is open", () => {
+    const strict: ColumnDef<Row, unknown>[] = columns.map((column) => (column.id === "name" ? { ...column, validate: (value: unknown) => (value === "bad" ? "no" : null) } : column));
+    const { store, actions } = mount({ columns: strict });
+    act(() => actions().startEditingAt({ row: 0, col: 0 }, "bad"));
+    act(() => actions().commitEditing("bad"));
+    expect(store.getState().editingError).toBeTruthy();
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    expect(store.getState().editing?.rowId).toBe("new0");
+    expect(store.getState().spareDraft?.rowId).toBe("new0");
+  });
+
+  it("turns a full last page with the new row, and goes on typing there", () => {
+    const onPageChange = vi.fn();
+    const { store, actions, names } = mount({ defaultPageSize: 3, onPageChange });
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    act(() => actions().commitEditing("d", { dx: 0, dy: 1 }));
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2);
+    expect(names()).toEqual(["d"]);
+    expect(store.getState()).toMatchObject({ page: 2, activeCell: { row: 1, col: 0 } });
+    expect(spareRowShown(store.getState())).toBe(true);
+  });
+
+  it("asks a controlled page for the next page and leaves the page to the app", () => {
+    const onPageChange = vi.fn();
+    const { store, actions } = mount({ pageSize: 3, page: 1, onPageChange });
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    act(() => actions().commitEditing("d"));
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2);
+    expect(store.getState().page).toBe(1);
   });
 
   it("opens the editor once an async createRow resolves", async () => {
@@ -156,6 +208,17 @@ describe("the spare row", () => {
       expect(g.store.getState().spareDraft).toBeNull();
     });
 
+    it("starts again after Escape, and does not join the cancelled start", async () => {
+      const g = mountPending();
+      g.type("a");
+      act(() => g.actions().cancelEditing());
+      expect(g.signals[0]!.aborted).toBe(true);
+      g.type("b");
+      expect(g.createRow).toHaveBeenCalledTimes(2);
+      await act(async () => g.answers[1]!(late));
+      expect(g.store.getState().editing).toMatchObject({ rowId: "late", initialText: "b" });
+    });
+
     it("opens on the moved spare row when a row arrives meanwhile", async () => {
       const g = mountPending({ data: rows });
       g.type("a");
@@ -166,7 +229,7 @@ describe("the spare row", () => {
 
     it.each([
       ["undefined", undefined, 0],
-      ["null", null, 1],
+      ["null", null, 0],
     ])("opens nothing when createRow answers %s", async (_name, answer, reports) => {
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);
@@ -274,6 +337,12 @@ describe("keyboard actions on the spare row", () => {
     press(g.store, "selectAll");
     const range = g.store.getState().selection.current?.range;
     expect(range && range.y + range.height).toBeLessThanOrEqual(3);
+  });
+
+  it.each<GridAction>(["moveDown", "moveFirstCell", "moveLastCell"])("%s reaches it on an empty grid", (action) => {
+    const g = mount({ defaultData: [] });
+    press(g.store, action);
+    expect(g.store.getState().activeCell?.row).toBe(0);
   });
 
   it("moveUp leaves it for the last row", () => {

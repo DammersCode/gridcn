@@ -7,13 +7,14 @@ Issue #111 is the contract. This spec records the open details and the deviation
 
 - `DataGridProvider`: `spareRow?: boolean | "inline"` (default `false`), `columnActions?: DataGridColumnActions`,
   `onBeforeDeleteColumns?: (columnIds, ctx) => boolean | void | Promise<boolean | void>`.
-- `DataGridRoot`: `renderHeaderEnd?: (ctx: { addColumn?: () => void }) => ReactNode`, `headerEndWidth?: number` (36).
+- `DataGridRoot`: `renderHeaderEnd?: (ctx: { addColumn?: () => void; label: string }) => ReactNode`, `headerEndWidth?: number` (36).
+  `addColumn` is missing without `columnActions.insert` and while the grid is `readOnly`.
 - `createRow` ctx `source` widens to `"insert" | "paste" | "spare" | "fill"`.
 - `columnActions.insert(at)`: `at = { index, side, anchorColumnId, column? }`. `column` is set only when undo
   restores a removed column; the app inserts that definition.
 - Each `columnActions` callback takes a last `ctx: { signal }`, like the other gates (gate name `columnAction`).
 - `onError` code `column-action-failed`. Plugin event `onColumnAction(record)`.
-- Labels: `spareRow` (`placeholder`, `rowName`, `addRow`), `headerEnd` (`addColumn`), `columnActions`
+- Labels: `spareRow` (`placeholder`, `rowName`), `headerEnd` (`addColumn`), `columnActions`
   (`insertLeft`, `insertRight`, `rename`, `renameInput`, `delete`, `select`, `failed`).
 
 ## Spare row
@@ -25,6 +26,7 @@ Issue #111 is the contract. This spec records the open details and the deviation
 - `true`: the row sticks to the bottom of the viewport while the end is out of view, and sits after the last
   row once the end scrolls in. The position is written in the per-tick scroll write; there is no scroll
   handler. `"inline"`: always after the last row.
+- A grid that fetches its own pages passes `spareRow` only on the last page; the grid cannot tell which page is last.
 - Server and scroll sources: the row shows only once the last row is loaded, and only inline (a stuck row
   that appears and disappears with block loads would flicker). Parity matrix: `gap`.
 - The cursor is on the spare row when `activeCell.row === viewIndex.length`. View rebuilds keep it there
@@ -32,12 +34,14 @@ Issue #111 is the contract. This spec records the open details and the deviation
 - Typing, Enter, F2 or a checkbox toggle on it calls `createRow(data.length, { source: "spare" })` and
   edits that draft. The commit writes one change with one `insert` op: one undo step, one `onSave` insert.
   An empty or unchanged value, or Escape, drops the draft. `createRow` has no side effects.
+- While an async `createRow` runs, typed text is kept and Enter does nothing.
 - While stuck, a key or a click that edits scrolls to the end first.
 - A paste on it creates all missing rows (`source: "paste"`), also without `enablePasteNewRows`. A fill drag
   can reach it when it is inline and creates one row (`source: "fill"`). Both are one change.
 - A new row stays at the end of the view (`viewStale`) under sort, filter and search until the next sort,
-  filter or page change.
-- Left out of `aria-rowcount`, counts, select-all, checked rows, copy, cut, Delete, export, print, find and
+  filter or page change. Client pages rebuild the view, so there a sort places the new row at once.
+- Client pages: a row typed on a full last page opens the next page, and the cursor goes there with it.
+- `aria-rowcount` counts it. It is left out of counts, select-all, checked rows, copy, cut, Delete, export, print, find and
   replace, status bar, presence and every row operation. `renderMarker` is not called; the marker shows "+".
 - `aria-rowindex` follows the last data row; pinned bottom rows move one index down.
 
@@ -55,11 +59,12 @@ Issue #111 is the contract. This spec records the open details and the deviation
   `column-delete`. `column-select` shows whenever column selection is on.
 - Rename: the menu item or a double-click on the title opens an input in the header. Enter and blur commit,
   Escape cancels, an empty or unchanged title does not call `rename`. With `rename`, a click on the title
-  sorts after the double-click window; keyboard sort never waits.
+  sorts after the double-click window; keyboard sort never waits. The current title is `headerText`, else the
+  header text, else the id. A renamed header shows the default content with the input, also with `renderHeaderCell`.
 - Remove: `onBeforeDeleteColumns` gates it (sync `false` or a promise of `false` declines).
 - Move: with `move`, a header drag, the menu and the keyboard move call `move(columnId, toIndex)`, where
   `toIndex` is the final index in `columns`. With `move`, the order of `columns` wins over a local order.
-- A pending callback holds the gesture. A throw or a rejection reaches `onError` with `column-action-failed`.
+- A pending callback holds the gesture. A second `insert` is refused while an async `insert` runs. A throw or a rejection reaches `onError` with `column-action-failed`.
 - With `columnActions`, a column that leaves `columns` drops its sort, filter, width and hidden entry, and a
   new column appears after its predecessor in `columns`. Without `columnActions`, 2.2 behaviour stays.
 
@@ -74,6 +79,10 @@ Issue #111 is the contract. This spec records the open details and the deviation
 
 - The new id of an insert is the first id that the next `columns` sync adds; no new id means no record.
 - Undo and redo skip `onBeforeDeleteColumns`. A rejected undo keeps the entry on its stack.
+- Undo without the inverse callback drops the entry. The values of a removed column cover the loaded rows only.
+- Undo of a remove of several columns calls `insert` once per column and waits up to 5 seconds for each to show.
+  If one does not show, the entry stays and can run again.
+- Redo writes cell values back into an inserted column, also when the app gave it a new id.
 - A spare-row insert is a normal data change on the same stack.
 
 ## Modes
@@ -81,7 +90,7 @@ Issue #111 is the contract. This spec records the open details and the deviation
 | Mode | Spare row | Header end, column actions |
 | --- | --- | --- |
 | Client data | sticky or inline | yes |
-| Client pagination | last page only | yes |
+| Client pagination | last page only; a typed row on a full last page opens the next page | yes |
 | Server pages, scroll, cursor | inline after the last row is loaded; insert through `onSave` | yes; no request change |
 | `sortMode="server"` | outside the server order; a new row stays last until the next fetch | yes |
 | Controlled `filterState` / `sortState` | unchanged | pruning a removed column emits the change once |
@@ -94,4 +103,5 @@ Issue #111 is the contract. This spec records the open details and the deviation
 - `insert` takes `at.column` for undo of remove.
 - `column-select` is a visible change of the header menu.
 - A paste on the spare row grows rows without `enablePasteNewRows`.
+- `aria-rowcount` counts the spare row (asked for "left out"): an `aria-rowindex` above `aria-rowcount` is invalid.
 - The "+" is the first Tab stop of the grid, not the stop after the last header cell.

@@ -12,6 +12,8 @@ import {
   type DataGridColumnActions,
   type HeaderEndRenderer,
 } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridContextMenu, DataGridHeaderDropdown } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
+import { useDataGridHistory } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 
 type SheetRow = { id: string } & Record<string, string>;
 type SheetColumn = { id: string; title: string };
@@ -39,10 +41,11 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
     </Button>
   ) : null;
 
-/** A table editor: type into the last row to add a row, use "+" or the header menu to add, rename, delete and move columns. */
+/** A table editor: type into the last row to add a row, use "+" or the header menu to add, rename, delete and move columns, and undo each step with Ctrl+Z. */
 export default function DataGridSpreadsheetDemo(): ReactNode {
   const [sheetColumns, setSheetColumns] = useState(initialColumns);
   const [lastAction, setLastAction] = useState("none yet");
+  const { plugin } = useDataGridHistory<SheetRow>();
 
   const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => sheetColumns.map((c) => ({ id: c.id, header: c.title, accessorKey: c.id, type: "text", width: 160 })), [sheetColumns]);
 
@@ -80,11 +83,20 @@ export default function DataGridSpreadsheetDemo(): ReactNode {
         createRow={createRow}
         columnActions={columnActions}
         enableColumnSelection
+        rowMarkers="number"
+        plugins={[plugin]}
       >
-        <DataGridRoot className="h-72" aria-label="Spreadsheet editing" renderHeaderEnd={renderHeaderEnd}>
-          <DataGridHeader />
-          <DataGridBody />
-        </DataGridRoot>
+        <DataGridContextMenu>
+          <DataGridRoot
+            className="h-72"
+            aria-label="Spreadsheet editing"
+            renderHeaderEnd={renderHeaderEnd}
+            renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
+          >
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
       </DataGridProvider>
       <p className="text-xs text-muted-foreground">Last column action: {lastAction}</p>
     </div>
