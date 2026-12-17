@@ -13,6 +13,7 @@ import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { gitConfig } from '@/lib/shared';
 import { getStepPosition } from '@/lib/step-position';
+import { footerItems } from '@/lib/slim-page-tree';
 
 // an unknown slug is a static 404, never an on-demand render that writes to the ISR cache
 export const dynamicParams = false;
@@ -24,10 +25,12 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 
   const MDX = page.data.body;
   const markdownUrl = getPageMarkdownUrl(page).url;
-  const position = page.data.type === 'step' ? getStepPosition(source.getPageTree(), page.url) : undefined;
+  const tree = source.getPageTree();
+  const position = page.data.type === 'step' ? getStepPosition(tree, page.url) : undefined;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    // the layout's tree has no page descriptions, so the footer gets its neighbours from the full tree
+    <DocsPage toc={page.data.toc} full={page.data.full} footer={{ items: footerItems(tree, page.url) }}>
       <DocsTitle>{page.data.title}</DocsTitle>
       {position && <p className="text-sm text-muted-foreground">Step {position.step} of {position.total}</p>}
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
