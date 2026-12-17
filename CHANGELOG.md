@@ -7,6 +7,11 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2.3.1 - 2026-12-17
+
+- Fixed the spare row: the "New row: type or paste" text left a gap at the top and the bottom of the row, so the column lines it runs over showed through. The spare row now draws no column lines, only the line under the row and the edge of a pinned column.
+- Added a line at the end edge of the `renderHeaderEnd` track, down the data rows. It ends above the spare row.
+
 ## 2.3.0 - 2026-12-17
 
 - Added `spareRow`, an empty row after the last row. A click or tap on its "+" in the row marker puts the cursor on the first editable cell. Typing into it calls `createRow` with `ctx.source: "spare"` and writes the new row and the typed value as one change with one `insert` in `ops`, so one undo step removes it. A new spare row then follows. Escape, or an empty or unchanged value, adds no row. While an async `createRow` runs, the grid keeps the typed text and Enter does nothing. The row stays visible at the bottom of the viewport while the rows fill it. `spareRow: "inline"` and a scroll source (`totalRowCount`) draw it after the last row only. Read-only grids, a grid without `createRow`, groups, trees, pivots, select all matching, and every page but the last draw no spare row. With client pages and no sort or filter, a typed row and a paste into the spare row of a full last page open the next page and call `onPageChange`, and the cursor goes there. A fill, or a commit by a click on a data row, keeps the page. Client pages sort and filter a new row at once. `aria-rowcount` counts the spare row, and `onActiveCellChange` reports `rowId: ""` on it. Without `createRow`, a development warning names the missing prop.

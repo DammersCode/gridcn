@@ -54,6 +54,27 @@ describe("renderHeaderEnd", () => {
     expect(document.querySelector('[role="grid"]')!.getAttribute("aria-colcount")).toBe("2");
   });
 
+  it("draws the end edge of the track down the rendered rows, and none without a track", async () => {
+    await mount({ insert: vi.fn() });
+    const line = document.querySelector<HTMLElement>("[data-grid-rows-canvas] [data-grid-end-track-line]")!.getBoundingClientRect();
+    const rowsOf = [...document.querySelectorAll<HTMLElement>('[data-grid-rows-canvas] [role="row"]')].map((row) => row.getBoundingClientRect());
+    expect(Math.abs(line.right - slot().getBoundingClientRect().right)).toBeLessThan(1.5);
+    expect(Math.abs(line.top - rowsOf[0]!.top)).toBeLessThan(0.5);
+    expect(Math.abs(line.bottom - rowsOf.at(-1)!.bottom)).toBeLessThan(0.5);
+    expect(getComputedStyle(document.querySelector("[data-grid-end-track-line]")!).borderInlineEndWidth).toBe("1px");
+    await render(
+      <DataGridProvider data={rows} columns={[{ id: "name", header: "Name", accessorKey: "name" as const }]} getRowId={(r) => r.id}>
+        <DataGridRoot className="h-60 w-100" aria-label="No end">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const plain = document.querySelector('[role="grid"][aria-label="No end"]')!;
+    await vi.waitFor(() => expect(plain.querySelector('[role="gridcell"]')).toBeTruthy());
+    expect(plain.querySelector("[data-grid-end-track-line]")).toBeNull();
+  });
+
   it("is 36 px wide without headerEndWidth", async () => {
     await mount({ width: undefined });
     expect(slot().getBoundingClientRect().width).toBeCloseTo(36, 0);
