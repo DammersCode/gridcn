@@ -58,14 +58,17 @@ Each file that you overwrote matches the version from step 5. Each file that you
 
 `--overwrite` asks nothing and replaces every file that differs, your changed `components/ui` files included. The CLI has no option that keeps them. Restore them from Git:
 
-1. Commit your work, and list the `components/ui` files that you changed:
+1. Commit your work.
+2. Run the install with `--overwrite`.
+3. List the files that it replaced:
 
    ```bash
-   git log --format= --name-only --diff-filter=M -- components/ui | sort -u
+   git diff --name-only -- components/ui
    ```
 
-2. Run the install with `--overwrite`.
-3. Restore each file of the list, for example with `git checkout -- components/ui/button.tsx`.
+4. Restore each file of the list that you changed before, for example with `git checkout -- components/ui/button.tsx`.
+
+For a pinned add-on, install its dependencies with the same ref again after it. `--overwrite` takes them from the default branch.
 
 Without a terminal, the CLI needs `--overwrite`. Otherwise it stops at the first question with exit code 0 and writes no file.
 

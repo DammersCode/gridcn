@@ -80,10 +80,11 @@ file that differs, exits with code 0, and writes no file, but it can already hav
 `package.json` and the lockfile. Exit code 0 is therefore no proof of an install: check `git status`.
 With Git, use this order:
 
-1. Make sure that the work is committed. List the primitives the user changed:
-   `git log --format= --name-only --diff-filter=M -- components/ui | sort -u`.
+1. Make sure that the work is committed.
 2. Install with `--overwrite`.
-3. Restore each listed primitive: `git checkout -- components/ui/button.tsx`.
+3. List the replaced primitives with `git diff --name-only -- components/ui`. Restore each one the
+   user changed before: `git checkout -- components/ui/button.tsx`. `git log -p -- <file>` shows
+   edits made after or with the commit that added it.
 4. Merge the upstream change into the other edited files, then run `npx tsc --noEmit`.
 
 - **Unmodified files**: install the item at the pinned SHA from step 1, through the GitHub
