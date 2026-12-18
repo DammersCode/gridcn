@@ -26,7 +26,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed `DataGridContextMenu` in a flex column: its wrapper is a flex column that fills its parent (`flex min-h-0 flex-1 flex-col`, merged with `className`), so a root with `min-h-0 flex-1` keeps a bounded height. (#125)
 - The upgrade guide explains that `shadcn add` writes each item's tested version range into `package.json`, also over a higher range, and how to restore your ranges. `@types/papaparse` stays in `devDependencies`. (#126)
 - The registry payloads use LF line endings.
-- The gzip budget of `data-grid.tsx` rises to the measured 188301 B.
+- The gzip budget of `data-grid.tsx` rises to the measured 188323 B.
 
 ## 2.3.1 - 2026-12-17
 

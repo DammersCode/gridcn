@@ -564,7 +564,7 @@ function commentsLabels(fmt: Format, locale: string): DataGridCommentsLabels {
     editAction: "Bearbeiten",
     deleteAction: "Löschen",
     confirmDeleteAction: "Löschen?",
-    resolveAction: "Erledigt",
+    resolveAction: "Als erledigt markieren",
     reopenAction: "Wieder öffnen",
     edit: (name, time) => `Kommentar${by(name)} bearbeiten, ${time}`,
     remove: (name, time) => `Kommentar${by(name)} löschen, ${time}`,

@@ -184,4 +184,25 @@ describe("saveByRow", () => {
     await expect(onSave(changeOf(edit("c", "C", "C1")), ctx())).resolves.toBeUndefined();
     expect(sent).toEqual(["a", "c"]);
   });
+
+  it("starts the next save of a row only after its aborted request settles", async () => {
+    const sent: string[] = [];
+    const first = deferred();
+    const onSave = saveByRow<Row>((row: RowChange<Row>) => {
+      sent.push(`${row.rowId}:${row.row.name}`);
+      return sent.length === 1 ? first.promise : Promise.resolve(undefined);
+    });
+    const controller = new AbortController();
+    const aborted = onSave(changeOf(edit("a", "A", "A1")), { ...ctx(), signal: controller.signal });
+    await flush();
+    controller.abort();
+    await expect(aborted).resolves.toEqual({ rejected: [{ rowId: "a", message: "The row save was aborted" }] });
+
+    const next = onSave(changeOf(edit("a", "A1", "A2")), ctx());
+    await flush();
+    expect(sent).toEqual(["a:A1"]);
+    first.resolve(undefined);
+    await expect(next).resolves.toBeUndefined();
+    expect(sent).toEqual(["a:A1", "a:A2"]);
+  });
 });

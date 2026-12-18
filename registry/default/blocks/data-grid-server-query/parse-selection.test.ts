@@ -330,7 +330,7 @@ describe("GridQuery.selection", () => {
   it("carries a body cap that fits its limits: a quoted uuid per id and a full spec", () => {
     const { executor } = recordingExecutor([], 0);
     const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
-    expect(createGridQuery({ columns, executor }).selection.maxBodyBytes).toBe(selectionBodyBytes(resolveLimits(undefined)));
+    expect(createGridQuery({ columns, executor }).selection.maxBodyBytes).toBe(8_786_432);
     const raised = createGridQuery({ columns, executor, limits: { maxSelectionIds: 400_000 } }).selection.maxBodyBytes;
     expect(raised).toBeGreaterThan(400_000 * `${JSON.stringify(uuid)},`.length);
     const excludedIds = Array.from({ length: DEFAULT_LIMITS.maxSelectionIds }, () => uuid);

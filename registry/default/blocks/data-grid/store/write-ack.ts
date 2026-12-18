@@ -252,7 +252,8 @@ export type SaveByRowOptions = {
  * row saves run at once, and the saves of one row run in order, across changes. A row save that throws or rejects
  * refuses its row with the error's message; one that resolves with `{ rejected }` refuses those entries. The returned
  * promise resolves once every row save of the change settled. Once `ctx.signal` aborts, a waiting row save never starts,
- * a running one frees its slot, and both refuse their row; the late answer of a running save is ignored.
+ * a running one frees its slot, and both refuse their row; the late answer of a running save is ignored. The next
+ * save of that row still waits until the aborted request settles, so pass `ctx.signal` to the request.
  * Create it once, outside render, so every change shares the queue.
  */
 export function saveByRow<TData>(
@@ -278,19 +279,24 @@ export function saveByRow<TData>(
     else running--;
   };
   const runRow = (entry: RowChange<TData>, ctx: SaveContext): Promise<SaveAck<TData>> => {
+    let request: Promise<unknown> = Promise.resolve();
     const result = (rowTails.get(entry.rowId) ?? Promise.resolve()).then(async () => {
       await acquire();
       try {
         if (ctx.signal.aborted) throw new Error(SAVE_ABORTED);
-        return await untilAborted(Promise.resolve(saveRow(entry, ctx)), ctx.signal);
+        const started = Promise.resolve(saveRow(entry, ctx));
+        request = started;
+        return await untilAborted(started, ctx.signal);
       } finally {
         release();
       }
     });
-    const tail = result.then(
+    // The next save of this row waits for the request itself, so an aborted slow save cannot land after it.
+    const settled = () => request.then(
       () => undefined,
       () => undefined,
     );
+    const tail = result.then(settled, settled);
     rowTails.set(entry.rowId, tail);
     void tail.then(() => {
       if (rowTails.get(entry.rowId) === tail) rowTails.delete(entry.rowId);

@@ -102,7 +102,7 @@ export async function POST(request: Request) {
 - The `allMatching` value carries `selectableFilter`, and its `count` is `null`.
 - A change of `selectableFilter` ends all matching.
 
-The server selects the rows that match `spec` and `selectableFilter`, minus `excludedIds`. [`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) applies it. A route of your own checks it with `parseServerSpec` and refuses a rule of blank values, which selects every row. The filter only narrows the selection, so the server still checks its own rules.
+The server selects the rows that match `spec` and `selectableFilter`, minus `excludedIds`. [`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) applies it. A route of your own checks it with `parseServerSpec` and refuses a rule that matches every row. The filter only narrows the selection, so the server still checks its own rules.
 
 ## Use the select-all banner [#the-select-all-banner]
 
