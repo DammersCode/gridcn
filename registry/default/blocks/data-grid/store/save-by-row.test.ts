@@ -67,9 +67,9 @@ describe("groupChangeByRow", () => {
   it("names a row insert when an edit follows its insert, and delete when a delete follows its edit", () => {
     const insertC: DataOp<Row> = { type: "insert", rowId: "c", row: { id: "c", name: "" }, index: 0 };
     const rows = groupChangeByRow(changeOf(insertC, edit("c", "", "C"), edit("a", "A", "A1"), { type: "delete", rowId: "a", row: { id: "a", name: "A1" }, index: 1 }));
-    expect(rows.map(({ rowId, op, row }) => ({ rowId, op, row }))).toEqual([
-      { rowId: "c", op: "insert", row: { id: "c", name: "C" } },
-      { rowId: "a", op: "delete", row: { id: "a", name: "A1" } },
+    expect(rows.map(({ rowId, op, row, cells }) => ({ rowId, op, row, cells }))).toEqual([
+      { rowId: "c", op: "insert", row: { id: "c", name: "C" }, cells: [] },
+      { rowId: "a", op: "delete", row: { id: "a", name: "A1" }, cells: [] },
     ]);
   });
 });
@@ -146,5 +146,42 @@ describe("saveByRow", () => {
     failB = false;
     await expect(onSave(changeOf(edit("b", "B1", "B2")), ctx())).resolves.toBeUndefined();
     expect(sent).toEqual(["a", "b", "c", "b"]);
+  });
+
+  it("frees the slot of a failed row save under a concurrency of 1", async () => {
+    const sent: string[] = [];
+    const onSave = saveByRow<Row>(
+      async (row: RowChange<Row>) => {
+        sent.push(row.rowId);
+        if (row.rowId === "a") throw new Error("Conflict");
+        return undefined;
+      },
+      { concurrency: 1 },
+    );
+    await expect(onSave(changeOf(edit("a", "A", "A1"), edit("b", "B", "B1")), ctx())).resolves.toEqual({ rejected: [{ rowId: "a", message: "Conflict" }] });
+    expect(sent).toEqual(["a", "b"]);
+  });
+
+  it("refuses the running and the waiting row once the save aborts, and frees the slot of a save that never settles", async () => {
+    const sent: string[] = [];
+    const onSave = saveByRow<Row>(
+      (row: RowChange<Row>) => {
+        sent.push(row.rowId);
+        return row.rowId === "c" ? Promise.resolve(undefined) : new Promise<SaveAck<Row>>(() => {});
+      },
+      { concurrency: 1 },
+    );
+    const controller = new AbortController();
+    const first = onSave(changeOf(edit("a", "A", "A1"), edit("b", "B", "B1")), { ...ctx(), signal: controller.signal });
+    await flush();
+    controller.abort();
+    await expect(first).resolves.toEqual({
+      rejected: [
+        { rowId: "a", message: "The row save was aborted" },
+        { rowId: "b", message: "The row save was aborted" },
+      ],
+    });
+    await expect(onSave(changeOf(edit("c", "C", "C1")), ctx())).resolves.toBeUndefined();
+    expect(sent).toEqual(["a", "c"]);
   });
 });

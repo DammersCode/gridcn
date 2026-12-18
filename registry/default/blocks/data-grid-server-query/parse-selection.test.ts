@@ -152,6 +152,24 @@ describe("parseSelection: allMatching mode", () => {
     expect(a.where).toEqual(b.where);
   });
 
+  it("ANDs selectableFilter with the spec's filters and NOT the excluded ids", () => {
+    const rule = { columnId: "name", operator: "equals", value: "a" };
+    const { plan } = parse({ selection: { mode: "allMatching", ids: [], excludedIds: ["7"], count: null, spec, selectableFilter: rule } });
+    const filters = parseQuery({ spec, start: 0, end: 1 }, { columns, request: "rows" }).where;
+    const ruleWhere = parseQuery({ spec: { filters: [rule] }, start: 0, end: 1 }, { columns, request: "rows" }).where;
+    expect(ruleWhere).toMatchObject({ t: "leaf", column: { id: "name" } });
+    expect(plan.where).toEqual({ t: "and", items: [filters, ruleWhere, { t: "leaf", column: expect.objectContaining({ id: "id" }), test: { k: "ids", negate: true, values: [{ kind: "bigint", v: BigInt(7) }] } }] });
+  });
+
+  it("refuses a selectableFilter that a spec filter could not be, with the selectableFilter path", () => {
+    const body = (selectableFilter: unknown) => ({ selection: { mode: "allMatching", excludedIds: [], spec: {}, selectableFilter } });
+    const leaf = (value: string) => ({ columnId: "name", operator: "equals", value });
+    expect(codeOf(() => parse(body([leaf("a")])))).toBe("invalid-request selection.selectableFilter");
+    expect(codeOf(() => parse(body({ columnId: "tenant", operator: "equals", value: "1" })))).toBe("unknown-column selection.selectableFilter.columnId");
+    expect(codeOf(() => parse(body({ join: "or", filters: [leaf("a"), leaf("b"), leaf("c")] }), { maxFilterLeaves: 2 }))).toBe("limit-exceeded selection.selectableFilter.filters.2");
+    expect(codeOf(() => parse(body(leaf(""))))).toBe("invalid-value selection.selectableFilter");
+  });
+
   it("answers a filter on a serverOnly column like an unmapped one, with the selection path", () => {
     const hidden = { filters: [{ columnId: "tenant", operator: "equals", value: "1" }] };
     const unmapped = { filters: [{ columnId: "nope", operator: "equals", value: "1" }] };
@@ -288,6 +306,15 @@ describe("GridQuery.selection", () => {
       expect(hasScope(call.plan.where)).toBe(true);
       expect(call.plan.where.t === "and" && call.plan.where.items.some((item) => item.t === "or")).toBe(true);
     }
+  });
+
+  it("applies selectableFilter to the count and to the ids", async () => {
+    const { executor, calls } = recordingExecutor([{ id: 1 }], 1);
+    const query = createGridQuery({ columns, executor });
+    const selectableFilter = { columnId: "qty", operator: "gt", value: "5" };
+    await query.selection({ selection: { mode: "allMatching", ids: [], excludedIds: ["3"], count: null, spec: {}, selectableFilter }, include: "ids" });
+    expect(calls.map((call) => call.kind).sort()).toEqual(["count", "select"]);
+    for (const call of calls) expect(call.plan.where.t === "and" && call.plan.where.items.some((item) => item.t === "leaf" && item.column.id === "qty")).toBe(true);
   });
 
   it("applies rowScope to the count and to the ids", async () => {

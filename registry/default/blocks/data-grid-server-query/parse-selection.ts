@@ -4,12 +4,12 @@ import { QueryError } from "./errors";
 import { isRecord } from "./typed";
 import { type QueryLimits, type ResolvedLimits, resolveLimits } from "./limits";
 import { parseQuery } from "./parse-query";
-import { FALSE, type Operand, type RowsPlan, combine, leaf } from "./plan";
+import { FALSE, type Operand, type Predicate, type RowsPlan, combine, leaf } from "./plan";
 import { keyOperand } from "./validate-change";
 
-/** The body cap of a selection request under `limits`: a quoted uuid and a comma per id, plus a spec at twice the string budget. */
+/** The body cap of a selection request under `limits`: a quoted uuid and a comma per id, plus a spec and a `selectableFilter` at three times the string budget. */
 export function selectionBodyBytes(limits: ResolvedLimits): number {
-  return limits.maxSelectionIds * 40 + 2 * limits.maxTreeStringBytes;
+  return limits.maxSelectionIds * 40 + 3 * limits.maxTreeStringBytes;
 }
 
 export type SelectionInclude = "ids" | "rows";
@@ -46,6 +46,23 @@ function keyOperands(key: PlanColumn, list: unknown, limits: ResolvedLimits, pat
   return out;
 }
 
+/** The test of `selection.selectableFilter`, under the same rules and limits as the spec's filters; `undefined` when absent. */
+function selectableTest(rule: unknown, options: ParseSelectionOptions): Predicate | undefined {
+  if (rule === undefined || rule === null) return undefined;
+  const path = ["selection", "selectableFilter"];
+  if (!isRecord(rule)) throw new QueryError("invalid-request", path);
+  let where: Predicate;
+  try {
+    where = parseQuery({ spec: { filters: [rule] }, start: 0, end: 1 }, { columns: options.columns, request: "rows", limits: options.limits, timeZone: options.timeZone, capabilities: options.capabilities }).where;
+  } catch (error) {
+    if (error instanceof QueryError && error.path[0] === "spec") throw new QueryError(error.code, [...path, ...error.path.slice(3)]);
+    throw error;
+  }
+  // A rule of blank operands parses to no test, which would select every row.
+  if (where.t === "true") throw new QueryError("invalid-value", path);
+  return where;
+}
+
 function specFields(spec: unknown): Raw {
   if (spec === undefined || spec === null) return {};
   if (!isRecord(spec)) throw new QueryError("invalid-request", ["selection", "spec"]);
@@ -54,8 +71,9 @@ function specFields(spec: unknown): Raw {
 
 /**
  * Reads `{ selection, include?, start?, end? }`, where `selection` is the grid's `DataGridSelectedRows`, into a counted
- * rows plan. `ids` mode matches its ids; `allMatching` matches the spec's filters and search minus `excludedIds`, ordered
- * by the spec's sorts. An id no key can hold is dropped; an `excludedIds` entry the layer declines (over a length limit, or a decimal such as `1e9999` with more digits than `maxNumberLength`) is `invalid-value`. `start` defaults to 0 and `end` to `start + maxPageSize`.
+ * rows plan. `ids` mode matches its ids; `allMatching` matches the spec's filters and search, and `selectableFilter` when
+ * present, minus `excludedIds`, ordered by the spec's sorts. A `selectableFilter` passes the checks of a spec filter and
+ * must test something: one of blank operands only is `invalid-value`. An id no key can hold is dropped; an `excludedIds` entry the layer declines (over a length limit, or a decimal such as `1e9999` with more digits than `maxNumberLength`) is `invalid-value`. `start` defaults to 0 and `end` to `start + maxPageSize`.
  * Throws `unsupported` without one number or text `primaryKey`, and for mode `tree`.
  */
 export function parseSelection(input: unknown, options: ParseSelectionOptions): ParsedSelection {
@@ -86,6 +104,7 @@ export function parseSelection(input: unknown, options: ParseSelectionOptions): 
     throw error;
   }
   const idTest = values.length === 0 ? undefined : leaf(key, { k: "ids", values, negate: mode === "allMatching" });
-  const where = mode === "ids" ? (idTest ?? FALSE) : combine("and", [parsed.where, ...(idTest ? [idTest] : [])]);
+  const rule = mode === "allMatching" ? selectableTest(selection["selectableFilter"], options) : undefined;
+  const where = mode === "ids" ? (idTest ?? FALSE) : combine("and", [parsed.where, ...(rule ? [rule] : []), ...(idTest ? [idTest] : [])]);
   return { plan: { ...parsed, where, runCount: true }, ...(include === undefined ? {} : { include }) };
 }

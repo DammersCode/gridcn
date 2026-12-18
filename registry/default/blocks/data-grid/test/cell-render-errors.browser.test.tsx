@@ -43,7 +43,8 @@ afterEach(() => {
 describe("an Editor that throws while the user types", () => {
   it("ends the edit, keeps the old value, and returns the focus to the cell", async () => {
     const onDataChange = vi.fn();
-    await render(<DataGrid aria-label="Rows" defaultData={[{ id: "r0", name: "N0" }]} onDataChange={onDataChange} columns={columns} cellTypes={{ boom: throwingType }} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
+    const onEditEnd = vi.fn();
+    await render(<DataGrid aria-label="Rows" defaultData={[{ id: "r0", name: "N0" }]} onDataChange={onDataChange} onEditEnd={onEditEnd} columns={columns} cellTypes={{ boom: throwingType }} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
     await userEvent.click(cellOf());
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("editor");
@@ -53,6 +54,7 @@ describe("an Editor that throws while the user types", () => {
     await expect.poll(() => document.activeElement).toBe(cellOf());
     expect(onDataChange).not.toHaveBeenCalled();
     expect(reportError.mock.calls).toEqual([[boom]]);
+    expect(onEditEnd.mock.calls.map(([event]) => event.reason)).toEqual(["error"]);
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("editor");
   });

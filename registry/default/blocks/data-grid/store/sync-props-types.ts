@@ -143,6 +143,13 @@ export type DataGridSyncProps<TData = unknown> = {
   enableRowSelection?: boolean | undefined;
   /** Whether a row accepts a check; default every row. An unselectable row stays visible with a disabled check box, and no click, key, range, select all, or tree check adds it. An unloaded row and a row whose predicate throws are unselectable. A check the host sets through `checkedRowIds` or `selection` stays as given. Pass a stable function: a new one makes the grid read every view row again. */
   isRowSelectable?: ((row: ReadonlyRow<TData>, rowId: string) => boolean) | undefined;
+  /**
+   * The rows that accept a check, as a filter the server evaluates; it must match `isRowSelectable`. With it, the header
+   * box and `selectAllMatching` select all matching also under `isRowSelectable`: the `allMatching` value of
+   * `useDataGridSelectedRows` carries it, and its `count` is `null`. A change ends all matching. It narrows the selection
+   * only; the server still checks its own rules.
+   */
+  selectableFilter?: FilterNode | undefined;
   /** Whether a check holds more than one row; default true. `false` makes a check replace the checked row, also a filter-hidden one, and hides the select-all box. */
   enableMultiRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default false, as a delete also needs an `onSave` that handles `delete` operations. Without it, the key skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */

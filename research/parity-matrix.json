@@ -476,6 +476,7 @@
         "enableRowSelection",
         "enableMultiRowSelection",
         "isRowSelectable",
+        "selectableFilter",
         "checkedRowsLifetime",
         "checkedRowIds",
         "defaultCheckedRowIds",

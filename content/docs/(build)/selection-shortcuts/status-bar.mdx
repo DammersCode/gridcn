@@ -74,7 +74,7 @@ Set the banner text with `labels.statusBar.pageSelected`, `selectAllMatching`, `
 
 | Reason | Cause |
 | --- | --- |
-| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid whose result outruns the shown rows under `checkedRowsLifetime="across-filters"`. |
+| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid without `selectableFilter` whose result outruns the shown rows under `checkedRowsLifetime="across-filters"`. |
 | `"needs-across-filters"` | The result outruns the shown rows, and `checkedRowsLifetime` is not `"across-filters"`. On a flat grid with `isRowSelectable`, this reason comes before `"disabled"`. |
 | `"needs-total-row-count"` | A server-sorted or server-filtered grid, or a view with unloaded rows, has no `totalRowCount`. A result that spans another page or closed groups can answer `"needs-across-filters"` instead: without `totalRowCount`, such a grid turns `"across-filters"` into `"until-cleared"`. |
 | `"server-held"` | The server hook holds the rows of the previous spec. |

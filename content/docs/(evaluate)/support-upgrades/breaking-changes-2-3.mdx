@@ -6,7 +6,7 @@ type: reference
 aliases: ["2.3 breaking changes", "changed in 2.3"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0`. No prop, hook, or export left the grid.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0` or `## 2.3.2`. No prop, hook, or export left the grid.
 
 ## Types [#types]
 
@@ -16,6 +16,10 @@ TypeScript reports each of these rows. A grid that does not name the type needs 
 |---|---|---|---|
 | <span id="create-row-source" />`ctx.source` of `createRow` | `"insert"` or `"paste"` | Also `"spare"` and `"fill"` | Add the two values where you typed the union by hand, or take the type from the `createRow` prop. |
 | <span id="gate-name-columns" />`GateName` | Names the row, paste, and fill gates | Also `"columnAction"` and `"onBeforeDeleteColumns"` | Add both to a `Record<GateName, …>` and to an exhaustive `switch`. |
+| <span id="edit-end-reason" />`GridEditEndEvent` (2.3.2) | `{ result: "commit" \| "cancel" }` | A union: a `cancel` carries `reason` and an optional `draft` | Add a `reason` where you build a cancel event, for example in a test. |
+| <span id="header-filter-capped-label" />`labels.toolbar.headerFilterCapped` (2.3.2) | A string | `(count) => string` | Turn your text into a function of the value count. |
+| <span id="fetch-filter-values-context" />`FetchFilterValuesContext` (2.3.2) | `columnId`, `query`, `filters`, `signal` | Also `searchText`, `searchMode`, `searchByWord`, and `filterJoin` | Add the four fields where you build a context, for example in a test. |
+| <span id="move-blocked-labels" />`DataGridLabels` (2.3.2) | `markers` has no move labels | Requires `moveBlockedViewOrdered`, `moveBlockedServerGroups`, `moveBlockedUnloadedRows`, and `moveBlockedReadOnly` in `markers` | Add the four labels to a complete labels object. The `labels` prop takes a part and needs no change. |
 | <span id="spreadsheet-labels" />`DataGridLabels` | Has no spreadsheet labels | Requires the groups `spareRow`, `headerEnd`, and `columnActions` | Add the groups to a complete labels object. The `labels` prop takes a part and needs no change. |
 
 ## Grid behavior [#grid-behavior]
@@ -24,6 +28,8 @@ TypeScript reports each of these rows. A grid that does not name the type needs 
 |---|---|---|---|
 | <span id="row-delete-opt-in" />Delete rows key and menu item | On for every writable grid | Off until you set `enableRowDelete` | Set `enableRowDelete` on each grid whose save code handles the `delete` operation. `deleteRows` from code needs no change. |
 | <span id="header-menu-select-column" />Header menu of a grid with column selection | Ends with the items of 2.2 | Also shows "Select column" after a separator | To remove it, filter out `column-select` with `getHeaderMenuItems`. Without `columnActions`, also filter out `sep-column`. |
+| <span id="operators-by-type" />Default filter operators (2.3.2) | Text operators for every type | Number and date: no `contains`, `notContains`, `startsWith`, `endsWith`. Select and checkbox: equality, blank, and (select) set operators | Set `filter.operators` on a column that needs the old list. Saved filters still match. |
+| <span id="move-handle-disabled" />Row drag under a sort, filter, groups, or tree (2.3.2) | Starts and calls `onRowActionSkipped` | The handle is disabled, and the drag does not start | Expect no `onRowActionSkipped` call from a drag. A key or a call still reports the skip. |
 | <span id="range-follows-rows" />Selected range when other rows change | Collapses onto the active cell | Moves with its rows and loses the rows that leave the view | Expect the range to stay in tests. To drop it, call `clearSelection`. |
 
 ## Related

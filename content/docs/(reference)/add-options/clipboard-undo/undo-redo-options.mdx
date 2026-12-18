@@ -71,7 +71,7 @@ To record streams too, pass `recordSources: (defaults) => [...defaults, "stream"
 
 ## UseDataGridStateResult [#usedatagridstateresult]
 
-Spread the result onto the grid: `<DataGrid {...grid} columns={columns} />`. The `history` and `reset` members are not grid props. `history` holds the controls for your own buttons. `reset` replaces the rows.
+Spread the result onto the grid: `<DataGrid {...grid} columns={columns} />`. The `history` member is not a grid prop. It holds the controls for your own buttons, and `history.reset` replaces the rows.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-history/use-data-grid-state.ts" name="UseDataGridStateResult" />
 

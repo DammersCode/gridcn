@@ -124,6 +124,7 @@ const CONFIG_KEYS = [
   "enableMultiRowSelection",
   "enableMultiSort",
   "isRowSelectable",
+  "selectableFilter",
   "enableRowDelete",
   "enablePasteNewRows",
   "checkedRowsLifetime",

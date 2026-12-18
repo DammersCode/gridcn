@@ -52,6 +52,17 @@ export function withoutNewUnselectable(s: Source, rows: CompactSelectionLike, pr
   return kept.equals(own) ? own : kept;
 }
 
+/** `rows` without the loaded view rows that refuse a check; unloaded rows stay, as the server rule decides them. */
+export function withoutLoadedUnselectable(s: Source, rows: CompactSelection): CompactSelection {
+  if (!s.isRowSelectable) return rows;
+  const refused: number[] = [];
+  for (let viewRow = 0; viewRow < s.viewIndex.length; viewRow++) {
+    const dataIndex = dataIndexAt(s, viewRow);
+    if (dataIndex !== undefined && s.data[dataIndex] !== undefined && !isDataRowSelectable(s, dataIndex)) refused.push(viewRow);
+  }
+  return refused.length === 0 ? rows : compactSelectionFromRuns(subtractRuns(rows.runs(), CompactSelection.fromArray(refused).runs()));
+}
+
 /** Whether every selectable view row is in `rows`, with at least one selectable row; the view keeps the last answer while `rows` stays the same object. */
 export function holdsAllSelectable(s: Source, rows: CompactSelectionLike): boolean {
   const entry = entryOf(s);

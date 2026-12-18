@@ -266,7 +266,11 @@ function useCellEditSession({ storeApi, column, cellType, value, isEditing, edit
     asyncValidate.cancelPending();
     internalActions._cancelEditing("escape");
   }, [internalActions, asyncValidate]);
-  return { onChange, commit, commitValue, cancel, pending: asyncValidate.pending };
+  const cancelOnError = useCallback(() => {
+    asyncValidate.cancelPending();
+    internalActions._cancelEditing("error");
+  }, [internalActions, asyncValidate]);
+  return { onChange, commit, commitValue, cancel, cancelOnError, pending: asyncValidate.pending };
 }
 
 type CellContentInput = Pick<DataGridCellProps, "row" | "rowId" | "initialText" | "editSession"> & {
@@ -322,7 +326,7 @@ function cellContentOf(input: CellContentInput): ReactNode {
   }
   if (!input.gateThrew && !isEditing && column.renderCell === undefined && isBuiltInCellType(cellType)) return content;
   return (
-    <RenderBoundary scope={input.cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? edit.cancel : undefined}>
+    <RenderBoundary scope={input.cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? edit.cancelOnError : undefined}>
       {content}
     </RenderBoundary>
   );

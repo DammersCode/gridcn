@@ -14,9 +14,9 @@ import { useDataGridRawStore } from "../store";
 import { RenderBoundary } from "./render-boundary";
 import { rowMoveBlockText, type HandleMoveBlock } from "../store/row-moves";
 
-/** Props for {@link DataGridMarkerCell}. */
 const REORDER_HANDLE_PROPS = { "data-grid-reorder-handle": "", style: { touchAction: "none" } } as const;
 
+/** Props for {@link DataGridMarkerCell}. */
 export type DataGridMarkerCellProps = {
   mode: RowMarkersMode;
   viewRowIndex: number;

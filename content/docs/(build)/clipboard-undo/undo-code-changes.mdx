@@ -154,7 +154,7 @@ An id of the data and a version counter both work. The key only has to change wh
 
 ### Reload after a save [#reload-after-save]
 
-`useDataGridState` returns `reset(rows, { keepHistory })`. It replaces the rows and records no undo entry. By default it clears both stacks. With `keepHistory: true`, the stacks stay. If an undo then needs a row that the reset removed, the undo applies nothing and reports `"rows-gone"` to `onSkip`. This editor saves the whole table and reloads it when another user saves:
+`useDataGridState` returns `history.reset(rows, { keepHistory })`. It replaces the rows and records no undo entry. By default it clears both stacks. With `keepHistory: true`, the stacks stay. If an undo then needs a row that the reset removed, the undo applies nothing and reports `"rows-gone"` to `onSkip`. This editor saves the whole table and reloads it when another user saves:
 
 ```tsx
 import { useEffect } from "react";
@@ -169,7 +169,7 @@ const columns = defineColumns<Row>()([
 
 function Editor({ initialRows }: { initialRows: Row[] }) {
   const grid = useDataGridState(initialRows);
-  const { reset } = grid;
+  const { reset } = grid.history;
 
   // another user saved: show their rows and drop the stale history
   useEffect(() => {

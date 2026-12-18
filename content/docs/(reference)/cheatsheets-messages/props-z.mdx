@@ -103,6 +103,7 @@ Props of DataGrid, DataGridProvider.
 | `saveTimeoutMs` | Refuses a save that has not settled after this many ms. | [Data change events](/docs/events-state/data-change-events#prop-savetimeoutms) |
 | `searchMode` | What the quick search does to the rows: `"highlight"` marks the matches, `"filter"` also hides the rows without one. Default `"filter"`. | [Quick search](/docs/sort-filter-search/quick-search#search-mode) |
 | `searchText` | The quick search text, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-searchtext) |
+| `selectableFilter` | The rows that accept a check, as a filter the server evaluates. It must match `isRowSelectable`. | [Select server rows](/docs/rows-live-data/select-server-rows#selectable-filter) |
 | `selection` | The selection, controlled by your code. | [Selection and cell events](/docs/events-state/selection-cell-events#prop-selection) |
 | `sortLocale` | The language tag for text compares in a client sort, text range filters, and the filter value lists. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortlocale) |
 | `sortMode` | Who sorts: `"client"` sorts `data`, `"server"` only tracks the sort. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortmode) |

@@ -279,13 +279,13 @@ export type CellMouseCtx<TData> = CellCtx<TData> & { event: MouseEvent };
 export type CellMouseHandler<TData> = (ctx: CellMouseCtx<TData>) => void;
 
 /**
- * Why an edit ended without a commit: `escape` (the editor cancelled), `api` (`cancelEditing()`),
+ * Why an edit ended without a commit: `escape` (the editor cancelled), `error` (the editor threw), `api` (`cancelEditing()`),
  * `replaced` (another edit started), `readonly` (`readOnly` or `serverHeld` turned on), `unmount`,
  * `empty` (the spare row got an empty or unchanged value), `row-gone` (the row left `data`),
  * `column-gone` (the column left `columns`), or `out-of-view` (a filter, page, collapsed group,
  * or hidden column took the cell out of the view).
  */
-export type GridEditCancelReason = "escape" | "api" | "replaced" | "readonly" | "unmount" | "empty" | "row-gone" | "column-gone" | "out-of-view";
+export type GridEditCancelReason = "escape" | "error" | "api" | "replaced" | "readonly" | "unmount" | "empty" | "row-gone" | "column-gone" | "out-of-view";
 
 /**
  * Fired by `onEditEnd` when an edit session ends: `commit` after the session closes (data written

@@ -173,13 +173,17 @@ function warnConfigKeymap({ get, memory, deps }: ConfigEnv, props: InternalSyncP
   warnDev(`commands ${unbound.join(", ")} have no key: the add-on that binds the key is not mounted; bind the action in the keymap, for example keymap={{ ${unbound[0]}: ["${ADDON_COMMAND_KEYS[at(unbound, 0)]}"] }}`);
 }
 
+// By content, so an inline literal neither ends "all matching" nor makes a new selected-rows value on each render.
+const sameRule = (a: FilterNode | undefined, b: FilterNode | undefined): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 function rememberedRowsPatch(deps: SyncPhaseDeps, props: InternalSyncProps, s: DataGridStoreState, selectionConfig: ReturnType<typeof resolveSelectionConfig>): Partial<DataGridStoreState> {
   const lifetime = { ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode };
   if (props.checkedRowsLifetime === "across-filters" && selectionConfig.totalRowCount === undefined && (s.sortMode === "server" || s.filterMode === "server")) {
     if (process.env.NODE_ENV !== "production") deps.warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
   const forgetsRemembered = (s.hiddenCheckedRowIds.size > 0 || s.allMatching) && !hiddenCheckedRowsActive(lifetime);
-  const endsAllMatching = s.allMatching && selectionConfig.totalRowCount === undefined;
+  // A changed rule would select rows the user never saw selected.
+  const endsAllMatching = s.allMatching && (selectionConfig.totalRowCount === undefined || !sameRule(props.selectableFilter, s.selectableFilter));
   const rememberedPatch = endsAllMatching ? endAllMatching(s.selection) : forgetsRemembered ? NO_REMEMBERED_ROWS : null;
   // A lifetime that remembers no hidden rows drops the remembered checks of a tree check rule at once.
   const treeForget = s.treeChecks?.remembered.length && !hiddenCheckedRowsActive(lifetime) ? treeChecksOf(s)?.carry({ ...s, ...selectionConfig }, s) : undefined;
@@ -212,6 +216,7 @@ function configCallbacks(props: InternalSyncProps) {
     onDataChange: props.onDataChange,
     validateRow: props.validateRow,
     isRowSelectable: props.isRowSelectable,
+    selectableFilter: props.selectableFilter,
     processCellForClipboard: props.processCellForClipboard,
     processCellFromClipboard: props.processCellFromClipboard,
     processPaste: props.processPaste,
@@ -264,6 +269,7 @@ function configPatch(deps: SyncPhaseDeps, props: InternalSyncProps, merge: Confi
     ...selectionConfig,
     ...rememberedRowsPatch(deps, props, s, selectionConfig),
     ...configCallbacks(props),
+    ...(sameRule(props.selectableFilter, s.selectableFilter) ? { selectableFilter: s.selectableFilter } : null),
     labels,
     ...(labels === s.labels ? null : { cellTypes: withCheckboxLabels(s.cellTypes, labels) }),
     ...(pivot === s.pivot ? null : { pivot, visibleColumns: deps.computeVisibleColumns(s.columns, s.columnOrder, s.hiddenColumns, pivot, s.groupBy) }),

@@ -189,7 +189,7 @@ export type RowChange<TData> = {
   op: DataOp<TData>["type"];
   /** The row after its last operation; for a delete, the deleted row. Send it for an insert or an update without `cells`. */
   row: ReadonlyRow<TData>;
-  /** The cell writes of the row's updates that carry `cells`, one entry per column in first-write order, with the last `value` and the first `prev`. Empty for an insert, a delete, a move, and a whole-row update. */
+  /** The cell writes of the row's updates that carry `cells`, one entry per column in first-write order, with the last `value` and the first `prev`. Empty unless `op` is `"update"`, and for a whole-row update. */
   cells: { columnId: string; value: unknown; prev: unknown }[];
   /** The row's operations in change order, such as the neighbor ids of a move. */
   ops: DataOp<TData>[];
@@ -222,7 +222,23 @@ export function groupChangeByRow<TData>(change: DataChange<TData>): RowChange<TD
       }
     }
   }
-  return [...byRow.values()].map(({ entry, last }) => ({ ...entry, op: rowOpOf(entry.ops, last) }));
+  return [...byRow.values()].map(({ entry, last }) => {
+    const op = rowOpOf(entry.ops, last);
+    return { ...entry, op, cells: op === "update" ? entry.cells : [] };
+  });
+}
+
+const SAVE_ABORTED = "The row save was aborted";
+
+/** Settles with `work`, or rejects once `signal` aborts, so a save that never settles frees its slot. */
+function untilAborted<T>(work: PromiseLike<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error(SAVE_ABORTED));
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
 }
 
 /** The options of {@link saveByRow}. */
@@ -235,7 +251,8 @@ export type SaveByRowOptions = {
  * Builds an `onSave` that calls `saveRow` once per row of each change ({@link groupChangeByRow}). At most `concurrency`
  * row saves run at once, and the saves of one row run in order, across changes. A row save that throws or rejects
  * refuses its row with the error's message; one that resolves with `{ rejected }` refuses those entries. The returned
- * promise resolves once every row save of the change settled. A row save that waits while `ctx.signal` aborts never starts and refuses its row.
+ * promise resolves once every row save of the change settled. Once `ctx.signal` aborts, a waiting row save never starts,
+ * a running one frees its slot, and both refuse their row; the late answer of a running save is ignored.
  * Create it once, outside render, so every change shares the queue.
  */
 export function saveByRow<TData>(
@@ -264,9 +281,8 @@ export function saveByRow<TData>(
     const result = (rowTails.get(entry.rowId) ?? Promise.resolve()).then(async () => {
       await acquire();
       try {
-        const reason: unknown = ctx.signal.reason;
-        if (ctx.signal.aborted) throw reason instanceof Error ? reason : new Error("The save was aborted before it started");
-        return await saveRow(entry, ctx);
+        if (ctx.signal.aborted) throw new Error(SAVE_ABORTED);
+        return await untilAborted(Promise.resolve(saveRow(entry, ctx)), ctx.signal);
       } finally {
         release();
       }

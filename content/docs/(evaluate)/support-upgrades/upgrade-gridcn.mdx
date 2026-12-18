@@ -72,6 +72,15 @@ For a pinned add-on, install its dependencies with the same ref again after it. 
 
 Without a terminal, the CLI needs `--overwrite`. Otherwise it stops at the first question with exit code 0 and writes no file.
 
+## Keep your version ranges [#keep-version-ranges]
+
+Each item declares a version range for every npm package it needs, for example `zustand@^5.0.15`. The range is the version that gridcn is tested with. The CLI writes this range into `package.json`, also when your range is higher, such as `^5.1.0`. The installed version stays the same, and a caret range still resolves to the newest version of its major. To keep your own ranges, restore `package.json` after the install:
+
+```bash
+git checkout -- package.json
+pnpm install
+```
+
 ## Heavily edited files
 
 When a file has many edits, create a scratch branch and run the install there with `--overwrite`. Compare it with your branch through `git diff <your-branch> -- 'components/data-grid*'`, and carry your edits into the new files on the scratch branch. `--overwrite` also replaces the shadcn components in `components/ui`. [Restore each component that you changed](#keep-ui-files), commit, and merge the scratch branch into your branch.

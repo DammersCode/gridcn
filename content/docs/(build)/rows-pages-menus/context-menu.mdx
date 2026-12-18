@@ -15,17 +15,9 @@ aliases: ["cell menu", "column actions", "header menu", "column menu", "right cl
 `DataGridContextMenu` wraps `DataGridRoot` and handles the right-click. `DataGridHeaderDropdown` renders through the `renderHeaderMenu` prop of the root:
 
 ```tsx
-import {
-  DataGridBody,
-  DataGridHeader,
-  DataGridProvider,
-  DataGridRoot,
-  defineColumns,
-} from "@/components/data-grid/data-grid";
-import {
-  DataGridContextMenu,
-  DataGridHeaderDropdown,
-} from "@/components/data-grid-context-menu/data-grid-context-menu";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "@/components/data-grid/data-grid";
+import { defineColumns } from "@/components/data-grid/data-grid";
+import { DataGridContextMenu, DataGridHeaderDropdown } from "@/components/data-grid-context-menu/data-grid-context-menu";
 
 type Row = { id: string; name: string };
 
@@ -118,11 +110,7 @@ The fill items exist only for a touch selection while the fill add-on runs. An i
 This menu keeps two row items for cells and one sort item for headers. Render it inside `DataGridProvider`:
 
 ```tsx
-import {
-  DataGridBody,
-  DataGridHeader,
-  DataGridRoot,
-} from "@/components/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridRoot } from "@/components/data-grid/data-grid";
 import { DataGridContextMenu } from "@/components/data-grid-context-menu/data-grid-context-menu";
 
 const KEEP_CELL = new Set(["insert-row-below", "duplicate-rows"]);
@@ -150,11 +138,7 @@ This menu adds a **Copy row id** item, which the built-in menu lacks. Render the
 
 ```tsx
 import { Copy } from "lucide-react";
-import {
-  DataGridBody,
-  DataGridHeader,
-  DataGridRoot,
-} from "@/components/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridRoot } from "@/components/data-grid/data-grid";
 import { DataGridContextMenu } from "@/components/data-grid-context-menu/data-grid-context-menu";
 
 function GridWithExtraItem() {

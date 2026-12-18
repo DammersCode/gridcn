@@ -90,11 +90,7 @@ export function opsToRequests(ops: DataOp<Order>[]) {
         return [];
     }
   });
-  const moves = ops.flatMap((op) => {
-    if (op.type !== "move") return [];
-    const { rowId, to, afterRowId, beforeRowId } = op;
-    return [{ rowId, to, afterRowId, beforeRowId }];
-  });
+  const moves = ops.filter((op) => op.type === "move");
   if (moves.length > 0) {
     requests.push(send("POST", "/api/orders/reorder", moves));
   }
@@ -108,34 +104,7 @@ In pages mode, `data` is the current page, so `to` counts from the first row of 
 
 Each move also carries `afterRowId` and `beforeRowId`, the ids of the rows around it after the batch. A server that holds more rows than the grid places the row next to those ids. A move from undo or redo carries `beforeRowId` and `afterRowId` like any other move.
 
-## Save one row per request [#save-one-row-per-request]
-
-A REST API often saves one row per request. `groupChangeByRow(change)` returns one entry per row, in the order the rows first appear in `change.ops`. Each entry has `rowId`, `op`, `row`, `cells`, and `ops`. `cells` merges the cell writes of the row: the last `value` and the first `prev` of each column. `op` is `"delete"` when the last operation of the row deletes it, else `"insert"`, `"update"`, or `"move"`.
-
-`saveByRow(saveRow, { concurrency })` builds an `onSave` from a function that saves one row:
-
-- At most `concurrency` row saves run at once. The default is `4`.
-- The saves of one row run in order, also across changes. A slow first save cannot overwrite a later edit of the same row.
-- A row save that throws refuses only its row, with the error message. A row save can also resolve with `{ rejected }`.
-
-Create the `onSave` once, outside the component, so every change shares one queue:
-
-```ts
-import { saveByRow, type RowChange } from "@/components/data-grid/data-grid";
-import type { Order } from "./orders";
-
-async function saveRow(entry: RowChange<Order>, { signal }: { signal: AbortSignal }) {
-  const url = entry.op === "insert" ? "/api/orders" : `/api/orders/${entry.rowId}`;
-  const method = { insert: "POST", update: "PATCH", delete: "DELETE", move: "PATCH" }[entry.op];
-  const body = entry.op === "delete" ? null : JSON.stringify(entry.cells.length > 0 ? Object.fromEntries(entry.cells.map((c) => [c.columnId, c.value])) : entry.row);
-  const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body, signal });
-  if (!response.ok) throw new Error(`Save failed: ${response.status}`);
-}
-
-export const saveOrders = saveByRow(saveRow);
-```
-
-Pass `saveOrders` as `onSave` to the grid or to `useDataGridServerRows`. For a move, read the neighbor ids from `entry.ops`.
+For an API that saves one row per request, `saveByRow(saveRow)` builds the `onSave`. It runs at most 4 row saves at once and keeps the saves of one row in order. See [Save one row per request](/docs/events-state/data-change-events#save-one-row-per-request).
 
 ## Strategy A: roll back on failure [#strategy-a-optimistic-roll-back-on-failure]
 
@@ -157,15 +126,13 @@ async function save(change: DataChange<Order>) {
 }
 ```
 
-The refetch replaces every row. An edit that the user made during the request shows the server value until its own save refetches. To keep such rows, pass `onSave` to `useDataGridServerRows`. The hook refreshes after the saves settle and keeps a row with an open edit or a save in flight.
+The refetch replaces every row. An edit that the user made during the request shows the server value until its own save refetches.
+
+With `useDataGridServerRows`, pass `onSave` and `refreshAfterSave` to the hook, and Strategy B needs no code of its own. The hook fetches again after the saves settle and keeps a row with an open edit or a save in flight. [Save edits](/docs/save-server/save-edits#server-source) lists the policies. If your app holds a controlled `sortState`, `filterState`, or `searchText`, pass them to the hook as `spec` with `onSpecChange`. The refresh sends the current spec, and the refetched rows keep the order of the view.
 
 ## Show the server error on the cell [#the-failure-path]
 
 A server often rejects one field, for example with a 422. Paint that rejection on the cell and keep the row. See [Show errors on cells](/docs/save-server/show-errors-cells).
-
-## Server grids and controlled state [#server-grids]
-
-With `useDataGridServerRows`, pass `onSave` and `refreshAfterSave` to the hook. The hook fetches again after the saves settle, so Strategy B needs no code of its own. [Save edits](/docs/save-server/save-edits#server-source) lists the policies. If your app owns the sort, filter, or search, pass them to the hook as `spec` with `onSpecChange`. The refresh sends the current spec. The refetched rows keep the order of the view.
 
 ## Result
 

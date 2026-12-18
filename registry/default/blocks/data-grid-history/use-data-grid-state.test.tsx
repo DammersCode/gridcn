@@ -260,7 +260,7 @@ describe("useDataGridState reset", () => {
 
   it("replaces the rows and clears both stacks by default", () => {
     const h = setupWithBothStacks();
-    act(() => h.grid().reset(reloaded));
+    act(() => h.grid().history.reset(reloaded));
     expect(h.data()).toEqual([
       { id: "a", name: "Ann" },
       { id: "b", name: "Bea" },
@@ -272,7 +272,7 @@ describe("useDataGridState reset", () => {
 
   it("keeps both stacks with keepHistory and records no entry of its own", () => {
     const h = setupWithBothStacks();
-    act(() => h.grid().reset(reloaded, { keepHistory: true }));
+    act(() => h.grid().history.reset(reloaded, { keepHistory: true }));
     expect(h.data()).toEqual([
       { id: "a", name: "Ann" },
       { id: "b", name: "Bea" },
@@ -285,7 +285,7 @@ describe("useDataGridState reset", () => {
     const onSkip = vi.fn();
     const h = setup(defaultRows, { getRowId: (r) => r.id, onSkip });
     h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
-    act(() => h.grid().reset([{ id: "a", name: "Ann" }], { keepHistory: true }));
+    act(() => h.grid().history.reset([{ id: "a", name: "Ann" }], { keepHistory: true }));
 
     act(() => h.grid().history.undo());
 
@@ -311,7 +311,7 @@ describe("useDataGridState reset", () => {
       );
     }
     render(<Harness />);
-    act(() => grid.reset(reloaded));
+    act(() => grid.history.reset(reloaded));
     expect(onDataChange).not.toHaveBeenCalled();
     expect(store!.getState().data).toEqual([
       { id: "a", name: "Ann" },
@@ -321,10 +321,10 @@ describe("useDataGridState reset", () => {
 
   it("keeps one reset identity across renders and calls", () => {
     const { result, rerender } = renderHook(() => useDataGridState(defaultRows, { getRowId: (r) => r.id }));
-    const first = result.current.reset;
+    const first = result.current.history.reset;
     rerender();
-    act(() => result.current.reset(reloaded));
-    expect(result.current.reset).toBe(first);
+    act(() => result.current.history.reset(reloaded));
+    expect(result.current.history.reset).toBe(first);
   });
 });
 

@@ -1,4 +1,5 @@
 import { serverSpecOf, type ServerSpec } from "../server-spec";
+import type { FilterNode } from "../filter-spec";
 import type { DataGridStoreState } from "./types";
 import { viewRowOfDataIndex } from "./row-index";
 import { matchingRowTotal } from "./matching-total";
@@ -20,10 +21,12 @@ export type DataGridSelectedRows =
       ids: readonly [];
       /** Every row of the result is selected except these: the remembered exclusions and the unchecked loaded rows. */
       excludedIds: readonly string[];
-      /** `totalRowCount` minus the exclusions; `null` when the size of the result is unknown. */
+      /** `totalRowCount` minus the exclusions; `null` when the size of the result is unknown, or with `selectableFilter`. */
       count: number | null;
       /** The sort, filters, and search text the grid held when the value was read. */
       spec: ServerSpec;
+      /** The grid's `selectableFilter`, present only when set: the selection is the rows that match `spec` and it, minus `excludedIds`. */
+      selectableFilter?: FilterNode | undefined;
     }
   | {
       mode: "tree";
@@ -45,9 +48,9 @@ export type DataGridSelectedRows =
 
 type RowsSelection = { selection: Pick<DataGridStoreState["selection"], "rows"> };
 
-type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks">> & RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks" | "selectableFilter">> & RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
-type CountSource = RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type CountSource = RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld" | "selectableFilter">>;
 
 const excludedOutsideViewCache = new WeakMap<ReadonlySet<string>, { data: readonly unknown[]; viewIndex: readonly number[]; count: number }>();
 
@@ -72,7 +75,8 @@ function excludedOutsideView(s: CountSource, resolveRowIds: () => ReadonlyMap<st
  */
 export function allMatchingCheckedCount(s: CountSource, resolveRowIds: () => ReadonlyMap<string, number>): number | null {
   const total = matchingRowTotal(s);
-  if (typeof total !== "number") return null;
+  // The server rule decides how many rows of the result count.
+  if (typeof total !== "number" || s.selectableFilter) return null;
   const viewLength = s.viewIndex.length;
   let unchecked = 0;
   const countGap = (start: number, end: number): void => {
@@ -145,8 +149,9 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
     mode: "allMatching",
     ids: [],
     excludedIds: [...excluded],
-    count: typeof total === "number" ? Math.max(0, total - excluded.size) : null,
+    count: typeof total === "number" && !s.selectableFilter ? Math.max(0, total - excluded.size) : null,
     spec: serverSpecOf(s),
+    ...(s.selectableFilter ? { selectableFilter: s.selectableFilter } : null),
   };
 }
 
@@ -169,6 +174,7 @@ export function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreSt
     a.treeChecks === b.treeChecks &&
     a.groupLayout === b.groupLayout &&
     a.groupMode === b.groupMode &&
-    a.checkSubtree === b.checkSubtree
+    a.checkSubtree === b.checkSubtree &&
+    a.selectableFilter === b.selectableFilter
   );
 }

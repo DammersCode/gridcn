@@ -63,8 +63,6 @@ export const POST = (req: Request) =>
 `fetchRows` accepts the request that `useDataGridServerRows` posts. Pass `fetchFilterValues` to `DataGridProvider`. Send `describeFilterOperators(columns)` to the client as JSON. Pass it to `withColumnMap`, so the filter menu offers only operators the server accepts:
 
 ```tsx
-"use client";
-
 import { useMemo } from "react";
 import type { FetchFilterValues } from "@/components/data-grid/data-grid";
 import { withColumnMap, type ColumnMapDescriptor } from "@/components/data-grid-server-query/data-grid-server-query";
@@ -81,10 +79,8 @@ export function useSales(
   descriptor: ColumnMapDescriptor,
   columnDefs: { id: string }[],
 ) {
-  const columns = useMemo(
-    () => withColumnMap(columnDefs, descriptor),
-    [columnDefs, descriptor],
-  );
+  const columns = useMemo(() => withColumnMap(columnDefs, descriptor),
+    [columnDefs, descriptor]);
   const server = useDataGridServerRows<{ id: number }>({
     mode: "scroll",
     getRowId: (row) => String(row.id),
@@ -100,7 +96,7 @@ Keep the column map in a module without `db`, so a client component can import i
 
 ## Limit rows to a tenant [#row-scope]
 
-The layer joins the top-level filters with `filterJoin`: "or" when the spec holds `filterJoin: "or"`, else "and". `rowScope` still applies on top, so a row must pass the scope and any one of the filters.
+The layer joins the top-level filters with `filterJoin`. Under "or", a row must pass `rowScope` and any one of the filters.
 
 `rowScope` returns equalities on mapped columns. Every query of the factory adds them with AND:
 
@@ -112,9 +108,7 @@ import { carSales } from "./schema";
 
 export const salesQuery = createDrizzleGridQuery({
   db, table: carSales, columns,
-  rowScope: (session: { tenantId: number }) => ({
-    tenantId: session.tenantId,
-  }),
+  rowScope: (session: { tenantId: number }) => ({ tenantId: session.tenantId }),
 });
 ```
 

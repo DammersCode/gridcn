@@ -180,7 +180,7 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
   save(apply: ApplyChange<TWhere, TContext>): ((input: unknown, ...opts: GridQueryCallArgs<TContext>) => Promise<SaveAnswer>) & { readonly maxBodyBytes: number };
   /**
    * Counts the rows of the grid's `DataGridSelectedRows` within `rowScope`; `include` also answers one page of their ids or rows.
-   * `maxBodyBytes` (40 bytes per `maxSelectionIds` entry plus twice `maxTreeStringBytes`, about 8.1 MiB) is the body cap `handleGridRequest` reads when the route passes none.
+   * `maxBodyBytes` (40 bytes per `maxSelectionIds` entry plus three times `maxTreeStringBytes`, about 8.4 MiB) is the body cap `handleGridRequest` reads when the route passes none.
    */
   selection: ((input: unknown, ...opts: GridQueryCallArgs<TContext>) => Promise<SelectionAnswer<TRow>>) & { readonly maxBodyBytes: number };
   /** The plan of a selection with `rowScope` applied, for `where` and `orderBy`: the filter of a bulk write over the selected rows. */
