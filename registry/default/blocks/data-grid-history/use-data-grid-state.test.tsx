@@ -1,5 +1,5 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
@@ -294,17 +294,17 @@ describe("useDataGridState reset", () => {
     expect(h.grid().history.historySize).toBe(0);
   });
 
-  it("lets an undo in the same tick as the reset see the reset rows", () => {
-    const onSkip = vi.fn();
-    const h = setup(defaultRows, { getRowId: (r) => r.id, onSkip });
-    h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
-    act(() => {
-      h.grid().history.reset([{ id: "a", name: "Ann" }], { keepHistory: true });
-      h.grid().history.undo();
+  it("resets from an effect body without a React warning", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => {
+      const grid = useDataGridState(defaultRows);
+      const { reset } = grid.history;
+      useEffect(() => reset(reloaded), [reset]);
+      return grid;
     });
-
-    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-gone", rowIds: ["b"] });
-    expect(h.data()).toEqual([{ id: "a", name: "Ann" }]);
+    expect(result.current.data).toEqual(reloaded);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("calls no onDataChange and shows the rows in the grid", () => {

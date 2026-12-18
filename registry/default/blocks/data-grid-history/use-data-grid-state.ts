@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import type { DataChange, DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { objectIdOf, registerServerWiring, useStableByKey, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
@@ -104,8 +103,7 @@ export function useDataGridState<TData>(
   const clearHistory = history.clear;
   const reset = useCallback(
     (rows: readonly TData[], { keepHistory = false }: { keepHistory?: boolean | undefined } = {}) => {
-      // committed at once, so an undo or edit in the same tick reads the new rows
-      flushSync(() => setData(rows.slice()));
+      setData(rows.slice());
       if (!keepHistory) clearHistory();
     },
     [clearHistory],
