@@ -44,6 +44,12 @@ export type UseDataGridStateResult<TData> = {
     /** Reverts a change whose save failed; see `useDataGridHistory`'s `rollback`. */
     rollback: (change: DataChange<TData>) => void;
   };
+  /**
+   * Replaces the rows, for example after a reload. It is not an edit: it records no undo entry and calls no `onDataChange`.
+   * Clears both stacks unless `keepHistory` is `true`, such as after the app's own save. An undo whose rows are gone
+   * applies nothing and calls `onSkip` with `"rows-gone"`. Stable for the hook's lifetime.
+   */
+  reset: (rows: readonly TData[], opts?: { keepHistory?: boolean | undefined }) => void;
 };
 
 const NO_PLUGINS: readonly never[] = [];
@@ -61,7 +67,7 @@ function useStableEntries<T extends object>(entries: readonly T[]): readonly T[]
  * The hook owns the array between renders and spreads it into the grid as a controlled `data` prop.
  * Do not pass `defaultData` or your own `data` alongside the spread. `useDataGridHistory` alone
  * also gives undo/redo to a grid that owns `defaultData`. `defaultRows` seeds the state once; later
- * changes to it are ignored.
+ * changes to it are ignored. Call `reset` to replace the rows.
  *
  * ```tsx
  * const grid = useDataGridState(rows, { getRowId: (r) => r.id });
@@ -92,6 +98,15 @@ export function useDataGridState<TData>(
     setData(next);
   }, []);
 
+  const clearHistory = history.clear;
+  const reset = useCallback(
+    (rows: readonly TData[], { keepHistory = false }: { keepHistory?: boolean | undefined } = {}) => {
+      setData(rows.slice());
+      if (!keepHistory) clearHistory();
+    },
+    [clearHistory],
+  );
+
   const historyPlugin = history.plugin;
   // the config phase keys its sync on array identity, so equal entries keep the last array
   const plugins = useStableEntries([...extraPlugins, historyPlugin]);
@@ -109,5 +124,5 @@ export function useDataGridState<TData>(
   // `history` marks a spread, so a grid that gets only `data` joins nothing
   registerServerWiring(data, { props: { onDataChange, plugins, history: historyApi }, wrapSave: keepSave });
 
-  return { data, getRowId: gridGetRowId, onDataChange, plugins, history: historyApi };
+  return { data, getRowId: gridGetRowId, onDataChange, plugins, history: historyApi, reset };
 }

@@ -713,7 +713,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           <WidestValue words={ctx.usedLabels.operators} />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-max max-w-(--available-width) min-w-(--anchor-width)">
-          {operators.map((op) => (
+          {shownOperators.map((op) => (
             <SelectItem key={op} value={op} className="*:whitespace-normal">
               {operatorLabel(op, labels.filterOperators, custom)}
             </SelectItem>

@@ -170,7 +170,7 @@ describe("onEditEnd", () => {
     act(() => {
       result.current.actions.cancelEditing();
     });
-    expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" });
+    expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel", reason: "api" });
     expect(result.current.editing).toBeNull();
   });
 
@@ -188,7 +188,7 @@ describe("onEditEnd", () => {
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]));
     expect(result.current.editing).toBeNull();
-    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel", reason: "out-of-view" }]]);
   });
 
   it("fires nothing when a sort only moves the edited row", () => {
@@ -206,7 +206,7 @@ describe("onEditEnd", () => {
     act(() => result.current.actions.startEditingAt({ col: 1, row: 0 }));
     act(() => result.current.actions.setColumnHidden("qty", true));
     expect(result.current.editing).toBeNull();
-    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "qty", viewRowIndex: 0, viewColumnIndex: 1, result: "cancel" }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "qty", viewRowIndex: 0, viewColumnIndex: 1, result: "cancel", reason: "out-of-view" }]]);
   });
 
   it("fires cancel once when a consumer data swap drops the edited row", () => {
@@ -224,7 +224,7 @@ describe("onEditEnd", () => {
     data = data.filter((r) => r.id !== "2");
     rerender();
     expect(result.current.editing).toBeNull();
-    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "2", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0, result: "cancel" }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "2", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0, result: "cancel", reason: "row-gone", draft: undefined }]]);
   });
 
   it("ends the open session with cancel before a second startEditing opens a new one", () => {
@@ -233,7 +233,7 @@ describe("onEditEnd", () => {
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     act(() => result.current.actions.startEditingAt({ col: 0, row: 2 }));
     expect(result.current.editing).toMatchObject({ rowId: "3" });
-    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel", reason: "replaced" }]]);
   });
 
   it("keeps the open session when onBeforeEditStart vetoes a second startEditing", () => {
@@ -256,7 +256,7 @@ describe("onEditEnd", () => {
     act(() => result.current.actions.cancelEditing());
     act(() => result.current.actions.cancelEditing());
     expect(onEditRejected.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0 }]]);
-    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel", reason: "api" }]]);
   });
 
   it("fires cancel once when a commit discards a draft whose anchor went stale", () => {
@@ -270,7 +270,7 @@ describe("onEditEnd", () => {
     act(() => result.current.store.setState({ viewIndex: [2, 1, 0] }));
     act(() => result.current.actions.commitEditing("x"));
     expect(onDataChange).not.toHaveBeenCalled();
-    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel", reason: "out-of-view" }]]);
   });
 
   it("delivers onActiveCellChange, then onDataChange, then onEditEnd on a moving commit", () => {

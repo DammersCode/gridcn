@@ -48,6 +48,10 @@ describe("sanitizeServerValues", () => {
     expect(result?.capped).toBe(true);
   });
 
+  it("flags the list only for truncated: true", () => {
+    expect([true, "true", 1].map((truncated) => sanitizeServerValues({ values: [], truncated })?.capped)).toEqual([true, false, false]);
+  });
+
   it("returns null for a response without a values array", () => {
     expect(sanitizeServerValues(null)).toBeNull();
     expect(sanitizeServerValues({ values: "x" })).toBeNull();
@@ -83,6 +87,24 @@ describe("useServerFilterValues", () => {
     setup(fetchFilterValues, city, [other, own]);
     await waitFor(() => expect(fetchFilterValues).toHaveBeenCalled());
     expect(fetchFilterValues.mock.calls[0]![0].filters).toEqual([expect.objectContaining(other)]);
+  });
+
+  it("sends the grid's quick search, search mode, and filter join", async () => {
+    const fetchFilterValues = vi.fn<FetchFilterValues>(async () => ({ values: [] }));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={[idColumn, city]} getRowId={(row: Row) => row.id} fetchFilterValues={fetchFilterValues} defaultSearchText="ber" searchMode="highlight" defaultFilterJoin="or" defaultFilterState={[{ columnId: "id", operator: "equals", value: "1" }]}>
+        {children}
+      </DataGridProvider>
+    );
+    renderHook(() => useServerFilterValues(city as AnyColumnDef, ""), { wrapper });
+    await waitFor(() => expect(fetchFilterValues).toHaveBeenCalled());
+    expect(fetchFilterValues.mock.calls[0]![0]).toMatchObject({ columnId: "city", query: "", filters: [], filterJoin: "or", searchText: "ber", searchMode: "highlight" });
+  });
+
+  it("flags the list as cut when the answer says truncated", async () => {
+    const { result } = setup(async () => ({ values: [{ value: "Berlin" }], truncated: true }));
+    await waitFor(() => expect(result.current?.status).toBe("ready"));
+    expect(result.current?.capped).toBe(true);
   });
 
   it("aborts the request on a new search and on unmount, and ignores the aborted result", async () => {

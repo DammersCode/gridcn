@@ -8,28 +8,58 @@ import { nextAnnouncement } from "./announcements";
 import { at as itemAt } from "../lib/typed";
 import type { DataOp } from "../types";
 import { OK, serverOwnsGroups, skippedBy, warnViewIndexIds, writeThenEmit, type WriteEnv } from "./data-write-core";
-import { gestureRefusal } from "./write-refusal";
+import { gestureRefusal, type WriteRefusalReason } from "./write-refusal";
 import { viewRowOfDataIndex } from "./row-index";
-import type { DataGridStoreState, MoveRowsTarget, RowActionResult, RowActionSkipReason } from "./types";
+import type { DataGridLabels } from "../labels";
+import type { DataGridStoreState, MoveRowsTarget, RowActionResult } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-function moveBlockedReason(env: WriteEnv, s: DataGridStoreState): RowActionSkipReason | null {
-  const refusal = gestureRefusal(s);
-  if (refusal) return refusal;
+export type ViewOrderBlock = "server-groups" | "view-ordered";
+/** Why a row move does nothing before it plans. */
+export type RowMoveBlock = WriteRefusalReason | ViewOrderBlock | "unloaded-rows";
+
+function viewOrderBlock(s: DataGridStoreState, warn?: (key: string, message: string) => void): ViewOrderBlock | null {
   if (serverOwnsGroups(s)) return "server-groups";
   // A server sort owns the order too: the next fetch would put the moved rows back.
   if (treeViewActive(s)) {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder tree", "a row move is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings. To move a row, change its parent field, or reorder data.");
+    if (process.env.NODE_ENV !== "production") warn?.("reorder tree", "a row move is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings. To move a row, change its parent field, or reorder data.");
     return "view-ordered";
   }
   if (s.groupLayout !== null) {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder groups", "a row move is a no-op while groupBy groups the rows (the groups own the view order)");
+    if (process.env.NODE_ENV !== "production") warn?.("reorder groups", "a row move is a no-op while groupBy groups the rows (the groups own the view order)");
     return "view-ordered";
   }
   if (s.sortState.length > 0 || viewFiltersOf(s).length > 0) {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder view-ordered", "a row move is a no-op while a sort or filter is active (the view order is owned by them)");
+    if (process.env.NODE_ENV !== "production") warn?.("reorder view-ordered", "a row move is a no-op while a sort or filter is active (the view order is owned by them)");
     return "view-ordered";
   }
+  return null;
+}
+
+export type HandleMoveBlock = "readOnly" | ViewOrderBlock;
+
+/** The move block the drag handle shows. It leaves out `server-held`, which flips on every spec change, and unloaded rows, which take a scan of `data`. */
+export const handleMoveBlock = (s: DataGridStoreState): HandleMoveBlock | null => (s.readOnly ? "readOnly" : viewOrderBlock(s));
+
+/** The label that tells why a row move did nothing. */
+export function rowMoveBlockText(labels: DataGridLabels, block: RowMoveBlock): string {
+  switch (block) {
+    case "readOnly":
+      return labels.markers.moveBlockedReadOnly;
+    case "server-held":
+      return labels.grid.writeHeld;
+    case "server-groups":
+      return labels.markers.moveBlockedServerGroups;
+    case "view-ordered":
+      return labels.markers.moveBlockedViewOrdered;
+    case "unloaded-rows":
+      return labels.markers.moveBlockedUnloadedRows;
+  }
+}
+
+function moveBlockedReason(env: WriteEnv, s: DataGridStoreState): RowMoveBlock | null {
+  const block = gestureRefusal(s) ?? viewOrderBlock(s, env.warnGateOnce);
+  if (block) return block;
   for (let i = 0; i < s.data.length; i++) {
     // Indexed access sees sparse holes; a reorder would shift scroll mode's in-flight block bookkeeping.
     if (s.data[i] === undefined) {
@@ -38,6 +68,13 @@ function moveBlockedReason(env: WriteEnv, s: DataGridStoreState): RowActionSkipR
     }
   }
   return null;
+}
+
+/** Reports a blocked move; without `onRowActionSkipped`, the live region reads why. */
+function skipBlockedMove(env: WriteEnv, block: RowMoveBlock): RowActionResult {
+  const s = env.get();
+  if (!s.onRowActionSkipped) env.set({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowMoveSkipped", 0, false, rowMoveBlockText(s.labels, block)) });
+  return skippedBy(env, "moveRows", block);
 }
 
 /** The rows a move plans over: the shown page on a paged grid, else every data row. */
@@ -118,21 +155,21 @@ function applyRowMoves(env: WriteEnv, s: DataGridStoreState, viewPlan: RowMovePl
 export function moveRowsAtImpl(env: WriteEnv, rows: number | readonly number[], to: number): RowActionResult {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
-  if (blocked) return skippedBy(env, "moveRows", blocked);
+  if (blocked) return skipBlockedMove(env, blocked);
   return applyRowMoves(env, s, planBlockMove(movableRowCount(s), typeof rows === "number" ? [rows] : rows, to));
 }
 
 export function moveRowsByImpl(env: WriteEnv, rows: readonly number[], delta: number): RowActionResult {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
-  if (blocked) return skippedBy(env, "moveRows", blocked);
+  if (blocked) return skipBlockedMove(env, blocked);
   return applyRowMoves(env, s, planShiftMove(movableRowCount(s), rows, delta));
 }
 
 export function moveRowsImpl(env: WriteEnv, rowIds: readonly string[], target: MoveRowsTarget): RowActionResult {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
-  if (blocked) return skippedBy(env, "moveRows", blocked);
+  if (blocked) return skipBlockedMove(env, blocked);
   warnViewIndexIds(env.ctx, rowIds, "moveRows");
   const anchorId = "beforeRowId" in target ? target.beforeRowId : target.afterRowId;
   const indexById = env.ctx.rowIndexCache.resolveMany(s.data, s.getRowId, [...rowIds, anchorId]);

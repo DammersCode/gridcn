@@ -86,7 +86,7 @@ function SaveGrid({ demo, last }: { demo: Demo; last: LoggedQuery[] }): ReactNod
         Edit a Price or a Model: the route writes it. Type a Model over 20 characters, or a Price of 1.5: the route refuses the cell and the grid reverts it.
       </p>
       <div className="flex h-[300px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider {...server.providerProps} columns={columns} fetchFilterValues={({ columnId, query, filters }) => demo.boundedQuery.filterValues({ columnId, query, filters })}>
+        <DataGridProvider {...server.providerProps} columns={columns} fetchFilterValues={({ columnId, query, filters, filterJoin, searchText, searchByWord }) => demo.boundedQuery.filterValues({ columnId, query, filters, filterJoin, searchText, searchByWord })}>
           <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />

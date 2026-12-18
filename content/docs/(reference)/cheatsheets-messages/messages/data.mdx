@@ -90,6 +90,7 @@ These messages come from `onSave` and `onSaveRejected`.
 
 | Message | What to do | Page |
 | --- | --- | --- |
+| <span id="the-save-was-aborted-before-it-started" />`The save was aborted before it started` | A row save of `saveByRow` waited in the queue while the grid aborted the save, on unmount or after `saveTimeoutMs`. The row counts as refused, and `saveRow` never runs for it. | [Revert or refetch after a save](/docs/save-server/save-revert) |
 | <span id="saverejection-current-for-row-rowid-has-another-id" />`[data-grid] SaveRejection.current for row "<rowId>" has another id, so it was ignored and the change was reverted in place` | Return the current row with the same row id in `current`. | [Handle refused saves](/docs/save-server/handle-refused-saves) |
 | <span id="the-revert-of-a-refused-save-threw-in" />`[data-grid] the revert of a refused save threw in a callback:` | Fix the callback that the revert calls. The grid hands the error to `reportError`. Where the platform has none, it prints the text and the error as a console error. | [Handle refused saves](/docs/save-server/handle-refused-saves) |
 | <span id="onsave-failed-so-the-change-reverts-error" />`[data-grid] onSave failed, so the change reverts: <error>` | Pass `onSaveRejected` or the grid's `onError` to handle a failed save. Without both, the grid hands a throw or a rejection of `onSave` to `reportError`. Where the platform has none, it prints the text and the error as a console error. | [Data change events](/docs/events-state/data-change-events#onsave) |

@@ -32,7 +32,7 @@ aliases: ["server query types", "grid query type", "orm adapter options", "drizz
 | `QueryCallOptions` | `{ signal?, context? }` | The options of one `GridQuery` call. `context` is required when the factory has a context type, as with `rowScope`. |
 | `GridQueryCallArgs` | `[opts?]` or `[opts]` | The last argument of a `GridQuery` call: optional without a context type, and required with one. |
 | `RowCountMode` | `"firstBlock" \| "always" \| "none"` | When a rows request also counts the result: on the first scroll block, on every request, or never. The default is `"firstBlock"`. |
-| `ValuesAnswer` | `{ values: { value, label?, count? }[] }` | The answer to a set values request: the values of one column. |
+| `ValuesAnswer` | `{ values: { value, label?, count? }[]; truncated? }` | The answer to a set values request: the values of one column. `truncated` is `true` when the column holds more than the 1,000 listed values. |
 | `AggregatesAnswer` | `Record<columnId, number \| string \| null>` | One value for each column id. A number that is not a safe integer and has more than 15 significant digits comes as a decimal string. |
 | `SelectionAnswer` | `{ count, ids?, rows?, hasMore? }` | The answer of `selection`: the count of the selected rows, and with `include` one page of their ids or rows. |
 | `RowScope` | `(context) => Record<columnId, value>` | Returns equalities on mapped columns. Every query of the factory adds them with AND. |

@@ -243,6 +243,91 @@ describe("useDataGridState", () => {
   });
 });
 
+describe("useDataGridState reset", () => {
+  const reloaded: Row[] = [
+    { id: "a", name: "Ann" },
+    { id: "b", name: "Bea" },
+  ];
+
+  /** One entry on each stack: two edits, then one undo. */
+  function setupWithBothStacks(opts?: UseDataGridStateOptions<Row>) {
+    const h = setup(defaultRows, opts);
+    h.commit(editChange("a", { id: "a", name: "Alicia" }, defaultRows[0]!));
+    h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
+    act(() => h.grid().history.undo());
+    return h;
+  }
+
+  it("replaces the rows and clears both stacks by default", () => {
+    const h = setupWithBothStacks();
+    act(() => h.grid().reset(reloaded));
+    expect(h.data()).toEqual([
+      { id: "a", name: "Ann" },
+      { id: "b", name: "Bea" },
+    ]);
+    expect(h.grid().history.historySize).toBe(0);
+    expect(h.grid().history.canUndo).toBe(false);
+    expect(h.grid().history.canRedo).toBe(false);
+  });
+
+  it("keeps both stacks with keepHistory and records no entry of its own", () => {
+    const h = setupWithBothStacks();
+    act(() => h.grid().reset(reloaded, { keepHistory: true }));
+    expect(h.data()).toEqual([
+      { id: "a", name: "Ann" },
+      { id: "b", name: "Bea" },
+    ]);
+    expect(h.grid().history.historySize).toBe(1);
+    expect(h.grid().history.canRedo).toBe(true);
+  });
+
+  it("an undo for a row that the reset removed applies nothing and reports rows-gone", () => {
+    const onSkip = vi.fn();
+    const h = setup(defaultRows, { getRowId: (r) => r.id, onSkip });
+    h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
+    act(() => h.grid().reset([{ id: "a", name: "Ann" }], { keepHistory: true }));
+
+    act(() => h.grid().history.undo());
+
+    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-gone", rowIds: ["b"] });
+    expect(h.data()).toEqual([{ id: "a", name: "Ann" }]);
+    expect(h.grid().history.historySize).toBe(0);
+  });
+
+  it("calls no onDataChange and shows the rows in the grid", () => {
+    const onDataChange = vi.fn();
+    let grid!: ReturnType<typeof useDataGridState<Row>>;
+    let store: StoreApi<DataGridStoreState> | null = null;
+    function Capture() {
+      store = useDataGridRawStore();
+      return null;
+    }
+    function Harness() {
+      grid = useDataGridState(defaultRows, { getRowId: (r) => r.id });
+      return (
+        <DataGrid {...grid} columns={columns} onDataChange={onDataChange}>
+          <Capture />
+        </DataGrid>
+      );
+    }
+    render(<Harness />);
+    act(() => grid.reset(reloaded));
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(store!.getState().data).toEqual([
+      { id: "a", name: "Ann" },
+      { id: "b", name: "Bea" },
+    ]);
+  });
+
+  it("keeps one reset identity across renders and calls", () => {
+    const { result, rerender } = renderHook(() => useDataGridState(defaultRows, { getRowId: (r) => r.id }));
+    const first = result.current.reset;
+    rerender();
+    act(() => result.current.reset(reloaded));
+    expect(result.current.reset).toBe(first);
+  });
+});
+
 describe("useDataGridState plugins option", () => {
   it("merges the given plugins before the history plugin and keeps the array stable for equal entries", () => {
     const extra = { name: "extra" };

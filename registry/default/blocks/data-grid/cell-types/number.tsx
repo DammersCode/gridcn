@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
 import { CellSpan } from "./cell-span";
-import { COMPARISON_FILTER_OPERATORS, SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
+import { operatorsForColumnType } from "./capabilities";
 import { CELL_INPUT_CLASS, useCellEditorDraft } from "../interaction/use-cell-editor";
 import { cn } from "@/lib/utils";
 import { isComposingKey } from "../interaction/is-composing-key";
@@ -392,7 +392,7 @@ export const numberCellType: CellType<unknown, number | null, GridCellTypes["num
   Cell: NumberCell,
   Editor: NumberEditor,
   numeric: true,
-  filter: { operators: [...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "number" },
+  filter: { operators: operatorsForColumnType("number"), valueInput: "number" },
   toText: (value, options) => unambiguous(plainText(value, options), options),
   // search and find match the plain text, without the trailing zero of the copy text
   toSearchText: plainText,

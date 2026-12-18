@@ -1,11 +1,13 @@
 import { lonelyContext } from "../validation/validate-cell";
 import { describe, expect, it, vi } from "vitest";
-import type { CellType, ColumnDef } from "../types";
+import type { CellType, ColumnDef, FilterSpec } from "../types";
 import { cellTypes } from "./cell-types";
 import { DEFAULT_LABELS, defaultLabelsFor } from "../labels";
+import { buildViewIndex } from "../sort-filter";
+import { textAccessorFor } from "../store/text-accessor";
 import {
-  COMPARISON_FILTER_OPERATORS,
   offersSetFilter,
+  operatorsForColumnType,
   resolveColumnValidate,
   resolveFilterOperators,
   resolveFilterValueInput,
@@ -16,6 +18,9 @@ import type { AnyColumnDef } from "../store/types";
 import { runValidatePending, runValidateSync } from "../validation/validate-cell";
 
 const noopColumn: AnyColumnDef = { id: "col", header: "Col" };
+const TEXT_OPERATORS = ["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty"];
+const ORDERED_OPERATORS = ["equals", "notEquals", "gt", "gte", "lt", "lte", "isBetween", "empty", "notEmpty", "isAnyOf", "isNoneOf"];
+const CHOICE_OPERATORS = ["equals", "notEquals", "empty", "notEmpty", "isAnyOf", "isNoneOf"];
 
 describe("resolveColumnValidate", () => {
   it("runs the type's validate first, then the column's own", () => {
@@ -94,31 +99,35 @@ describe("resolveColumnValidate", () => {
 });
 
 describe("built-in capability declarations", () => {
-  it("number declares numeric and the number value input with text, comparison and set operators", () => {
+  it("number declares numeric and the number value input", () => {
     expect(cellTypes.number.numeric).toBe(true);
     expect(cellTypes.number.filter?.valueInput).toBe("number");
-    expect(cellTypes.number.filter?.operators).toEqual([...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
   });
 
-  it("date declares numeric and the date value input with text, comparison and set operators", () => {
+  it("date declares numeric and the date value input", () => {
     expect(cellTypes.date.numeric).toBe(true);
     expect(cellTypes.date.filter?.valueInput).toBe("date");
-    expect(cellTypes.date.filter?.operators).toEqual([...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
   });
 
-  it("select declares label-based search text and the choices value input with the set operators", () => {
+  it.each<[keyof typeof cellTypes, readonly string[] | undefined]>([
+    ["number", ORDERED_OPERATORS],
+    ["date", ORDERED_OPERATORS],
+    ["select", CHOICE_OPERATORS],
+    ["longText", TEXT_OPERATORS],
+    ["url", TEXT_OPERATORS],
+    ["checkbox", undefined],
+    ["text", undefined],
+  ])("%s declares its filter operators", (name, expected) => {
+    expect(cellTypes[name].filter?.operators).toEqual(expected);
+  });
+
+  it("select declares label-based search text and the choices value input", () => {
     const options = { choices: [{ value: "v1", label: "Cherry" }] };
     expect(cellTypes.select.toSearchText?.("v1", options)).toBe("Cherry");
     // an unknown stored value searches its raw string, null stays blank
     expect(cellTypes.select.toSearchText?.("v9", options)).toBe("v9");
     expect(cellTypes.select.toSearchText?.(null, options)).toBe("");
     expect(cellTypes.select.filter?.valueInput).toBe("choices");
-    expect(cellTypes.select.filter?.operators).toEqual([...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
-  });
-
-  it("long-text and url keep the text operators only", () => {
-    expect(cellTypes.longText.filter?.operators).toEqual(TEXT_FILTER_OPERATORS);
-    expect(cellTypes.url.filter?.operators).toEqual(TEXT_FILTER_OPERATORS);
   });
 
   it("checkbox declares an in-place activate (toggle) and the boolean value input", () => {
@@ -159,13 +168,36 @@ describe("resolveFilterOperators", () => {
   it("prefers the column's filter.operators, then the type's, then the type-name default", () => {
     expect(resolveFilterOperators({ ...noopColumn, filter: { operators: ["contains"] } }, customType)).toEqual(["contains"]);
     expect(resolveFilterOperators({ ...noopColumn, type: "custom" }, customType)).toBe(typeOperators);
-    expect(resolveFilterOperators({ ...noopColumn, type: "number" }, undefined)).toEqual([...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
-    expect(resolveFilterOperators({ ...noopColumn, type: "date" }, undefined)).toEqual([...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
-    expect(resolveFilterOperators({ ...noopColumn, type: "select" }, undefined)).toEqual([...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
-    expect(resolveFilterOperators({ ...noopColumn, type: "text" }, undefined)).toEqual([...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
-    expect(resolveFilterOperators(noopColumn, undefined)).toEqual([...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
-    expect(resolveFilterOperators({ ...noopColumn, type: "url" }, undefined)).toEqual(TEXT_FILTER_OPERATORS);
-    expect(resolveFilterOperators({ ...noopColumn, type: "checkbox" }, undefined)).toEqual(TEXT_FILTER_OPERATORS);
+  });
+
+  it.each<[string | undefined, readonly string[]]>([
+    ["number", ORDERED_OPERATORS],
+    ["date", ORDERED_OPERATORS],
+    ["select", CHOICE_OPERATORS],
+    ["checkbox", ["equals", "notEquals", "empty", "notEmpty"]],
+    ["text", [...TEXT_OPERATORS, "isAnyOf", "isNoneOf"]],
+    [undefined, [...TEXT_OPERATORS, "isAnyOf", "isNoneOf"]],
+    ["url", TEXT_OPERATORS],
+    ["longText", TEXT_OPERATORS],
+  ])("defaults a %s column without a cell type to its value-kind operators", (type, expected) => {
+    expect(resolveFilterOperators(type === undefined ? noopColumn : { ...noopColumn, type }, undefined)).toEqual(expected);
+    expect(operatorsForColumnType(type)).toEqual(expected);
+  });
+});
+
+describe("a filter on an operator the column no longer offers", () => {
+  const rows = [{ qty: 12 }, { qty: 5 }, { qty: 20 }, { qty: null }];
+  const column = { id: "qty", header: "Qty", type: "number", accessorKey: "qty" } as AnyColumnDef;
+  const accessor = textAccessorFor([column] as never, rows, cellTypes as Record<string, CellType>);
+
+  it.each<[string, FilterSpec, number[]]>([
+    ["contains", { columnId: "qty", operator: "contains", value: "2" }, [0, 2]],
+    ["notContains", { columnId: "qty", operator: "notContains", value: "2" }, [1, 3]],
+    ["startsWith", { columnId: "qty", operator: "startsWith", value: "2" }, [2]],
+    ["endsWith", { columnId: "qty", operator: "endsWith", value: "2" }, [0]],
+  ])("still narrows a number column with %s", (_name, filter, expected) => {
+    expect(resolveFilterOperators(column, cellTypes.number)).not.toContain(filter.operator);
+    expect(buildViewIndex(rows.length, accessor, { sorts: [], filters: [filter] })).toEqual(expected);
   });
 });
 

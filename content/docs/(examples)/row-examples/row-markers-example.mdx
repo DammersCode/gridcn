@@ -20,7 +20,7 @@ The marker column sits at the start of the grid, outside your `columns`. This gr
 
 ## Custom markers [#custom-markers]
 
-`renderMarker` receives `rowId`, `viewRowIndex`, `isChecked`, `isMixed`, and `isCellSelected`. `isChecked` is true for a checked row. A cell selection never checks a row.
+`renderMarker` receives `rowId`, `row`, `viewRowIndex`, `dataRowIndex`, `isChecked`, `isMixed`, and `isCellSelected`. `isChecked` is true for a checked row. A cell selection never checks a row.
 
 A cell click sets `isCellSelected`. With `checkedRowsLifetime="until-click"` (the default for markers without a checkbox), a cell click also clears the checked rows.
 

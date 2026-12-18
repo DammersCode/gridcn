@@ -7,6 +7,7 @@ import {
   DataGridProvider,
   useDataGridActiveCell,
   useDataGridInternalActions,
+  useDataGridLiveAnnouncement,
   useDataGridSelection,
   type DataGridSyncProps,
   type RowActionResult,
@@ -31,7 +32,7 @@ function setup(n: number, overrides: Partial<DataGridSyncProps<Row>> = {}) {
     );
   }
   const hook = renderHook(
-    () => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection(), activeCell: useDataGridActiveCell() }),
+    () => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection(), activeCell: useDataGridActiveCell(), announcement: useDataGridLiveAnnouncement() }),
     { wrapper: Wrapper },
   );
   return { onDataChange, ...hook };
@@ -97,6 +98,28 @@ describe("moveRowsAt with a list", () => {
     expect(verdict).toEqual({ ok: false, reason: "view-ordered" });
     expect(onDataChange).not.toHaveBeenCalled();
     expect(onRowActionSkipped).toHaveBeenNthCalledWith(2, { action: "moveRows", reason: "view-ordered" });
+  });
+
+  it.each<[string, Partial<DataGridSyncProps<Row>>, string]>([
+    ["a sort", { sortState: [{ columnId: "name", direction: "asc" }] }, "Rows cannot be moved while a sort, filter, or grouping sets the order"],
+    ["readOnly", { readOnly: true }, "Rows cannot be moved in a read-only table"],
+  ])("without onRowActionSkipped, announces why %s blocks the move", (_name, props, text) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { result } = setup(5, props);
+    act(() => void result.current.actions.moveRowsAt([0], 3));
+    expect(result.current.announcement).toMatchObject({ kind: "rowMoveSkipped", label: text });
+    warn.mockRestore();
+  });
+
+  it("announces no skip when onRowActionSkipped is set, or when the move leaves the rows in place", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handled = setup(5, { sortState: [{ columnId: "name", direction: "asc" }], onRowActionSkipped: vi.fn() });
+    act(() => void handled.result.current.actions.moveRowsAt([0], 3));
+    expect(handled.result.current.announcement?.kind).not.toBe("rowMoveSkipped");
+    const inPlace = setup(5);
+    act(() => void inPlace.result.current.actions.moveRowsAt([1, 2], 1));
+    expect(inPlace.result.current.announcement?.kind).not.toBe("rowMoveSkipped");
+    warn.mockRestore();
   });
 
   it("moves under sortMode=server without a sort, and under a server filter", () => {

@@ -473,7 +473,7 @@ export type DataGridSyncProps<TData = unknown> = {
     */
    onEditStart?: ((cell: ViewCellRef) => void) | undefined;
    /**
-    * Fired when an edit session ends — `commit` after the session closes, `cancel` when the draft is
+    * Fired when an edit session ends — `commit` after the session closes, `cancel` with a `reason` when the draft is
     * discarded (including a remap that drops the edited cell). See {@link GridEditEndEvent}.
     */
    onEditEnd?: ((event: GridEditEndEvent) => void) | undefined;

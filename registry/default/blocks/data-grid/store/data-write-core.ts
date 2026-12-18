@@ -15,7 +15,7 @@ import { pendingRows, resetDeferredRows } from "./deferred-rows";
 import { resolveCellRef, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { movesTreeCells, refreshedGroups, treeViewActive, viewInputSorts } from "./group-patch";
 import { groupingOf } from "./group-view";
-import type { CellRef, CompactSelectionLike, DataChange, DataGridApi, DataOp, GridBulkValidationError, GridEditEndEvent, ViewCellRef, ViewCoord } from "../types";
+import type { CellRef, CompactSelectionLike, DataChange, DataGridApi, DataOp, GridBulkValidationError, GridEditCancelReason, GridEditEndEvent, ViewCellRef, ViewCoord } from "../types";
 import { markChangedRows } from "./changed-rows";
 import { clearStaleRows, followStaleRows, pruneStaleRows, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellPatch, DataGridStoreState, RowActionName, RowActionResult, RowActionSkipReason } from "./types";
@@ -167,8 +167,11 @@ export function emitAfterWrites(ctx: DataWriteContext, ...emits: Emit[]): void {
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
 
-/** The `onEditEnd` event that ends `editing` with `result`. */
-export const editEndOf = (editing: NonNullable<DataGridStoreState["editing"]>, result: GridEditEndEvent["result"]): GridEditEndEvent => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result });
+/** The `onEditEnd` event that ends `editing` with `end`. */
+/** How an edit session ended, without the cell address. */
+export type GridEditEnd = { result: "commit" } | { result: "cancel"; reason: GridEditCancelReason; draft?: unknown };
+
+export const editEndOf = (editing: NonNullable<DataGridStoreState["editing"]>, end: GridEditEnd): GridEditEndEvent => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, ...end });
 
 /** The cell of `editing`: the event of `onEditStart`, and of `onEditRejected`, whose session stays open. */
 export const editCellOf = (editing: NonNullable<DataGridStoreState["editing"]>): ViewCellRef => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col });

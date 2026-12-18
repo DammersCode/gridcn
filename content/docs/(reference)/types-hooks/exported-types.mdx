@@ -45,6 +45,8 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 | Type | Shape | Meaning |
 | --- | --- | --- |
 | `SaveContext` | `{ actions, signal }` | The second argument of `onSave`. `signal` aborts on unmount or after `saveTimeoutMs`. |
+| `RowChange` | `{ rowId, op, row, cells, ops }` | One row of a change, from `groupChangeByRow` and the `saveRow` of `saveByRow`. `cells` merges the cell writes of the row. |
+| `SaveByRowOptions` | `{ concurrency? }` | The options of `saveByRow`. `concurrency` caps the row saves that run at once, default 4. |
 | `ClipboardCopyCtx` | `{ row, column, text }` | The ctx of `processCellForClipboard`. `text` is the copy text of the cell type. |
 | `ClipboardPasteCtx` | `{ row, column, fromText, signal }` | The ctx of `processCellFromClipboard`. `fromText` is the parser of the column. |
 | `DataOp<TData>` | An `update`, `insert`, `delete`, or `move` operation | One row operation, addressed by row id. |
@@ -77,7 +79,7 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `FetchFilterValues` | `(ctx) => Promise<{ values }>` | Loads the values of a column for the header filter and the `isAnyOf` input. |
+| `FetchFilterValues` | `(ctx) => Promise<{ values, truncated? }>` | Loads the values of a column for the header filter and the `isAnyOf` input. |
 | `SortSpec` | `{ columnId, direction }` | One sort. `direction` is `"asc"` or `"desc"`. |
 | `FilterSpec` | `{ filterId?, columnId, operator, value?, matchCase?, requiresValue? }` | One filter row. `value` is a string, a pair, or a list, by operator. |
 | `FilterOperator` | `BuiltInFilterOperator \| string` | A built-in operator, or the `id` of a custom operator. |

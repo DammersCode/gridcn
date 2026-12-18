@@ -241,12 +241,13 @@ function useCellEditSession({ storeApi, column, cellType, value, isEditing, edit
     },
     [isEditing, editSession],
   );
+  const internalActions = getInternalActions(storeApi);
   const onChange = useCallback((nextValue: unknown) => {
     pendingValueRef.current = nextValue;
     untouchedRef.current = false;
-  }, []);
+    internalActions._noteEditDraft(nextValue);
+  }, [internalActions]);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
-  const internalActions = getInternalActions(storeApi);
   // the column and cell type reach the render boundary with their row and value types erased
   const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
@@ -261,11 +262,10 @@ function useCellEditSession({ storeApi, column, cellType, value, isEditing, edit
     },
     [asyncValidate],
   );
-  const { actions } = storeApi.getState();
   const cancel = useCallback(() => {
     asyncValidate.cancelPending();
-    actions.cancelEditing();
-  }, [actions, asyncValidate]);
+    internalActions._cancelEditing("escape");
+  }, [internalActions, asyncValidate]);
   return { onChange, commit, commitValue, cancel, pending: asyncValidate.pending };
 }
 

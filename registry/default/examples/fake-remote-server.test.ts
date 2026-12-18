@@ -168,6 +168,18 @@ describe("createRemoteServer ranges and values", () => {
     expect(narrowed.values.map((value) => value.value)).toEqual(["Admin"]);
   });
 
+  it("narrows the values by the quick search and the filter join, and marks a cut list", async () => {
+    const server = createRemoteServer({ rows: [{ id: "1", role: "A", name: "x" }, { id: "2", role: "B", name: "y" }, { id: "3", role: "C", name: "z" }] });
+    const either = [{ columnId: "role", operator: "isAnyOf", value: ["A"] }, { columnId: "role", operator: "isAnyOf", value: ["B"] }];
+    const searched = await server.fetchValues({ columnId: "role", search: "", searchText: "y" });
+    const joined = await server.fetchValues({ columnId: "role", search: "", filters: either, join: "or" });
+    const cut = await server.fetchValues({ columnId: "role", search: "", limit: 1 });
+
+    expect(searched).toEqual({ values: [{ value: "B", count: 1 }] });
+    expect(joined.values.map((value) => value.value)).toEqual(["A", "B"]);
+    expect(cut).toEqual({ values: [{ value: "A", count: 1 }], truncated: true });
+  });
+
   it("rejects a column outside the allowed set", async () => {
     await expect(createRemoteServer().fetchValues({ columnId: "secret", search: "" })).rejects.toThrow();
   });

@@ -4,7 +4,7 @@ import { DEFAULT_LABELS, type FilterOperator } from "@/registry/default/blocks/d
 import { deepMergeLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 describe("operatorsForColumnType", () => {
-  it("offers text and set operators for text columns, and text operators only for checkbox and url", () => {
+  it("offers text and set operators for text columns, and no set operators for checkbox and url", () => {
     expect(operatorsForColumnType("text")).toEqual([
       "contains",
       "notContains",

@@ -41,6 +41,7 @@ import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
 import { DropLine, type DropEdge } from "./drop-line";
 import { emitFromListener } from "./store/data-write-core";
+import { handleMoveBlock } from "./store/row-moves";
 import { LiveRegion } from "./live-region";
 import { at } from "./lib/typed";
 import type { DataGridStoreState } from "./store/types";
@@ -238,9 +239,12 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     },
     [storeApi],
   );
+  const reorderMode = isReorderMarkerMode(rowMarkers);
+  // one subscription for every row's drag handle; the reason string changes only with the view order or readOnly
+  const moveBlock = useDataGridStore((s) => (reorderMode ? handleMoveBlock(s) : null));
   const rowReorder = useRowReorder({
     // the gesture lives on the marker's reorder family only, so a selection drag never reorders
-    enabled: isReorderMarkerMode(rowMarkers),
+    enabled: reorderMode && moveBlock === null,
     hitTestRow,
     onReorder: onRowReorder,
     getDragRows,
@@ -255,7 +259,7 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     // the 2.1 bar starts at the boundary and runs down; at the end of the rows it stays above it
     return { edge: drag.position, place: drag.position === "before" || atEnd ? "inside" : "outside", style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
   }, [rowReorder.dragState, gridOrigin, atEnd]);
-  return { rowReorder, rowDropIndicator };
+  return { rowReorder, rowDropIndicator, moveBlock };
 }
 
 type RowPlacement = {
@@ -310,6 +314,7 @@ type BodyRowContext = Pick<RootContext, "renderedColumns" | "layout" | "interact
   rowRegistry: ReturnType<typeof createRowElementRegistry>;
   ariaRowIndexOffset: number;
   rowReorder: ReturnType<typeof useBodyRowReorder>["rowReorder"];
+  moveBlock: ReturnType<typeof useBodyRowReorder>["moveBlock"];
   autoMinHeight: number | undefined;
   renderDetail: DataGridStoreState["renderDetail"];
   DetailRow: DetailFeature["Row"] | undefined;
@@ -367,6 +372,7 @@ function dataRowOf(ctx: BodyRowContext, viewRowIndex: number, row: { key: string
       renderMarker={ctx.renderMarker}
       cellErrorScope={ctx.cellErrorScope}
       isRowReorderDragging={ctx.rowReorder.dragState?.rows.hasIndex(viewRowIndex) ?? false}
+      moveBlock={ctx.moveBlock}
       rowRef={rowRegistry.getCallback(key)}
       getGridLine={rowRegistry.gridLine}
       ariaRowIndexOffset={ctx.ariaRowIndexOffset}
@@ -461,7 +467,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const gridLine = (viewRowIndex: number) => Math.min(Math.max(viewRowIndex - gridOrigin + 1, 1), lastGridLine);
   rowRegistry.setLineBounds(gridOrigin, lastGridLine);
   const internalActions = useDataGridInternalActions();
-  const { rowReorder, rowDropIndicator } = useBodyRowReorder(scrollRef, storeApi, rowMarkers, gridOrigin);
+  const { rowReorder, rowDropIndicator, moveBlock } = useBodyRowReorder(scrollRef, storeApi, rowMarkers, gridOrigin);
   const ariaRowIndexOffset = pinnedTopCount + headerRowCount - 1;
   // The body re-renders every window tick anyway, so the writes cost nothing extra, and DataGridRow stays memoized
   // without windowStart in its props; a detail toggle re-renders no row below it.
@@ -482,7 +488,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowsBottom = effectiveHeaderHeight + (variableGeometry ? variableGeometry.total : rowCount * rowHeight);
   const spareRow = (placement: NonNullable<typeof spareMode>, top: string) => <DataGridSpareRow placement={placement} top={top} renderedColumns={renderedColumns} layout={layout} template={template} rowHeight={rowHeight} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />;
   const { interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope } = root;
-  const rowContext: BodyRowContext = { renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
+  const rowContext: BodyRowContext = { renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, moveBlock, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
   return (
     <>
       <div style={canvasStyleOf(template, rowTracks, rowHeight, canvasBaseOffset)} className={className} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>

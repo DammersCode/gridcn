@@ -1,6 +1,6 @@
 import { createContext, use, useMemo, type CSSProperties, type ReactElement, type ReactNode, type RefObject } from "react";
 import type { GroupLabelCtx } from "./group-types";
-import type { CellType } from "./types";
+import type { CellType, ReadonlyRow } from "./types";
 import type { DataGridLabels } from "./labels";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 import { useDataGridColumnWidths, useDataGridRowMarkers, type AnyColumnDef } from "./store";
@@ -166,11 +166,15 @@ export type HeaderMenuRenderer = (ctx: { column: AnyColumnDef; index: number; tr
 export type HeaderFilterRenderer = (ctx: { column: AnyColumnDef; index: number }) => ReactNode;
 
 /** Context passed to {@link MarkerCellRenderer} for one row's marker cell. */
-export type MarkerCellRenderCtx = {
+export type MarkerCellRenderCtx<TData = unknown> = {
   /** The row's `getRowId()` value — stable row identity. The marker column is not a data column, so there is no `columnId` here. */
   rowId: string;
+  /** The row object; `undefined` for an unloaded (lazy) row. */
+  row: ReadonlyRow<TData> | undefined;
   /** 0-based view row index (the marker column's own numbering space, minus one). */
   viewRowIndex: number;
+  /** The row's index in `data`, as `getRowClassName` receives it. It stays the same under a sort or a filter. */
+  dataRowIndex: number;
   /** The row is checked (marker press or drag, Shift+Space, the checkbox). A cell or column selection never checks it. */
   isChecked: boolean;
   /** @deprecated Use `isChecked`; the same value. */
@@ -181,8 +185,8 @@ export type MarkerCellRenderCtx = {
   isSelectable: boolean;
   /** The CELL or COLUMN channel covers at least one cell of this row. Independent of `isChecked`, so a renderer can tell "this row is checked" apart from "cells in this row are selected". */
   isCellSelected: boolean;
-  /** Spread onto an element of the marker to make it the row's drag handle. Set only in a `reorder` family `rowMarkers` mode. */
-  reorderHandleProps?: { "data-grid-reorder-handle": ""; style: CSSProperties } | undefined;
+  /** Spread onto an element of the marker to make it the row's drag handle. Set only in a `reorder` family `rowMarkers` mode. While a row move does nothing, such as under a sort, it carries `aria-disabled` and the reason as `title`. */
+  reorderHandleProps?: { "data-grid-reorder-handle": ""; style: CSSProperties; "aria-disabled"?: true | undefined; title?: string | undefined } | undefined;
 };
 
 /** Context passed to {@link MarkerHeaderRenderer} for the marker column's header cell. */
@@ -200,7 +204,7 @@ export type MarkerHeaderRenderCtx = {
  * marker column (requires a non-`'none'` `rowMarkers` mode; the mode still drives the track width,
  * and the cell's own press/drag row-selection gesture stays on the wrapper).
  */
-export type MarkerCellRenderer = (ctx: MarkerCellRenderCtx) => ReactNode;
+export type MarkerCellRenderer<TData = unknown> = (ctx: MarkerCellRenderCtx<TData>) => ReactNode;
 
 /** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. Not called when `enableMultiRowSelection` is false. */
 export type MarkerHeaderRenderer = (ctx: MarkerHeaderRenderCtx) => ReactNode;

@@ -80,7 +80,7 @@ function CursorGrid({ demo, last }: { demo: Demo; last: LoggedQuery[] }): ReactN
         <span className={server.loading ? undefined : "invisible"}> · fetching…</span> · Scroll down or sort by Price: the next statement reads the rows after the cursor.
       </p>
       <div className="flex h-[300px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider {...server.providerProps} columns={columns} fetchFilterValues={({ columnId, query, filters }) => demo.cursorQuery.filterValues({ columnId, query, filters })} readOnly>
+        <DataGridProvider {...server.providerProps} columns={columns} fetchFilterValues={({ columnId, query, filters, filterJoin, searchText, searchByWord }) => demo.cursorQuery.filterValues({ columnId, query, filters, filterJoin, searchText, searchByWord })} readOnly>
           <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />

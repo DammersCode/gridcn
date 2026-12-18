@@ -190,10 +190,10 @@ function createServer<T extends { id: string }>(initialRows: readonly T[], filte
     return { rows, next: last + 1 + rows.length < list.length ? `after:${last + rows.length}` : null };
   }
 
-  /** The distinct values of a column with their row counts, filtered by a case-insensitive `search` and capped at `limit`. */
-  async function fetchValues(query: { columnId: string; search: string; filters?: readonly RemoteFilterNode[]; limit?: number; signal?: AbortSignal }): Promise<{ values: { value: string; count: number }[] }> {
+  /** The distinct values of a column with their row counts over the rows of `filters`, `join`, and `searchText`, filtered by a case-insensitive `search` and capped at `limit`; `truncated` marks a cut list. */
+  async function fetchValues(query: { columnId: string; search: string; filters?: readonly RemoteFilterNode[]; join?: "and" | "or" | undefined; searchText?: string | undefined; searchByWord?: false | undefined; limit?: number; signal?: AbortSignal }): Promise<{ values: { value: string; count: number }[]; truncated?: true }> {
     if (!filterable.has(query.columnId)) throw new Error("invalid column");
-    const list = await select({ filters: query.filters, signal: query.signal });
+    const list = await select({ filters: query.filters, join: query.join, search: query.searchText, searchByWord: query.searchByWord, signal: query.signal });
     const counts = new Map<string, number>();
     const needle = query.search.toLowerCase();
     for (const row of list) {
@@ -201,7 +201,8 @@ function createServer<T extends { id: string }>(initialRows: readonly T[], filte
       if (needle === "" || label.toLowerCase().includes(needle)) counts.set(label, (counts.get(label) ?? 0) + 1);
     }
     const values = [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => collator.compare(a.value, b.value));
-    return { values: values.slice(0, query.limit ?? 200) };
+    const limit = query.limit ?? 200;
+    return values.length > limit ? { values: values.slice(0, limit), truncated: true } : { values };
   }
 
   function applyOps(ops: DataChange<T>["ops"]): void {

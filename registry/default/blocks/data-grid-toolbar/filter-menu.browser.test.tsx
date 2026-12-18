@@ -42,6 +42,28 @@ describe("DataGridFilterMenu keyboard open", () => {
   });
 });
 
+describe("DataGridFilterMenu operator the column no longer offers", () => {
+  it("shows a saved contains filter on a number column and keeps it in the operator list", async () => {
+    const qtyColumns: readonly ColumnDef<{ id: string; qty: number }, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "number" }];
+    await render(
+      <DataGridProvider
+        data={[]}
+        columns={qtyColumns}
+        getRowId={(r) => r.id}
+        defaultFilterState={[{ columnId: "qty", operator: "contains", value: "2" }]}
+      >
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    const trigger = page.getByRole("combobox", { name: "Filter operator" });
+    await expect.element(trigger).toHaveTextContent("contains");
+    await trigger.click();
+    await expect.element(page.getByRole("option", { name: "contains", exact: true })).toBeInTheDocument();
+    await expect.element(page.getByRole("option", { name: "equals", exact: true })).toBeInTheDocument();
+  });
+});
+
 describe("DataGridFilterMenu custom operators", () => {
   it("starts a new row on an operator that can narrow rows under client filtering", async () => {
     expect(await newRowOperatorText("client")).not.toContain("In region");

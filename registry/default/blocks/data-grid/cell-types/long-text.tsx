@@ -6,7 +6,7 @@ import { CellSpan } from "./cell-span";
 import { TEXT_FILTER_OPERATORS } from "./capabilities";
 import { useCommitGuard } from "../interaction/use-commit-guard";
 import { isFocusFree, isPressOutsideGrid, usePressedControl } from "../interaction/focus-is-free";
-import { useCellTextInsets } from "../interaction/use-cell-editor";
+import { useCellTextInsets, useNoteEditDraft } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { displayText } from "./display-text";
@@ -41,9 +41,11 @@ function LongTextEditor({
   const { triggerRef, measure, align, dir } = useCellTextInsets();
   const [text, setText] = useState(() => initialText ?? longTextCellType.toText(value));
   const touched = useRef(initialText !== undefined);
+  const noteDraft = useNoteEditDraft();
   const setDraft = (draft: string) => {
     touched.current = true;
     setText(draft);
+    noteDraft(draft);
   };
   const [open, setOpen] = useState(true);
   // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.

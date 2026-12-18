@@ -64,13 +64,23 @@ A group can contain one level of nested groups. `setFilterState` drops a group n
 
 ## Operators
 
-By default, every column offers the text operators: `contains`, `notContains`, `equals`, `notEquals`, `startsWith`, `endsWith`, `empty`, and `notEmpty`. `number` and `date` columns add `gt`, `gte`, `lt`, `lte`, and `isBetween`. `text`, `number`, `date`, `select`, and untyped columns add `isAnyOf` and `isNoneOf`. The `longText`, `url`, and `checkbox` columns offer the text operators only.
+The column `type` picks the operators that the filter menu offers by default:
+
+| Column type | Operators |
+|---|---|
+| `text`, untyped | `contains`, `notContains`, `equals`, `notEquals`, `startsWith`, `endsWith`, `empty`, `notEmpty`, `isAnyOf`, `isNoneOf` |
+| `longText`, `url` | `contains`, `notContains`, `equals`, `notEquals`, `startsWith`, `endsWith`, `empty`, `notEmpty` |
+| `number`, `date` | `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `empty`, `notEmpty`, `isAnyOf`, `isNoneOf` |
+| `select` | `equals`, `notEquals`, `empty`, `notEmpty`, `isAnyOf`, `isNoneOf` |
+| `checkbox` | `equals`, `notEquals`, `empty`, `notEmpty` |
+
+A filter keeps working when its column does not offer its operator. The grid still matches it, and its row in the filter menu still shows the operator. To offer other operators on a column, list the full set in `filter.operators`.
 
 | Operator | `value` | Matches a row when |
 |---|---|---|
 | Text operators | `string` | The cell text compares to the value. |
 | `gt`, `gte`, `lt`, `lte` | `string` | The cell is not blank and compares to the value. |
-| `isBetween` | `[from, to]` | The cell is not blank and lies between both bounds, inclusive. One empty bound is open. |
+| `isBetween` | `[from, to]` | The cell is not blank and lies between both bounds, inclusive. With only `from`, it acts as `gte`. With only `to`, it acts as `lte`. |
 | `isAnyOf` | `string[]` | The cell text equals one entry. |
 | `isNoneOf` | `string[]` | The cell text equals no entry. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |

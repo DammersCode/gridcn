@@ -74,7 +74,7 @@ The button shows on each column that offers `isAnyOf` or `isNoneOf` and is not `
 - The counts include only the rows that pass every other top-level filter. The column's own top-level set filter never hides its own values. A set filter of the column inside a group counts like any other filter.
 - Under `filterJoin="or"`, the list shows every value of the column, because each filter entry can only add rows. `fetchFilterValues` receives an empty `filters` list.
 - Clear removes every filter of the column at every level, and removes the groups this leaves empty. <kbd>Escape</kbd> or a press outside the popover discards the selection.
-- The list reads at most 100,000 distinct values. Past that limit it shows the first values and a message.
+- The list reads at most 100,000 distinct values. Past that limit it shows the first values and the line "Showing the first N values. Type to narrow the list." Set the text with `labels.toolbar.headerFilterCapped`.
 
 ### Apply [#apply]
 
@@ -117,7 +117,7 @@ export const fetchFilterValues: FetchFilterValues = async (ctx) => {
 };
 ```
 
-Pass it as `fetchFilterValues={fetchFilterValues}` to `DataGridProvider`. The function receives `{ columnId, query, filters, signal }`. It returns `{ values: { value: string; label?: string; count?: number }[] }`.
+Pass it as `fetchFilterValues={fetchFilterValues}` to `DataGridProvider`. The function receives `{ columnId, query, filters, filterJoin, searchText, searchByWord, searchMode, signal }`. It returns `{ values: { value: string; label?: string; count?: number }[]; truncated?: boolean }`. Set `truncated: true` when your server cuts the list. The list then shows the line of `labels.toolbar.headerFilterCapped`.
 
 Each value has a `value` and an optional `label`. The filter stores `value`, so `filterState`, the URL, and the spec your server receives hold the code. The list shows `label`, and shows `value` when `label` is absent. Return `{ value: "DE", label: "Germany" }` for a column of country codes. A `count` shows the number of rows beside the value. A `count` that is not a non-negative integer shows no number.
 
@@ -127,12 +127,16 @@ Each value has a `value` and an optional `label`. The filter stores `value`, so 
 |---|---|
 | `columnId` | The column of the popover. |
 | `query` | The text of the search box. The grid does not filter the answer with it. Treat it as untrusted input. |
-| `filters` | Every filter except the top-level set filter of this column. Use it to count values over the other filters, or ignore it. |
+| `filters` | Every filter except the top-level set filter of this column. Use it to count values over the other filters, or ignore it. It is empty when `filterJoin` is `"or"`. |
+| `filterJoin` | How the top-level filters of the grid combine: `"and"` or `"or"`. |
+| `searchText` | The quick search text of the grid. Apply it as your row query does, or ignore it. |
+| `searchByWord` | `false` when the grid searches `searchText` as one phrase. Absent means one word for each space. |
+| `searchMode` | The `searchMode` of the grid: `"filter"` or `"highlight"`. |
 | `signal` | Aborts when the search changes, the popover closes, or the grid unmounts. |
 
 The popover shows one loading line on the first request. A new search keeps the previous list until the answer arrives. A rejected request, or an answer without a `values` array, shows one error line, and the next open asks again. The `onError` prop of `DataGridHeaderFilter`, else the grid's `onError`, receives `filter-values-load-failed`. Set the texts with `labels.toolbar.headerFilterLoading` and `labels.toolbar.headerFilterError`.
 
-A column with `options.choices` keeps its declared list and never calls the function. The grid reads at most 1,000 values from an answer, cuts each text at 1,000 characters, and renders it as text. Values that differ only in letter case count as one value, and the first one stays, unless the column sets `filter.matchCase`.
+A column with `options.choices` keeps its declared list and never calls the function. The grid reads at most 1,000 values from an answer and shows the `headerFilterCapped` line past that. It cuts each text at 1,000 characters, and renders it as text. Values that differ only in letter case count as one value, and the first one stays, unless the column sets `filter.matchCase`.
 
 A list from the server stores the checked `value` entries with `isAnyOf`. If the column holds one `isNoneOf` entry or lacks `isAnyOf`, it stores the unchecked values with `isNoneOf`. If the column lacks `isAnyOf`, a value that the list has not shown passes, unless the stored filter already excludes it. Checked values stay checked when a search hides them. A filter row of a column with `filter.matchCase` carries `matchCase: true`, so your server compares with letter case.
 

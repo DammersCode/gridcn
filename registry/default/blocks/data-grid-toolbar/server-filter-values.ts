@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AnyColumnDef, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitAddonError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitAddonError, serverSpecOf, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
@@ -38,12 +38,13 @@ export function mergeKnownValues(
   return merged;
 }
 
-/** Reads an untrusted provider response: string values only, one entry per lowercase value, at most {@link MAX_SET_FILTER_ENTRIES}. `null` when the shape is wrong. */
+/** Reads an untrusted provider response: string values only, one entry per lowercase value, at most {@link MAX_SET_FILTER_ENTRIES}. `capped` when the grid cut the list or the answer says `truncated: true`. `null` when the shape is wrong. */
 export function sanitizeServerValues(response: unknown, matchCase = false): { options: ServerFilterOption[]; capped: boolean } | null {
-  const values = isRecord(response) ? response["values"] : undefined;
+  if (!isRecord(response)) return null;
+  const values = response["values"];
   if (!Array.isArray(values)) return null;
   const byKey = new Map<string, ServerFilterOption>();
-  let capped = false;
+  let capped = response["truncated"] === true;
   for (const entry of values) {
     if (!isRecord(entry)) continue;
     const value = entry["value"];
@@ -122,7 +123,8 @@ export function useServerFilterValues(
         if (!fetchValues) return;
         const custom = listOperatorsOf(column, state.cellTypes, excludeCustomLists);
         const filters = narrowingFilters(state, columnId, custom);
-        const response = await fetchValues({ columnId, query: search, filters, signal: controller.signal });
+        const { searchByWord } = serverSpecOf(state);
+        const response = await fetchValues({ columnId, query: search, filters, filterJoin: state.filterJoin, searchText: state.searchText, searchByWord, searchMode: state.searchMode, signal: controller.signal });
         if (controller.signal.aborted) return;
         const clean = sanitizeServerValues(response, columnMatchCase(column, state.cellTypes));
         if (!clean) {

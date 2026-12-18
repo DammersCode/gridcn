@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import type { DataChange, DataOp } from "../types";
+import type { DataGridActions } from "./types";
+import { groupChangeByRow, saveByRow, type RowChange, type SaveAck, type SaveByRowOptions, type SaveContext } from "./write-ack";
+
+type Row = { id: string; name: string };
+
+// The wrapper only hands `actions` on to `saveRow`; these tests never call it.
+const ctx = (): SaveContext => ({ actions: {} as DataGridActions, signal: new AbortController().signal });
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+function deferred() {
+  let resolve!: (ack: SaveAck<Row>) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<SaveAck<Row>>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const edit = (rowId: string, from: string, to: string): DataOp<Row> => ({
+  type: "update",
+  rowId,
+  row: { id: rowId, name: to },
+  prev: { id: rowId, name: from },
+  cells: [{ columnId: "name", value: to, prev: from }],
+});
+
+const changeOf = (...ops: DataOp<Row>[]): DataChange<Row> => ({ ops, source: "edit" });
+
+describe("groupChangeByRow", () => {
+  it("groups the ops by row in first-appearance order and merges the cells of one row", () => {
+    const a1: DataOp<Row> = { type: "update", rowId: "a", row: { id: "a", name: "A1" }, prev: { id: "a", name: "A" }, cells: [{ columnId: "name", value: "A1", prev: "A" }] };
+    const b1 = edit("b", "B", "B1");
+    const a2: DataOp<Row> = {
+      type: "update",
+      rowId: "a",
+      row: { id: "a", name: "A2" },
+      prev: { id: "a", name: "A1" },
+      cells: [
+        { columnId: "note", value: "n", prev: "" },
+        { columnId: "name", value: "A2", prev: "A1" },
+      ],
+    };
+    const insertC: DataOp<Row> = { type: "insert", rowId: "c", row: { id: "c", name: "C" }, index: 3 };
+    const deleteD: DataOp<Row> = { type: "delete", rowId: "d", row: { id: "d", name: "D" }, index: 0 };
+
+    expect(groupChangeByRow(changeOf(a1, b1, a2, insertC, deleteD))).toEqual([
+      {
+        rowId: "a",
+        op: "update",
+        row: { id: "a", name: "A2" },
+        cells: [
+          { columnId: "name", value: "A2", prev: "A" },
+          { columnId: "note", value: "n", prev: "" },
+        ],
+        ops: [a1, a2],
+      },
+      { rowId: "b", op: "update", row: { id: "b", name: "B1" }, cells: [{ columnId: "name", value: "B1", prev: "B" }], ops: [b1] },
+      { rowId: "c", op: "insert", row: { id: "c", name: "C" }, cells: [], ops: [insertC] },
+      { rowId: "d", op: "delete", row: { id: "d", name: "D" }, cells: [], ops: [deleteD] },
+    ]);
+  });
+
+  it("names a row insert when an edit follows its insert, and delete when a delete follows its edit", () => {
+    const insertC: DataOp<Row> = { type: "insert", rowId: "c", row: { id: "c", name: "" }, index: 0 };
+    const rows = groupChangeByRow(changeOf(insertC, edit("c", "", "C"), edit("a", "A", "A1"), { type: "delete", rowId: "a", row: { id: "a", name: "A1" }, index: 1 }));
+    expect(rows.map(({ rowId, op, row }) => ({ rowId, op, row }))).toEqual([
+      { rowId: "c", op: "insert", row: { id: "c", name: "C" } },
+      { rowId: "a", op: "delete", row: { id: "a", name: "A1" } },
+    ]);
+  });
+});
+
+describe("saveByRow", () => {
+  it.each<[SaveByRowOptions | undefined, number]>([
+    [undefined, 4],
+    [{ concurrency: 2 }, 2],
+    [{ concurrency: 0 }, 1],
+  ])("with options %j runs at most %i row saves at once", async (options, expected) => {
+    const pending: ReturnType<typeof deferred>[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const onSave = saveByRow<Row>(async () => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      const save = deferred();
+      pending.push(save);
+      await save.promise;
+      inFlight--;
+    }, options);
+
+    let ack: SaveAck<Row> | "pending" = "pending";
+    void onSave(changeOf(...["a", "b", "c", "d", "e", "f"].map((id) => edit(id, id, `${id}1`))), ctx()).then((value) => (ack = value));
+    await flush();
+    expect(pending.length).toBe(expected);
+    for (let done = 0; done < 6; done++) {
+      pending[done]?.resolve(undefined);
+      await flush();
+    }
+    expect(pending.length).toBe(6);
+    expect(maxInFlight).toBe(expected);
+    expect(ack).toBeUndefined();
+  });
+
+  it("starts the save of a row only after its save from an earlier change settled", async () => {
+    const pending: ReturnType<typeof deferred>[] = [];
+    const sent: string[] = [];
+    const onSave = saveByRow<Row>((row) => {
+      sent.push(`${row.rowId}:${row.row.name}`);
+      const save = deferred();
+      pending.push(save);
+      return save.promise;
+    });
+
+    void onSave(changeOf(edit("a", "A", "A1")), ctx());
+    void onSave(changeOf(edit("a", "A1", "A2"), edit("b", "B", "B1")), ctx());
+    await flush();
+    expect(sent).toEqual(["a:A1", "b:B1"]);
+
+    pending[0]?.resolve(undefined);
+    await flush();
+    expect(sent).toEqual(["a:A1", "b:B1", "a:A2"]);
+  });
+
+  it("refuses a failed row and keeps the refusals a row save returns, and the next save of the failed row still runs", async () => {
+    const sent: string[] = [];
+    let failB = true;
+    const onSave = saveByRow<Row>(async (row: RowChange<Row>) => {
+      sent.push(row.rowId);
+      if (row.rowId === "a") return { rejected: [{ rowId: "a", columnId: "name", message: "Taken" }] };
+      if (row.rowId === "b" && failB) throw new Error("Conflict");
+      return undefined;
+    });
+
+    await expect(onSave(changeOf(edit("a", "A", "A1"), edit("b", "B", "B1"), edit("c", "C", "C1")), ctx())).resolves.toEqual({
+      rejected: [
+        { rowId: "a", columnId: "name", message: "Taken" },
+        { rowId: "b", message: "Conflict" },
+      ],
+    });
+    expect(sent).toEqual(["a", "b", "c"]);
+
+    failB = false;
+    await expect(onSave(changeOf(edit("b", "B1", "B2")), ctx())).resolves.toBeUndefined();
+    expect(sent).toEqual(["a", "b", "c", "b"]);
+  });
+});

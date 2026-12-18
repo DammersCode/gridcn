@@ -369,14 +369,13 @@ assertEqual<GetRowClassName<unknown> | undefined, DataGridRootProps["getRowClass
 type TypedRootProps = DataGridRootProps<Row>;
 assertEqual<GetRowClassName<Row> | undefined, TypedRootProps["getRowClassName"]>(true);
 
-// (c) the marker renderers are non-generic (their ctx carries view state, never a row), so they
-// stay identical on the default and typed root and on the DataGrid wrapper (a TData-annotated
-// variant here would fail this compile).
+// (c) renderMarker carries the row, so it narrows with TData; the marker header has no row and stays non-generic.
 assertEqual<MarkerCellRenderer | undefined, DataGridRootProps["renderMarker"]>(true);
 assertEqual<MarkerHeaderRenderer | undefined, DataGridRootProps["renderMarkerHeader"]>(true);
-assertEqual<MarkerCellRenderer | undefined, TypedRootProps["renderMarker"]>(true);
+assertEqual<MarkerCellRenderer<Row> | undefined, TypedRootProps["renderMarker"]>(true);
 assertEqual<MarkerHeaderRenderer | undefined, TypedRootProps["renderMarkerHeader"]>(true);
-assertEqual<MarkerCellRenderer | undefined, DataGridProps<Row>["renderMarker"]>(true);
+assertEqual<MarkerCellRenderer<Row> | undefined, DataGridProps<Row>["renderMarker"]>(true);
+assertEqual<Readonly<Row> | undefined, Parameters<MarkerCellRenderer<Row>>[0]["row"]>(true);
 assertEqual<MarkerHeaderRenderer | undefined, DataGridProps<Row>["renderMarkerHeader"]>(true);
 assertEqual<HeaderMenuRenderer | undefined, DataGridRootProps["renderHeaderMenu"]>(true);
 assertEqual<HeaderMenuRenderer | undefined, DataGridProps<Row>["renderHeaderMenu"]>(true);

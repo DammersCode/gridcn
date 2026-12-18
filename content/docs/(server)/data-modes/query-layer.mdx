@@ -151,7 +151,7 @@ Values reach the database only as bound parameters. A column, an operator, and a
 
 ### Set values and totals [#values-and-totals]
 
-`filterValues` answers `fetchFilterValues`: it lists the values of one column with their counts, for the filters the user set on the other columns. `aggregates` answers the `fetchAggregates` of [server totals](/docs/data-modes/show-server-totals) with one value per column that sets `aggregate`:
+`filterValues` answers `fetchFilterValues`: it lists the values of one column with their counts, for the filters the user set on the other columns. It applies `filterJoin`, `searchText`, and `searchByWord` as `fetchRows` does. It lists at most 1,000 values and answers `truncated: true` when the column holds more. `aggregates` answers the `fetchAggregates` of [server totals](/docs/data-modes/show-server-totals) with one value per column that sets `aggregate`:
 
 ```ts title="app/api/sales/totals/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";

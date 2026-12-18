@@ -55,6 +55,10 @@ The number and the checkbox in the marker cell only select rows. A press on them
 
 A press on the handle of a checked row drags every checked row. They land together at the drop line and keep their order. A press on an unchecked row drags that row alone and leaves the checks as they are. The marker cells of the dragged rows dim until the drag ends. If the pointer stays near the top or bottom edge, the grid scrolls, so you can reach rows that are not rendered yet.
 
+### Disabled handle [#disabled-handle]
+
+The handle shows disabled while `readOnly`, a sort, a filter, groups, a tree, or server groups block a move. It carries `aria-disabled`, a muted look, and the reason as its tooltip. A press on it starts no drag. The tooltip comes from `labels.markers.moveBlockedReadOnly`, `moveBlockedViewOrdered`, or `moveBlockedServerGroups`. A `renderMarker` handle gets the same `aria-disabled` and `title` through `reorderHandleProps`.
+
 ## Move rows from the keyboard
 
 <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageUp</kbd> (`moveRowsUp`) and <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`moveRowsDown`) move rows one place. They act on the checked rows. With no checked row, they act on the rows of the selected range, then on the active row. The gaps between rows stay.
@@ -110,6 +114,8 @@ These calls return `{ ok: false, reason }`, change nothing, and report through [
 | `"nothing-to-do"` | The drop leaves the rows where they are. The list is empty. An index or `to` is outside the grid. `moveRowsBy` shifts a row out of the grid. `moveRows` finds no row, or no target row. |
 
 In development, the grid also warns for `"view-ordered"` and `"unloaded-rows"`.
+
+Without `onRowActionSkipped`, the [live region](/docs/accessibility/live-region-messages) reads why a move did nothing, for example a key press under a sort. The text comes from `labels.markers.moveBlockedViewOrdered`, `moveBlockedServerGroups`, `moveBlockedUnloadedRows`, or `moveBlockedReadOnly`. A `"server-held"` move reads `labels.grid.writeHeld`, and a `"nothing-to-do"` move stays silent.
 
 After a move, the checked rows and the active cell follow their rows. An open editor follows its row too. If the rows of a selected range end up next to each other, the range stays. Otherwise it collapses onto the active cell. The grid announces each move in its live region through `labels.markers.reorderAnnouncement` for one row and `labels.markers.reorderRowsAnnouncement` for several rows. Under client pagination, the announced positions count the rows of the shown page, like the row numbers.
 

@@ -109,7 +109,7 @@ function HostileGrid({ demo, last, hostile }: { demo: Demo; last: LoggedQuery[];
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          fetchFilterValues={({ columnId, query, filters }) => demo.query.filterValues({ columnId, query, filters })}
+          fetchFilterValues={({ columnId, query, filters, filterJoin, searchText, searchByWord }) => demo.query.filterValues({ columnId, query, filters, filterJoin, searchText, searchByWord })}
           readOnly
         >
           <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>

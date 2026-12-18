@@ -33,7 +33,8 @@ These types of the `data-grid` module serve plugins and the event props. The [ot
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `GridEditEndEvent` | `ViewCellRef & { result }` | The argument of `onEditEnd`. `result` is `"commit"` or `"cancel"`. |
+| `GridEditEndEvent` | `ViewCellRef & { result, reason?, draft? }` | The argument of `onEditEnd`. `result` is `"commit"` or `"cancel"`. A `cancel` carries a `reason` and, on `row-gone`, a `draft`. |
+| `GridEditCancelReason` | A string union | The `reason` of a `cancel`, such as `"escape"` or `"row-gone"`. See [onEditEnd](/docs/events-state/edit-validation-events#oneditend). |
 | `GridBulkValidationError` | `{ rowId, columnId, viewRowIndex, value, message }` | One cell that a bulk write refused. |
 | `GridErrorEvent` | `{ code, message, error, rowIds?, columnId?, retry? }` | The argument of `onError`: one failed load, save, or add-on request. See [Operational errors](/docs/events-state/event-shapes#operational-errors). |
 | `GridErrorCode` | A string union that stays open | The `code` of a `GridErrorEvent`, such as `"load-failed"` or `"save-refused"`. A plugin can send a code of its own. |

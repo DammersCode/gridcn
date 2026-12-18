@@ -49,4 +49,9 @@ describe("LiveRegion write states", () => {
     const announce = mount();
     expect(announce({ kind: "historyBlocked", count: 3, seq: 1 })).toBe("Undo or redo skipped: the rows no longer exist");
   });
+
+  it("reads the reason of a skipped row move", () => {
+    const announce = mount();
+    expect(announce({ kind: "rowMoveSkipped", count: 0, seq: 1, label: "Rows cannot be moved in a read-only table" })).toBe("Rows cannot be moved in a read-only table");
+  });
 });

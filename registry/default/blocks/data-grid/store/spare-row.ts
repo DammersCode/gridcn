@@ -6,6 +6,7 @@ import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } f
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { editEndOf, editCellOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
 import { forgetDeferredRows } from "./deferred-rows";
+import { getInternalActions } from "./internal-actions";
 import { viewReordersRows } from "./follow-active-row";
 import type { StoreKit } from "./store-kit";
 import type { DataGridStoreState } from "./types";
@@ -30,7 +31,7 @@ export function createSpareRows(s: DataGridStoreState, count: number, source: "f
 const pendingStarts = new WeakMap<GateRun, { columnId: string; text: string | undefined }>();
 
 /** Starts an edit on the spare row: `createRow` makes the draft, then the editor opens on it, or `activate` commits an `activate` cell type. */
-export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: ViewCoord, initialText: string | undefined, activate?: (now: DataGridStoreState, at: ViewCoord) => void): void {
+export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord: ViewCoord, initialText: string | undefined, activate?: (now: DataGridStoreState, at: ViewCoord) => void): void {
   const s = get();
   const column = s.visibleColumns[coord.col];
   const createRow = s.createRow;
@@ -55,7 +56,7 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
     const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
     const draft = { row, rowId: ref.rowId };
     // an open edit on the old draft would stay behind without it
-    if (now.editing && editsSpareDraft(now, now.editing)) now.actions.cancelEditing();
+    if (now.editing && editsSpareDraft(now, now.editing)) getInternalActions(api)._cancelEditing("replaced");
     set({ spareDraft: draft });
     const dropped = (): void => {
       if (get().spareDraft === draft) set({ spareDraft: null });
@@ -173,7 +174,7 @@ export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: n
   }
   if ("noop" in result) {
     endEditSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
-    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, { result: "cancel", reason: "empty" }))]);
     return;
   }
   const clicked = s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col) ? s.activeCell : null;
@@ -181,6 +182,6 @@ export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: n
   const cursor = clicked ?? { row: editing.coord.row + (movement?.dy ?? 0), col: editing.coord.col + (movement?.dx ?? 0) };
   insertSpareRow(env, s, result, cursor, (patch) => {
     endEditSession(editing, () => set({ ...patch, editing: null, editingError: null }));
-    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, { result: "commit" }))]);
   });
 }

@@ -1,17 +1,41 @@
-import type { ViewCoord } from "../types";
+import type { GridEditCancelReason, ViewCoord } from "../types";
+import type { GridEditEnd } from "./data-write-core";
 import { getCellValue } from "../columns/column-helpers";
 import { resolveEditTarget, writableEditTarget } from "./commit";
 import { editEndOf, editCellOf, emitAfterWrites, emitFromListener, resolveRefOrWarn, type DataWriteActions } from "./data-write";
+import type { RowIndexCache } from "./row-index";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
 import { startSpareEdit } from "./spare-row";
 import { isSpareRow } from "./spare-row-view";
 
 type EditActions = Pick<DataGridActions, "startEditing" | "startEditingAt" | "cancelEditing">;
+type Editing = NonNullable<DataGridStoreState["editing"]>;
+
+/** Ends the open edit session, if any, and reports `cancel` with `reason`. */
+function cancelEdit({ set, get, dataWrite, gates, edits }: StoreKit, reason: GridEditCancelReason): void {
+  const s = get();
+  if (edits.slot.run) gates.abortRun(edits.slot.run, "cancelled");
+  if (!s.editing) {
+    set({ editingError: null, spareDraft: null });
+    return;
+  }
+  const editing = s.editing;
+  edits.endSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
+  emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, { result: "cancel", reason }))]);
+}
+
+/** Why the store dropped `ended` itself: the row or column left the data, or the cell left the view. */
+function droppedEnd(prev: DataGridStoreState, state: DataGridStoreState, ended: Editing, cache: RowIndexCache, draft: unknown): GridEditEnd {
+  const spareDraft = prev.spareDraft?.rowId === ended.rowId;
+  if (!spareDraft && cache.resolveOne(state.data, state.getRowId, ended.rowId) === undefined) return { result: "cancel", reason: "row-gone", draft };
+  if (!state.columns.some((column) => column.id === ended.columnId)) return { result: "cancel", reason: "column-gone" };
+  return { result: "cancel", reason: "out-of-view" };
+}
 
 /** The actions that open and cancel the cell editor. */
 export function createEditActions(kit: StoreKit): EditActions {
-  const { set, get, dataWrite, gates, edits } = kit;
+  const { get, dataWrite, edits } = kit;
   return {
     startEditing(ref, initialText) {
       const coord = resolveRefOrWarn(dataWrite, get(), ref);
@@ -26,15 +50,7 @@ export function createEditActions(kit: StoreKit): EditActions {
       edits.ask(s, { coord, ref, activation: false }, (now, at) => edits.openEditor(now, at, ref, initialText));
     },
     cancelEditing() {
-      const s = get();
-      if (edits.slot.run) gates.abortRun(edits.slot.run, "cancelled");
-      if (!s.editing) {
-        set({ editingError: null, spareDraft: null });
-        return;
-      }
-      const editing = s.editing;
-      edits.endSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
-      emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
+      cancelEdit(kit, "api");
     },
   };
 }
@@ -58,11 +74,13 @@ const commitActivation = ({ dataWrite }: StoreKit, writes: () => DataWriteAction
   else report(committed);
 };
 
-type EditInternals = Pick<DataGridInternalActions, "_activateCellAt" | "_setEditingError" | "_subscribeEditEnd">;
+type EditInternals = Pick<DataGridInternalActions, "_activateCellAt" | "_setEditingError" | "_cancelEditing" | "_noteEditDraft" | "_subscribeEditEnd">;
 
-/** The editor seams: the activation cells, the rejected commit, and the edit-end subscription. */
+/** The editor seams: the activation cells, the rejected commit, the editor's draft, and the edit-end subscription. */
 export function createEditInternals(kit: StoreKit, writes: () => DataWriteActions): EditInternals {
   const { set, get, api, dataWrite, edits } = kit;
+  // per keystroke, so kept out of the store state: a write would re-render the subscribers
+  let draft: { session: number; value: unknown } | null = null;
   return {
     _activateCellAt(coord) {
       const s = get();
@@ -84,17 +102,26 @@ export function createEditInternals(kit: StoreKit, writes: () => DataWriteAction
       set({ editingError: message, editingRejectionCount: s.editingRejectionCount + 1 });
       emitAfterWrites(dataWrite, ["onEditRejected", () => s.onEditRejected?.(editCellOf(editing))]);
     },
+    _cancelEditing(reason) {
+      cancelEdit(kit, reason);
+    },
+    _noteEditDraft(value) {
+      const session = get().editing?.session;
+      if (session !== undefined) draft = { session, value };
+    },
     _subscribeEditEnd() {
       const unsubscribe = api.subscribe((state, prev) => {
         const ended = prev.editing;
         const onEditEnd = state.onEditEnd;
         if (ended === null || state.editing !== null || edits.isSelfReported(ended) || !onEditEnd) return;
-        emitFromListener("onEditEnd", () => onEditEnd(editEndOf(ended, "cancel")));
+        const typed = draft?.session === ended.session ? draft.value : ended.initialText;
+        const end = droppedEnd(prev, state, ended, dataWrite.rowIndexCache, typed);
+        emitFromListener("onEditEnd", () => onEditEnd(editEndOf(ended, end)));
       });
       return () => {
         // an app that counts starts must see the end of an edit the unmount drops
         const s = get();
-        if (s.editing && s.onEditStart) s.actions.cancelEditing();
+        if (s.editing && s.onEditStart) cancelEdit(kit, "unmount");
         unsubscribe();
       };
     },

@@ -26,6 +26,7 @@ import { resolveMaxWriteCells } from "./write-cap";
 import { at } from "../lib/typed";
 import { isBuiltInAction } from "../keyboard/default-keymap";
 import { recomputeSync } from "./sync-recompute";
+import { getInternalActions } from "./internal-actions";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -290,7 +291,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
       set((s) => configPatch(deps, props, merge, s));
       // A flip to readOnly or to a server hold cancels an open edit session (so onEditEnd fires with `cancel`): a hold
       // refuses the commit. An already-closed session has nothing to cancel.
-      if ((props.readOnly || props.serverHeld) && get().editing) get().actions.cancelEditing();
+      if ((props.readOnly || props.serverHeld) && get().editing) getInternalActions(api)._cancelEditing("readonly");
     },
     syncProps(rawProps: InternalSyncProps): void {
       const props = rawProps.getRowId ? { ...rawProps, getRowId: holeSafeRowId(rawProps.getRowId) } : rawProps;

@@ -54,7 +54,7 @@ export default function DataGridServerTotalsDemo(): ReactNode {
           {...server.providerProps}
           columns={columns}
           plugins={plugins}
-          fetchFilterValues={({ columnId, query, filters, signal }) => remote.fetchValues({ columnId, search: query, filters: filters, signal })}
+          fetchFilterValues={({ columnId, query, filters, filterJoin, searchText, searchByWord, signal }) => remote.fetchValues({ columnId, search: query, filters, join: filterJoin, searchText, searchByWord, signal })}
           readOnly
         >
           <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-none border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
