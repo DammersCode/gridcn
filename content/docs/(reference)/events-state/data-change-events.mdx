@@ -177,6 +177,7 @@ A REST API often saves one row per request. `groupChangeByRow(change)` returns o
 - The saves of one row run in order, also across changes. A slow first save cannot overwrite a later edit of the same row.
 - A row save that throws refuses only its row, with the error message. A row save can also resolve with `{ rejected }`.
 - Once the grid aborts the save, a waiting or running row save refuses its row and frees its slot.
+- More than 10,000 refusals in one change refuse the whole change, saved rows too. Split such a change.
 
 Create the `onSave` once, outside the component, so every change shares one queue:
 
@@ -201,7 +202,7 @@ async function saveRow(entry: RowChange<Row>, { signal }: SaveContext) {
 export const saveRows = saveByRow(saveRow);
 ```
 
-Pass `saveRows` as `onSave` to the grid or to `useDataGridServerRows`. For a move, read the neighbor ids from `entry.ops`.
+Pass `saveRows` as `onSave` to the grid or to `useDataGridServerRows`. A moved row gets its own request with `op: "move"`, and `entry.ops` holds the move with its neighbor ids. An API that reorders in one batch call keeps its own `onSave`. It sends the moves of a change in that call, and the rest through `saveRows`.
 
 ### onSaveRejected [#onsaverejected]
 

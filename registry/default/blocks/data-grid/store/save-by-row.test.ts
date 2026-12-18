@@ -185,6 +185,38 @@ describe("saveByRow", () => {
     expect(sent).toEqual(["a", "c"]);
   });
 
+  it("frees the slot when saveRow aborts the signal while it runs, under a concurrency of 1", async () => {
+    const sent: string[] = [];
+    const controller = new AbortController();
+    const onSave = saveByRow<Row>(
+      (row: RowChange<Row>) => {
+        sent.push(row.rowId);
+        if (row.rowId !== "a") return Promise.resolve(undefined);
+        controller.abort();
+        return new Promise<SaveAck<Row>>(() => {});
+      },
+      { concurrency: 1 },
+    );
+    const first = onSave(changeOf(edit("a", "A", "A1")), { ...ctx(), signal: controller.signal });
+    const second = onSave(changeOf(edit("c", "C", "C1")), ctx());
+    await flush();
+    expect(sent).toEqual(["a", "c"]);
+    await expect(first).resolves.toEqual({ rejected: [{ rowId: "a", message: "The row save was aborted" }] });
+    await expect(second).resolves.toBeUndefined();
+  });
+
+  it("resolves with 10,000 refusals and rejects a change with 10,001, so the grid refuses it whole on purpose", async () => {
+    const onSave = saveByRow<Row>(async (row: RowChange<Row>) => {
+      if (row.rowId !== "ok") throw new Error("Conflict");
+    });
+    const failing = (count: number) => Array.from({ length: count }, (_, i) => edit(`r${i}`, "A", "B"));
+
+    await expect(onSave(changeOf(...failing(10_000), edit("ok", "A", "B")), ctx())).resolves.toHaveProperty("rejected.length", 10_000);
+    await expect(onSave(changeOf(...failing(10_001), edit("ok", "A", "B")), ctx())).rejects.toThrow(
+      "More than 10000 row saves were refused, so the whole change is refused. Split such a change",
+    );
+  });
+
   it("starts the next save of a row only after its aborted request settles", async () => {
     const sent: string[] = [];
     const first = deferred();

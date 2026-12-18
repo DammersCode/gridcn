@@ -104,6 +104,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       return { rows: tree.selection.rows, hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching, treeChecks: tree.treeChecks };
     }
     if (!hiddenCheckedRowsActive(s)) return { rows: visibleOnly(), hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching };
+    const selectableSource = { data, getRowId, isRowSelectable: s.isRowSelectable, dataWrite: s.dataWrite };
     const carried = carryCheckedRows({
       rows,
       hidden: s.hiddenCheckedRowIds,
@@ -117,7 +118,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       sameRecords,
       windowMode: windowModeActive(s),
       allMatching: s.allMatching,
-      isSelectable: s.isRowSelectable && s.selectableFilter && ((dataIndex) => isDataRowSelectable({ data, getRowId, isRowSelectable: s.isRowSelectable, dataWrite: s.dataWrite }, dataIndex)),
+      isSelectable: s.isRowSelectable && s.selectableFilter && ((dataIndex) => isDataRowSelectable(selectableSource, dataIndex)),
     });
     if (process.env.NODE_ENV !== "production" && carried.lazy) warnHiddenCheckedIgnored("while the grid holds unloaded rows (a lazy source)");
     if (carried.capped && !warnedHiddenCheckedCap) {

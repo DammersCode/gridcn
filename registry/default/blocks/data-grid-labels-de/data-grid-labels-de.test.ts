@@ -79,6 +79,11 @@ describe("German label pack", () => {
     expect(deDataGridLabels("de-DE")).toBe(deDataGridLabels());
   });
 
+  it("formats numbers in de-DE for a locale that is not a valid tag", () => {
+    expect(deDataGridLabels("de_DE").pagination.range(1, 25, 1000)).toBe("1–25 von 1.000");
+    expect(deDataGridLabels("").pagination.range(1, 25, 1000)).toBe("1–25 von 1.000");
+  });
+
   it("reaches the add-ons through the grid labels", () => {
     const de = deDataGridLabels();
     expect(resolveLookupLabels({ locale: "en-US", labels: de }, undefined).typeMore(1234)).toBe("Noch 1.234 Zeichen eingeben");

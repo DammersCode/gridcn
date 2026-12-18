@@ -590,6 +590,14 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
     expect(getApi().getState().filterState).toEqual([anyWithTeal, { ...noneRedPurple, value: ["red", "purple", "green"] }]);
   });
 
+  it("shows the cut line when a server list answers truncated", async () => {
+    const serverTags: FetchFilterValues = async () => ({ values: [{ value: "blue" }, { value: "green" }, { value: "red" }], truncated: true });
+    await renderTags(undefined, serverTags);
+    await userEvent.click(trigger("tags")!);
+    await vi.waitFor(() => expect(optionLabels()).toEqual(["blue", "green", "red"]));
+    await vi.waitFor(() => expect(popup()!.textContent).toContain("Showing the first 3 values. Type to narrow the list."));
+  });
+
   describe("on a column that allows only isAnyOf", () => {
     const onlyAny = { ...tagsType, filter: { ...tagsType.filter, operators: ["isAnyOf"] } };
 

@@ -117,16 +117,17 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const showGrip = isReorderMarkerMode(mode);
   const swapOnHover = content === "both";
   const moveBlockText = props.moveBlock ? rowMoveBlockText(labels, props.moveBlock) : undefined;
-  const handleProps = moveBlockText === undefined ? REORDER_HANDLE_PROPS : { ...REORDER_HANDLE_PROPS, "aria-disabled": true as const, title: moveBlockText };
+  // a disabled handle lets a touch swipe scroll the grid
+  const handleProps = moveBlockText === undefined ? REORDER_HANDLE_PROPS : { "data-grid-reorder-handle": "" as const, style: {}, "aria-disabled": true as const, title: moveBlockText };
 
   const ownHandle = (
     <span
       {...handleProps}
       aria-hidden="true"
       className={cn(
-        "flex h-full touch-none items-center justify-center text-muted-foreground select-none",
+        "flex h-full items-center justify-center text-muted-foreground select-none",
         renderMarker || showNumber || showCheckbox ? "w-5 shrink-0" : "flex-1",
-        moveBlockText !== undefined ? "cursor-not-allowed opacity-50" : isReorderDragging ? "cursor-grabbing" : "cursor-grab",
+        moveBlockText !== undefined ? "cursor-not-allowed opacity-50" : isReorderDragging ? "touch-none cursor-grabbing" : "touch-none cursor-grab",
       )}
     >
       <GripVertical className="size-3.5" />

@@ -167,10 +167,10 @@ export function emitAfterWrites(ctx: DataWriteContext, ...emits: Emit[]): void {
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
 
-/** The `onEditEnd` event that ends `editing` with `end`. */
 /** How an edit session ended, without the cell address. */
 export type GridEditEnd = { result: "commit" } | { result: "cancel"; reason: GridEditCancelReason; draft?: unknown };
 
+/** The `onEditEnd` event that ends `editing` with `end`. */
 export const editEndOf = (editing: NonNullable<DataGridStoreState["editing"]>, end: GridEditEnd): GridEditEndEvent => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, ...end });
 
 /** The cell of `editing`: the event of `onEditStart`, and of `onEditRejected`, whose session stays open. */

@@ -228,12 +228,16 @@ export function DeleteSelected({ deleteOrders }: DeleteProps) {
   const body =
     selected.mode === "ids"
       ? { ids: selected.ids }
-      : { spec: selected.spec, exceptIds: selected.excludedIds };
+      : {
+          spec: selected.spec,
+          exceptIds: selected.excludedIds,
+          selectableFilter: selected.selectableFilter,
+        };
   return <button onClick={() => deleteOrders(body)}>Delete</button>;
 }
 ```
 
-Send `selected.spec`, the spec the selection was made under, with the ids. The server evaluates and bounds both. See
+Send `selected.spec`, the spec the selection was made under, with the ids and `selectableFilter`. The server evaluates and bounds them. See
 [Selection over a server result](/docs/rows-live-data/select-server-rows#selection-over-a-server-result).
 
 ## Saving and refusals

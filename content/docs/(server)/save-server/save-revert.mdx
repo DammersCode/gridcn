@@ -104,7 +104,7 @@ In pages mode, `data` is the current page, so `to` counts from the first row of 
 
 Each move also carries `afterRowId` and `beforeRowId`, the ids of the rows around it after the batch. A server that holds more rows than the grid places the row next to those ids. A move from undo or redo carries `beforeRowId` and `afterRowId` like any other move.
 
-For an API that saves one row per request, `saveByRow(saveRow)` builds the `onSave`. It runs at most 4 row saves at once and keeps the saves of one row in order. See [Save one row per request](/docs/events-state/data-change-events#save-one-row-per-request).
+For an API that saves one row per request, `saveByRow(saveRow)` builds the `onSave`. It runs at most 4 row saves at once and keeps the saves of one row in order. It sends each move on its own, so keep the batch request above for moves. See [Save one row per request](/docs/events-state/data-change-events#save-one-row-per-request).
 
 ## Strategy A: roll back on failure [#strategy-a-optimistic-roll-back-on-failure]
 

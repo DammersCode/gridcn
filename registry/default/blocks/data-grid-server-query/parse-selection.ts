@@ -50,7 +50,7 @@ function keyOperands(key: PlanColumn, list: unknown, limits: ResolvedLimits, pat
 function selectableTest(rule: unknown, options: ParseSelectionOptions): Predicate | undefined {
   if (rule === undefined || rule === null) return undefined;
   const path = ["selection", "selectableFilter"];
-  if (!isRecord(rule)) throw new QueryError("invalid-request", path);
+  if (!isRecord(rule)) throw new QueryError("invalid-request", path, "send the rule as one filter object or group, not a list");
   let where: Predicate;
   try {
     where = parseQuery({ spec: { filters: [rule] }, start: 0, end: 1 }, { columns: options.columns, request: "rows", limits: options.limits, timeZone: options.timeZone, capabilities: options.capabilities }).where;
@@ -59,7 +59,7 @@ function selectableTest(rule: unknown, options: ParseSelectionOptions): Predicat
     throw error;
   }
   // A rule that tests nothing (blank operands, an empty group or isNoneOf list) would select every row.
-  if (where.t === "true") throw new QueryError("invalid-value", path);
+  if (where.t === "true") throw new QueryError("invalid-value", path, "the rule tests nothing, so it matches every row; give it a column test with a value");
   return where;
 }
 

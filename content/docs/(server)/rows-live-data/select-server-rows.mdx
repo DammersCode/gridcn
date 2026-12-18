@@ -41,11 +41,7 @@ function DeleteSelected({ refresh }: { refresh: () => void }) {
   const { clearSelection } = useDataGridActions();
   const remove = async () => {
     if (selected.mode === "tree") throw new Error("Use parseTreeSelection");
-    await api.deleteOrders(
-      selected.mode === "ids"
-        ? { ids: selected.ids }
-        : { spec: selected.spec, exceptIds: selected.excludedIds },
-    );
+    await api.deleteOrders(selected);
     clearSelection();
     refresh();
   };
@@ -70,9 +66,9 @@ export function OrdersGrid() {
 }
 ```
 
-In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, the filters, the join, and the search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size. `selectableFilter` is present when the grid sets it.
+In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, the filters, the join, and the search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
 
-The server applies the action to every row that matches `spec`, except the excluded ids. This route treats the body as untrusted input. It caps each id list at the 100,000 ids that the grid keeps, and `parseServerSpec` checks the spec:
+The server applies the action to every row that matches `spec` and `selectableFilter`, except the excluded ids. This route treats the body as untrusted input. It caps each id list at the 100,000 ids that the grid keeps, and `parseServerSpec` checks the spec and the rule:
 
 ```ts fragment="deleteOrders is your query layer"
 import { parseServerSpec } from "@/components/data-grid-server/data-grid-server";
@@ -83,13 +79,21 @@ const isIdList = (value: unknown): value is string[] =>
   value.every((id) => typeof id === "string");
 
 export async function POST(request: Request) {
-  const { ids, spec, exceptIds } = await request.json();
-  if (isIdList(ids)) return Response.json(await deleteOrders({ ids }));
-  if (!isIdList(exceptIds)) {
-    return Response.json({ error: "Bad ids" }, { status: 400 });
+  const { mode, ids, spec, excludedIds: exceptIds, selectableFilter } =
+    await request.json();
+  if (mode === "ids" && isIdList(ids)) {
+    return Response.json(await deleteOrders({ ids }));
   }
-  const bounded = parseServerSpec(spec, { columns: ["customer", "total"] });
-  return Response.json(await deleteOrders({ spec: bounded, exceptIds }));
+  const options = { columns: ["customer", "total"] };
+  const rule = selectableFilter == null ? null
+    : parseServerSpec({ filters: [selectableFilter] }, options).filters[0];
+  const matchesAll =
+    rule === undefined || ("filters" in rule && rule.filters.length === 0);
+  if (mode !== "allMatching" || !isIdList(exceptIds) || matchesAll) {
+    return Response.json({ error: "Bad selection" }, { status: 400 });
+  }
+  const bounded = parseServerSpec(spec, options);
+  return Response.json(await deleteOrders({ spec: bounded, rule, exceptIds }));
 }
 ```
 
@@ -102,11 +106,11 @@ export async function POST(request: Request) {
 - The `allMatching` value carries `selectableFilter`, and its `count` is `null`.
 - A change of `selectableFilter` ends all matching.
 
-The server selects the rows that match `spec` and `selectableFilter`, minus `excludedIds`. [`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) applies it. A route of your own checks it with `parseServerSpec` and refuses a rule that matches every row. The filter only narrows the selection, so the server still checks its own rules.
+[`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) refuses a rule that matches every row. `parseServerSpec` drops a blank filter, so the route above refuses a rule with no filter left or an empty group. The rule only narrows the selection: the server still checks its own rules.
 
 ## Use the select-all banner [#the-select-all-banner]
 
-With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatusBar` shows a banner, unless the grid sets `isRowSelectable` or `enableMultiRowSelection={false}`. After the user checks every row of a page, it offers to select all matching rows. Each unchecked row then lowers the count. With an unknown size, later checks announce nothing. [Status bar](/docs/selection-shortcuts/status-bar#server-mode) lists the texts and the labels.
+With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatusBar` offers to select all matching rows once the user checks every row of a page. A grid with `isRowSelectable` or `enableMultiRowSelection={false}` shows no banner. [Status bar](/docs/selection-shortcuts/status-bar#server-mode) lists the texts, the counts, and the labels.
 
 ## What ends "all matching"
 
@@ -126,7 +130,7 @@ The grid remembers at most 100,000 ids.
 
 ## Row operations in "all matching" [#row-operations]
 
-While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortcuts do nothing, and `onBeforeDeleteRows` does not run. The Duplicate and Delete context menu items turn off. `actions.duplicateRows` skips any call whose rows include an unloaded row, and `actions.deleteRows` deletes only the loaded rows. Use your own endpoint, as in the sample above.
+While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortcuts do nothing, and `onBeforeDeleteRows` does not run. The Duplicate and Delete context menu items turn off. `actions.duplicateRows` skips any call whose rows include an unloaded row, and `actions.deleteRows` deletes only the loaded rows.
 
 ## Copy and export loaded rows [#selecting-copying-and-exporting]
 

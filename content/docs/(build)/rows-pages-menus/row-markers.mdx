@@ -113,7 +113,7 @@ A result can outrun the shown rows: another page, closed groups, or `totalRowCou
 | `renderMarkerHeader` | `MarkerHeaderRenderer` | built-in select-all checkbox |
 | `markerWidth` | `number` | width of the mode |
 
-`renderMarker` receives `rowId`, `row`, the 0-based `viewRowIndex`, `dataRowIndex`, and four flags. `row` is the row object, or `undefined` for a row that is not loaded yet. `dataRowIndex` is the index of the row in `data`. A sort or a filter changes `viewRowIndex` and keeps `dataRowIndex`, so a marker can show a stable row number. The four flags:
+`renderMarker` receives `rowId`, `row`, the 0-based `viewRowIndex`, `dataRowIndex`, and four flags. `row` is the row object, or `undefined` for a row that is not loaded yet. Type the function as `MarkerCellRenderer<Row>` to read `row` as your row type. The bare `MarkerCellRenderer` types it as `unknown`. `dataRowIndex` is the index of the row in `data`. A sort or a filter changes `viewRowIndex` and keeps `dataRowIndex`, so a marker can show a stable row number. The four flags:
 
 - `isSelectable`: `isRowSelectable` allows a check on the row.
 - `isChecked`: the row holds a check.
@@ -139,7 +139,7 @@ const columns = defineColumns<Row>()([
 
 const rows: Row[] = [{ id: "1", name: "Ada" }];
 
-const renderMarker: MarkerCellRenderer = ({ isChecked }) =>
+const renderMarker: MarkerCellRenderer<Row> = ({ isChecked }) =>
   isChecked ? (
     <Check className="size-3.5 text-muted-foreground" aria-hidden="true" />
   ) : (

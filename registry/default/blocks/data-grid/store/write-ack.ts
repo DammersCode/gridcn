@@ -229,12 +229,15 @@ export function groupChangeByRow<TData>(change: DataChange<TData>): RowChange<TD
 }
 
 const SAVE_ABORTED = "The row save was aborted";
+const SAVE_OVER_CAP = `More than ${MAX_WRITE_REJECTIONS} row saves were refused, so the whole change is refused. Split such a change`;
 
 /** Settles with `work`, or rejects once `signal` aborts, so a save that never settles frees its slot. */
 function untilAborted<T>(work: PromiseLike<T>, signal: AbortSignal): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(new Error(SAVE_ABORTED));
     signal.addEventListener("abort", onAbort, { once: true });
+    // saveRow may abort the signal while it runs, before the listener exists.
+    if (signal.aborted) onAbort();
     Promise.resolve(work)
       .then(resolve, reject)
       .finally(() => signal.removeEventListener("abort", onAbort));
@@ -254,6 +257,8 @@ export type SaveByRowOptions = {
  * promise resolves once every row save of the change settled. Once `ctx.signal` aborts, a waiting row save never starts,
  * a running one frees its slot, and both refuse their row; the late answer of a running save is ignored. The next
  * save of that row still waits until the aborted request settles, so pass `ctx.signal` to the request.
+ * More than {@link MAX_WRITE_REJECTIONS} refusals in one change reject the promise, so the grid refuses the whole
+ * change, saved rows too; split such a change.
  * Create it once, outside render, so every change shares the queue.
  */
 export function saveByRow<TData>(
@@ -263,7 +268,8 @@ export function saveByRow<TData>(
   const requested = Math.floor(options.concurrency ?? 4);
   const limit = requested >= 1 ? requested : 1;
   let running = 0;
-  const waiting: (() => void)[] = [];
+  let waiting: (() => void)[] = [];
+  let head = 0;
   const rowTails = new Map<string, Promise<void>>();
   const acquire = (): Promise<void> => {
     if (running < limit) {
@@ -274,9 +280,18 @@ export function saveByRow<TData>(
   };
   // Hands the slot straight to the next waiter, so a new caller cannot take it in between.
   const release = () => {
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
+    const next = waiting[head];
+    if (!next) {
+      running--;
+      return;
+    }
+    head++;
+    // A head index instead of shift(), which turns O(n) on a long queue; compacting keeps it amortised O(1).
+    if (head * 2 >= waiting.length) {
+      waiting = waiting.slice(head);
+      head = 0;
+    }
+    next();
   };
   const runRow = (entry: RowChange<TData>, ctx: SaveContext): Promise<SaveAck<TData>> => {
     let request: Promise<unknown> = Promise.resolve();
@@ -314,6 +329,7 @@ export function saveByRow<TData>(
   return async (change, ctx) => {
     const refusals = await Promise.all(groupChangeByRow(change).map((entry) => refusalsOf(entry, ctx)));
     const rejected = refusals.flat();
+    if (rejected.length > MAX_WRITE_REJECTIONS) throw new Error(SAVE_OVER_CAP);
     return rejected.length > 0 ? { rejected } : undefined;
   };
 }

@@ -46,7 +46,9 @@ export type UseDataGridStateResult<TData> = {
     /**
      * Replaces the rows, for example after a reload. It is not an edit: it records no undo entry and calls no `onDataChange`.
      * Clears both stacks unless `keepHistory` is `true`, such as after the app's own save. An undo whose rows are gone
-     * applies nothing and calls `onSkip` with `"rows-gone"`. Stable for the hook's lifetime.
+     * applies nothing and calls `onSkip` with `"rows-gone"`, or `"unloaded-rows"` when `data` holds a part of the result.
+     * The rows change through React state, so an undo, redo, or `commitChange` in the same tick still reads the old rows:
+     * call them after the next render. Stable for the hook's lifetime.
      */
     reset: (rows: readonly TData[], opts?: { keepHistory?: boolean | undefined }) => void;
   };

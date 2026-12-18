@@ -14,6 +14,24 @@ import type { DataGridLabels } from "../labels";
 import type { DataGridStoreState, MoveRowsTarget, RowActionResult } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+type FilterInputs = Pick<DataGridStoreState, "filterMode" | "filterJoin" | "searchMode" | "searchText" | "searchOptions" | "columns" | "hiddenColumns" | "groupBy" | "pivotColumnIds">;
+const FILTER_INPUTS = ["filterMode", "filterJoin", "searchMode", "searchText", "searchOptions", "columns", "hiddenColumns", "groupBy", "pivotColumnIds"] as const satisfies readonly (keyof FilterInputs)[];
+const viewFilteredCache = new WeakMap<DataGridStoreState["filterState"], { inputs: FilterInputs; filtered: boolean }>();
+
+/** Whether a filter or a narrowing search orders the view; the answer holds while every input keeps its identity, so the drag handle selector allocates nothing on an unrelated write. */
+function viewFiltered(s: DataGridStoreState): boolean {
+  const hit = viewFilteredCache.get(s.filterState);
+  if (hit) {
+    let same = true;
+    for (const key of FILTER_INPUTS) if (hit.inputs[key] !== s[key]) same = false;
+    if (same) return hit.filtered;
+  }
+  const { filterMode, filterJoin, searchMode, searchText, searchOptions, columns, hiddenColumns, groupBy, pivotColumnIds } = s;
+  const filtered = viewFiltersOf(s).length > 0;
+  viewFilteredCache.set(s.filterState, { inputs: { filterMode, filterJoin, searchMode, searchText, searchOptions, columns, hiddenColumns, groupBy, pivotColumnIds }, filtered });
+  return filtered;
+}
+
 export type ViewOrderBlock = "server-groups" | "view-ordered";
 /** Why a row move does nothing before it plans. */
 export type RowMoveBlock = WriteRefusalReason | ViewOrderBlock | "unloaded-rows";
@@ -29,7 +47,7 @@ function viewOrderBlock(s: DataGridStoreState, warn?: (key: string, message: str
     if (process.env.NODE_ENV !== "production") warn?.("reorder groups", "a row move is a no-op while groupBy groups the rows (the groups own the view order)");
     return "view-ordered";
   }
-  if (s.sortState.length > 0 || viewFiltersOf(s).length > 0) {
+  if (s.sortState.length > 0 || viewFiltered(s)) {
     if (process.env.NODE_ENV !== "production") warn?.("reorder view-ordered", "a row move is a no-op while a sort or filter is active (the view order is owned by them)");
     return "view-ordered";
   }

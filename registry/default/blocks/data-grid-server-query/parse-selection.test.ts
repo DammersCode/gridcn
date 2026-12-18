@@ -170,6 +170,12 @@ describe("parseSelection: allMatching mode", () => {
     expect(codeOf(() => parse(body(leaf(""))))).toBe("invalid-value selection.selectableFilter");
   });
 
+  it("names the fix of a refused selectableFilter in the message", () => {
+    const body = (selectableFilter: unknown) => ({ selection: { mode: "allMatching", excludedIds: [], spec: {}, selectableFilter } });
+    expect(() => parse(body([]))).toThrow("invalid-request at selection.selectableFilter: send the rule as one filter object or group, not a list");
+    expect(() => parse(body({ columnId: "name", operator: "equals", value: "" }))).toThrow("invalid-value at selection.selectableFilter: the rule tests nothing, so it matches every row; give it a column test with a value");
+  });
+
   it("answers a filter on a serverOnly column like an unmapped one, with the selection path", () => {
     const hidden = { filters: [{ columnId: "tenant", operator: "equals", value: "1" }] };
     const unmapped = { filters: [{ columnId: "nope", operator: "equals", value: "1" }] };

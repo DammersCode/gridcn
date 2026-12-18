@@ -1,5 +1,5 @@
 import { DEFAULT_LABELS, type DataGridLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { canonicalLocale, type DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 type Format = (value: number) => string;
 
@@ -661,9 +661,17 @@ function buildGermanLabels(locale: string): DataGridLabels {
 const MAX_CACHED_LOCALES = 16;
 const labelsByLocale = new Map<string, DataGridLabels>();
 
-/** Every grid and add-on label in German, numbers and comment times formatted in `locale`. Returns the same object per locale, so it is safe to call during render. */
+function germanLocale(locale: string): string {
+  try {
+    return Intl.getCanonicalLocales(locale)[0] ?? "de-DE";
+  } catch {
+    return "de-DE";
+  }
+}
+
+/** Every grid and add-on label in German, numbers and comment times formatted in `locale`, or in `de-DE` when `locale` is not a valid tag. Returns the same object per locale, so it is safe to call during render. */
 export function deDataGridLabels(locale = "de-DE"): DataGridLabels {
-  const key = canonicalLocale(locale);
+  const key = germanLocale(locale);
   let labels = labelsByLocale.get(key);
   if (!labels) {
     labels = buildGermanLabels(key);
