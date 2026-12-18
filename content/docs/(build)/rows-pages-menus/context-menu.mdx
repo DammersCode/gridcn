@@ -51,7 +51,7 @@ function MyGrid() {
 }
 ```
 
-`DataGridContextMenu` belongs inside `DataGridProvider`.
+`DataGridContextMenu` belongs inside `DataGridProvider`. Its wrapper element is a flex column that fills its parent (`flex min-h-0 flex-1 flex-col`), so a root with `min-h-0 flex-1` keeps the height of a flex column layout. `className` merges with these classes.
 
 ## Header surface
 
@@ -104,7 +104,7 @@ Each surface resolves its items through a function prop of `DataGridContextMenu`
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `className` | `string` | none |
+| `className` | `string` | `flex min-h-0 flex-1 flex-col` |
 | `children` | `ReactNode` | none |
 | `getCellMenuItems` | `CellMenuItemsResolver` | built-in cell items |
 | `getHeaderMenuItems` | `HeaderMenuItemsResolver` | built-in header items |
