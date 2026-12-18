@@ -47,4 +47,10 @@ describe("the drag handle move block", () => {
     store.getState().actions.setSearchText("");
     expect(handleMoveBlock(store.getState())).toBe(null);
   });
+
+  it("blocks a read-only grid before it looks at the view order", () => {
+    const store = makeStore();
+    store.setState({ readOnly: true, sortState: [{ columnId: "name", direction: "asc" }] });
+    expect(handleMoveBlock(store.getState())).toBe("readOnly");
+  });
 });

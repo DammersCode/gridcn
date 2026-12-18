@@ -229,7 +229,7 @@ export function groupChangeByRow<TData>(change: DataChange<TData>): RowChange<TD
 }
 
 const SAVE_ABORTED = "The row save was aborted";
-const SAVE_OVER_CAP = `More than ${MAX_WRITE_REJECTIONS} row saves were refused, so the whole change is refused. Split such a change`;
+const SAVE_OVER_CAP = `More than ${MAX_WRITE_REJECTIONS} refusals came back, so the whole change is refused. Split such a change`;
 
 /** Settles with `work`, or rejects once `signal` aborts, so a save that never settles frees its slot. */
 function untilAborted<T>(work: PromiseLike<T>, signal: AbortSignal): Promise<T> {
@@ -329,7 +329,7 @@ export function saveByRow<TData>(
   return async (change, ctx) => {
     const refusals = await Promise.all(groupChangeByRow(change).map((entry) => refusalsOf(entry, ctx)));
     const rejected = refusals.flat();
-    if (rejected.length > MAX_WRITE_REJECTIONS) throw new Error(SAVE_OVER_CAP);
+    if (rejected.length > MAX_WRITE_REJECTIONS) throw new RangeError(SAVE_OVER_CAP);
     return rejected.length > 0 ? { rejected } : undefined;
   };
 }

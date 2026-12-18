@@ -156,7 +156,7 @@ An id of the data and a version counter both work. The key only has to change wh
 
 `useDataGridState` returns `history.reset(rows, { keepHistory })`. It replaces the rows and records no undo entry. By default it clears both stacks. With `keepHistory: true`, the stacks stay. If an undo then needs a row that the reset removed, the undo applies nothing and reports `"rows-gone"` to `onSkip`. With unloaded rows, or a `totalRowCount` that is `null` or above the row count, it reports `"unloaded-rows"` and keeps the entry.
 
-The reset goes through React state, so call undo, redo, or `commitChange` after the next render. This editor saves the whole table and reloads it when another user saves:
+The reset commits at once, so an undo, a redo, or a `commitChange` right after it reads the new rows. Call it from an event handler, an effect, or async code, not during a render. This editor saves the whole table and reloads it when another user saves:
 
 ```tsx
 import { useEffect } from "react";

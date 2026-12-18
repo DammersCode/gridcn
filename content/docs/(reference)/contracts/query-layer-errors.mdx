@@ -10,7 +10,7 @@ This page lists the errors of the [query layer](/docs/data-modes/query-layer). T
 
 ## Error codes [#errors]
 
-The query layer throws `QueryError` with a `code` and a `path`. The path holds field names, indices, and unknown import keys. `handleGridRequest` answers `{ error, path }`.
+The query layer throws `QueryError` with a `code`, a `path`, and, for some errors, a `fix` text. The path holds field names, indices, and unknown import keys. `handleGridRequest` answers `{ error, path }`.
 
 | Code | Status | Meaning |
 |---|---|---|

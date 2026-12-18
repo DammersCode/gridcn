@@ -12,7 +12,7 @@ A server grid holds one page, or the loaded part of a scroll-mode source. Declar
 
 ## Declare the result [#selection-over-a-server-result]
 
-Set `totalRowCount` to the size of the whole result, or `null` when the size is unknown. `totalRowCount` makes `checkedRowsLifetime` default to `'across-filters'`, which keeps the checks across page changes and on a cell click. It also makes `sortMode` and `filterMode` default to `"server"`. `useDataGridServerRows` sets `totalRowCount` and `checkedRowsLifetime="across-filters"` in `gridProps` and `providerProps`.
+Set `totalRowCount` to the size of the whole result, or `null` when the size is unknown. `totalRowCount` makes `checkedRowsLifetime` default to `'across-filters'`, which keeps the checks across page changes and on a cell click, and `sortMode` and `filterMode` default to `"server"`. `useDataGridServerRows` sets `totalRowCount` and `checkedRowsLifetime="across-filters"` in `gridProps` and `providerProps`.
 
 A negative or non-finite `totalRowCount` counts as `null`. With `'across-filters'`, row operations act on the checked rows only. Without `totalRowCount`, the default follows `rowMarkers`.
 
@@ -66,7 +66,7 @@ export function OrdersGrid() {
 }
 ```
 
-In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, the filters, the join, and the search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
+In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, filters, join, and search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
 
 The server applies the action to every row that matches `spec` and `selectableFilter`, except the excluded ids. This route treats the body as untrusted input. It caps each id list at the 100,000 ids that the grid keeps, and `parseServerSpec` checks the spec and the rule:
 
@@ -87,8 +87,8 @@ export async function POST(request: Request) {
   const options = { columns: ["customer", "total"] };
   const rule = selectableFilter == null ? null
     : parseServerSpec({ filters: [selectableFilter] }, options).filters[0];
-  const matchesAll =
-    rule === undefined || ("filters" in rule && rule.filters.length === 0);
+  const matchesAll = rule !== null &&
+    (rule === undefined || ("filters" in rule && rule.filters.length === 0));
   if (mode !== "allMatching" || !isIdList(exceptIds) || matchesAll) {
     return Response.json({ error: "Bad selection" }, { status: 400 });
   }
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
 - The `allMatching` value carries `selectableFilter`, and its `count` is `null`.
 - A change of `selectableFilter` ends all matching.
 
-[`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) refuses a rule that matches every row. `parseServerSpec` drops a blank filter, so the route above refuses a rule with no filter left or an empty group. The rule only narrows the selection: the server still checks its own rules.
+[`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) refuses a rule that matches every row. `parseServerSpec` drops a blank filter, so the route above refuses a rule with no filter left or an empty top-level group. The rule only narrows the selection: the server still checks its own rules. Update `data-grid-server-query` with the grid, because an older query layer ignores the rule.
 
 ## Use the select-all banner [#the-select-all-banner]
 
@@ -126,7 +126,6 @@ The grid remembers at most 100,000 ids.
 - In `ids` mode, it drops the rows beyond the cap.
 - In `allMatching` mode, more than 100,000 exclusions end "all matching" and uncheck every row. The grid warns once in development.
 - In `allMatching` mode, an unloaded row of a scroll-mode source stays checked: it has no id to exclude.
-- `useDataGridHiddenCheckedCount()` is `0` while "all matching" is on.
 
 ## Row operations in "all matching" [#row-operations]
 

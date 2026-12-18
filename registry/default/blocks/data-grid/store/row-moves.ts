@@ -38,7 +38,6 @@ export type RowMoveBlock = WriteRefusalReason | ViewOrderBlock | "unloaded-rows"
 
 function viewOrderBlock(s: DataGridStoreState, warn?: (key: string, message: string) => void): ViewOrderBlock | null {
   if (serverOwnsGroups(s)) return "server-groups";
-  // A server sort owns the order too: the next fetch would put the moved rows back.
   if (treeViewActive(s)) {
     if (process.env.NODE_ENV !== "production") warn?.("reorder tree", "a row move is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings. To move a row, change its parent field, or reorder data.");
     return "view-ordered";
@@ -47,6 +46,7 @@ function viewOrderBlock(s: DataGridStoreState, warn?: (key: string, message: str
     if (process.env.NODE_ENV !== "production") warn?.("reorder groups", "a row move is a no-op while groupBy groups the rows (the groups own the view order)");
     return "view-ordered";
   }
+  // A server sort owns the order too: the next fetch would put the moved rows back.
   if (s.sortState.length > 0 || viewFiltered(s)) {
     if (process.env.NODE_ENV !== "production") warn?.("reorder view-ordered", "a row move is a no-op while a sort or filter is active (the view order is owned by them)");
     return "view-ordered";

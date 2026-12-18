@@ -213,8 +213,9 @@ describe("saveByRow", () => {
 
     await expect(onSave(changeOf(...failing(10_000), edit("ok", "A", "B")), ctx())).resolves.toHaveProperty("rejected.length", 10_000);
     await expect(onSave(changeOf(...failing(10_001), edit("ok", "A", "B")), ctx())).rejects.toThrow(
-      "More than 10000 row saves were refused, so the whole change is refused. Split such a change",
+      "More than 10000 refusals came back, so the whole change is refused. Split such a change",
     );
+    await expect(onSave(changeOf(...failing(10_001)), ctx())).rejects.toBeInstanceOf(RangeError);
   });
 
   it("starts the next save of a row only after its aborted request settles", async () => {

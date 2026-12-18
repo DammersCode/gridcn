@@ -176,7 +176,7 @@ A REST API often saves one row per request. `groupChangeByRow(change)` returns o
 - At most `concurrency` row saves run at once. The default is `4`.
 - The saves of one row run in order, also across changes. A slow first save cannot overwrite a later edit of the same row.
 - A row save that throws refuses only its row, with the error message. A row save can also resolve with `{ rejected }`.
-- Once the grid aborts the save, a waiting or running row save refuses its row and frees its slot.
+- Once the grid aborts the save, a waiting or running row save refuses its row and frees its slot. The next save of that row still waits until the aborted request settles, so pass `ctx.signal` to the request.
 - More than 10,000 refusals in one change refuse the whole change, saved rows too. Split such a change.
 
 Create the `onSave` once, outside the component, so every change shares one queue:

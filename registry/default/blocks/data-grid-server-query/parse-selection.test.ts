@@ -9,6 +9,7 @@ import { validateChange } from "./validate-change";
 import { parseSelection, selectionBodyBytes } from "./parse-selection";
 import { parseQuery } from "./parse-query";
 import type { Predicate, RowsPlan } from "./plan";
+import type { AdapterCapabilities } from "./create-grid-query";
 
 const columns = defineColumnMap({
   id: { type: "number", numeric: "int8", primaryKey: true },
@@ -312,6 +313,22 @@ describe("GridQuery.selection", () => {
       expect(hasScope(call.plan.where)).toBe(true);
       expect(call.plan.where.t === "and" && call.plan.where.items.some((item) => item.t === "or")).toBe(true);
     }
+  });
+
+  it("keeps the fix text of an error inside the spec or the selectable rule", () => {
+    const capabilities = { caseSensitiveLike: false } as AdapterCapabilities;
+    const caseSensitive = { columnId: "name", operator: "contains", value: "a", matchCase: true };
+    const errorOf = (selection: unknown) => {
+      try {
+        parseSelection({ selection }, { columns, capabilities });
+      } catch (error) {
+        return error instanceof QueryError ? { path: error.path.join("."), fix: error.fix } : undefined;
+      }
+      return undefined;
+    };
+    const fix = expect.stringContaining("case rule");
+    expect(errorOf({ mode: "allMatching", excludedIds: [], spec: { filters: [caseSensitive] } })).toMatchObject({ path: expect.stringMatching(/^selection\.spec\./), fix });
+    expect(errorOf({ mode: "allMatching", excludedIds: [], spec: {}, selectableFilter: caseSensitive })).toMatchObject({ path: expect.stringMatching(/^selection\.selectableFilter/), fix });
   });
 
   it("applies selectableFilter to the count and to the ids", async () => {

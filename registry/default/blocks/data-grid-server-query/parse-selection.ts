@@ -55,7 +55,7 @@ function selectableTest(rule: unknown, options: ParseSelectionOptions): Predicat
   try {
     where = parseQuery({ spec: { filters: [rule] }, start: 0, end: 1 }, { columns: options.columns, request: "rows", limits: options.limits, timeZone: options.timeZone, capabilities: options.capabilities }).where;
   } catch (error) {
-    if (error instanceof QueryError && error.path[0] === "spec") throw new QueryError(error.code, [...path, ...error.path.slice(3)]);
+    if (error instanceof QueryError && error.path[0] === "spec") throw new QueryError(error.code, [...path, ...error.path.slice(3)], error.fix);
     throw error;
   }
   // A rule that tests nothing (blank operands, an empty group or isNoneOf list) would select every row.
@@ -100,7 +100,7 @@ export function parseSelection(input: unknown, options: ParseSelectionOptions): 
   try {
     parsed = parseQuery({ spec, start, end }, { columns: options.columns, request: "rows", limits: options.limits, timeZone: options.timeZone, capabilities });
   } catch (error) {
-    if (error instanceof QueryError && error.path[0] === "spec") throw new QueryError(error.code, ["selection", ...error.path]);
+    if (error instanceof QueryError && error.path[0] === "spec") throw new QueryError(error.code, ["selection", ...error.path], error.fix);
     throw error;
   }
   const idTest = values.length === 0 ? undefined : leaf(key, { k: "ids", values, negate: mode === "allMatching" });

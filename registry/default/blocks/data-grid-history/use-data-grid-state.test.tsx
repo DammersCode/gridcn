@@ -294,6 +294,19 @@ describe("useDataGridState reset", () => {
     expect(h.grid().history.historySize).toBe(0);
   });
 
+  it("lets an undo in the same tick as the reset see the reset rows", () => {
+    const onSkip = vi.fn();
+    const h = setup(defaultRows, { getRowId: (r) => r.id, onSkip });
+    h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
+    act(() => {
+      h.grid().history.reset([{ id: "a", name: "Ann" }], { keepHistory: true });
+      h.grid().history.undo();
+    });
+
+    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-gone", rowIds: ["b"] });
+    expect(h.data()).toEqual([{ id: "a", name: "Ann" }]);
+  });
+
   it("calls no onDataChange and shows the rows in the grid", () => {
     const onDataChange = vi.fn();
     let grid!: ReturnType<typeof useDataGridState<Row>>;
