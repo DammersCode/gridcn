@@ -39,7 +39,7 @@ export default function DataGridServerFilterDemo(): ReactNode {
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          fetchFilterValues={({ columnId, query, filters, signal }) => remote.fetchValues({ columnId, search: query, filters: filters, signal })}
+          fetchFilterValues={({ columnId, query, filters, filterJoin, searchText, searchByWord, signal }) => remote.fetchValues({ columnId, search: query, filters, join: filterJoin, searchText, searchByWord, signal })}
           readOnly
         >
           <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-none border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>

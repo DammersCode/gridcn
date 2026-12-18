@@ -12,13 +12,13 @@ A server grid holds one page, or the loaded part of a scroll-mode source. Declar
 
 ## Declare the result [#selection-over-a-server-result]
 
-Set `totalRowCount` to the size of the whole result, or `null` when the size is unknown. `totalRowCount` makes `checkedRowsLifetime` default to `'across-filters'`, which keeps the checks across page changes and on a cell click. `totalRowCount` also makes `sortMode` and `filterMode` default to `"server"`. See [Sorting](/docs/sort-filter-search/sorting). `useDataGridServerRows` sets `totalRowCount` and `checkedRowsLifetime="across-filters"` in `gridProps` and `providerProps`.
+Set `totalRowCount` to the size of the whole result, or `null` when the size is unknown. `totalRowCount` makes `checkedRowsLifetime` default to `'across-filters'`, which keeps the checks across page changes and on a cell click, and `sortMode` and `filterMode` default to `"server"`. `useDataGridServerRows` sets `totalRowCount` and `checkedRowsLifetime="across-filters"` in `gridProps` and `providerProps`.
 
 A negative or non-finite `totalRowCount` counts as `null`. With `'across-filters'`, row operations act on the checked rows only. Without `totalRowCount`, the default follows `rowMarkers`.
 
 With `totalRowCount` and `checkedRowsLifetime="across-filters"` in effect:
 
-- A checked row that leaves `data` stays checked by row id, in every mode. A page change, an eviction in scroll mode, and a server sort or filter change keep it. When the row returns, it shows as checked.
+- A checked row that leaves `data` stays checked by row id, in every mode. This covers a page change, an eviction in scroll mode, and a server sort or filter change. A returning row shows as checked.
 - `actions.selectAllMatching()` checks every row of the result. Rows that load later show as checked. Unchecking a row excludes it by id. It returns `{ ok: true }`, or a [`reason`](/docs/selection-shortcuts/status-bar#select-all-reasons) without a change.
 
 ## Read the selection as a value [#read-the-selection-as-a-value]
@@ -27,12 +27,8 @@ With `totalRowCount` and `checkedRowsLifetime="across-filters"` in effect:
 
 ```tsx
 import {
-  DataGridBody,
-  DataGridHeader,
-  DataGridProvider,
-  DataGridRoot,
-  useDataGridActions,
-  useDataGridSelectedRows,
+  DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot,
+  useDataGridActions, useDataGridSelectedRows,
 } from "@/components/data-grid/data-grid";
 import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import { DataGridStatusBar } from "@/components/data-grid-status-bar/data-grid-status-bar";
@@ -45,11 +41,7 @@ function DeleteSelected({ refresh }: { refresh: () => void }) {
   const { clearSelection } = useDataGridActions();
   const remove = async () => {
     if (selected.mode === "tree") throw new Error("Use parseTreeSelection");
-    await api.deleteOrders(
-      selected.mode === "ids"
-        ? { ids: selected.ids }
-        : { spec: selected.spec, exceptIds: selected.excludedIds },
-    );
+    await api.deleteOrders(selected);
     clearSelection();
     refresh();
   };
@@ -60,11 +52,8 @@ export function OrdersGrid() {
   const server = useDataGridServerRows<Order>({ fetchRows });
 
   return (
-    <DataGridProvider
-      {...server.providerProps}
-      columns={columns}
-      rowMarkers="checkbox"
-    >
+    <DataGridProvider {...server.providerProps} columns={columns}
+      rowMarkers="checkbox">
       <DataGridRoot aria-label="Rows" {...server.rootProps} className="h-96">
         <DataGridHeader />
         <DataGridBody />
@@ -77,9 +66,9 @@ export function OrdersGrid() {
 }
 ```
 
-In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, the filters, the join, and the search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
+In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, filters, join, and search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
 
-The server applies the action to every row that matches `spec`, except the excluded ids. This route treats the body as untrusted input. It bounds each id list to the 100,000 ids that the grid keeps, and `parseServerSpec` checks the spec:
+The server applies the action to every row that matches `spec` and `selectableFilter`, except the excluded ids. This route treats the body as untrusted input. It caps each id list at the 100,000 ids that the grid keeps, and `parseServerSpec` checks the spec and the rule:
 
 ```ts fragment="deleteOrders is your query layer"
 import { parseServerSpec } from "@/components/data-grid-server/data-grid-server";
@@ -90,52 +79,66 @@ const isIdList = (value: unknown): value is string[] =>
   value.every((id) => typeof id === "string");
 
 export async function POST(request: Request) {
-  const { ids, spec, exceptIds } = await request.json();
-  if (isIdList(ids)) return Response.json(await deleteOrders({ ids }));
-  if (!isIdList(exceptIds)) {
-    return Response.json({ error: "Bad ids" }, { status: 400 });
+  const { mode, ids, spec, excludedIds: exceptIds, selectableFilter } =
+    await request.json();
+  if (mode === "ids" && isIdList(ids)) {
+    return Response.json(await deleteOrders({ ids }));
   }
-  const bounded = parseServerSpec(spec, { columns: ["customer", "total"] });
-  return Response.json(await deleteOrders({ spec: bounded, exceptIds }));
+  const options = { columns: ["customer", "total"] };
+  const rule = selectableFilter == null ? null
+    : parseServerSpec({ filters: [selectableFilter] }, options).filters[0];
+  const matchesAll = rule !== null &&
+    (rule === undefined || ("filters" in rule && rule.filters.length === 0));
+  if (mode !== "allMatching" || !isIdList(exceptIds) || matchesAll) {
+    return Response.json({ error: "Bad selection" }, { status: 400 });
+  }
+  const bounded = parseServerSpec(spec, options);
+  return Response.json(await deleteOrders({ spec: bounded, rule, exceptIds }));
 }
 ```
 
+## Select only selectable rows [#selectable-filter]
+
+`isRowSelectable` reads loaded rows only. To select all matching rows, also pass `selectableFilter`, one `filterState` entry that describes the same rows. With it:
+
+- `selectAllMatching()` works. The banner stays hidden, so on a paged grid, call it from your own button.
+- A loaded row, or a row that loads later, stays unchecked when `isRowSelectable` refuses it.
+- The `allMatching` value carries `selectableFilter`, and its `count` is `null`.
+- A change of `selectableFilter` ends all matching.
+
+[`query.selection`](/docs/rows-live-data/query-selected-rows#which-rows-match) refuses a rule that matches every row. `parseServerSpec` drops a blank filter, so the route above refuses a rule with no filter left or an empty top-level group. The rule only narrows the selection: the server still checks its own rules. Update `data-grid-server-query` with the grid, because an older query layer ignores the rule.
+
 ## Use the select-all banner [#the-select-all-banner]
 
-With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatusBar` shows a banner, unless the grid sets `isRowSelectable` or `enableMultiRowSelection={false}`:
-
-- When you check every row of a page of a larger result, it reads "All 10 on this page are selected." The button reads "Select all 237 matching" ("Select all matching" for `null`).
-- After the button, it reads "All 237 selected." ("All matching rows are selected." for `null`) with the button "Clear selection". Each unchecked row lowers the count.
-- The live region announces the count after each select all matching, check, or uncheck. When the size is unknown, it announces that all matching rows are checked, and later changes announce nothing.
+With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatusBar` offers to select all matching rows once the user checks every row of a page. A grid with `isRowSelectable` or `enableMultiRowSelection={false}` shows no banner. [Status bar](/docs/selection-shortcuts/status-bar#server-mode) lists the texts, the counts, and the labels.
 
 ## What ends "all matching"
 
 - `clearSelection()`, `setSelection(null)`, and an empty controlled `selection`
 - Escape, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd>, and the header checkbox turned off
 - A plain click on a row number, or <kbd>Shift</kbd>+<kbd>Space</kbd>
-- In `allMatching` mode, a filter or search change ends all matching and unchecks every row. The banner starts again from the next checked page.
+- A filter or search change, which also unchecks every row
 - A row delete: `deleteRowsAt`, or `deleteRows` without `source: "stream"`. A server push keeps "all matching".
 - `checkedRowsLifetime` set to another value, or `totalRowCount` removed
 
 The grid remembers at most 100,000 ids.
 
 - In `ids` mode, it drops the rows beyond the cap.
-- In `allMatching` mode, more than 100,000 exclusions end "all matching" and uncheck every row, because a dropped exclusion selects more rows. The grid warns once in development.
-- An unloaded row of a scroll-mode source stays checked in `allMatching` mode, and you cannot exclude it, because it has no id.
-- `useDataGridHiddenCheckedCount()` is `0` while "all matching" is on.
+- In `allMatching` mode, more than 100,000 exclusions end "all matching" and uncheck every row. The grid warns once in development.
+- In `allMatching` mode, an unloaded row of a scroll-mode source stays checked: it has no id to exclude.
 
 ## Row operations in "all matching" [#row-operations]
 
-While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortcuts do nothing, and `onBeforeDeleteRows` does not run. The Duplicate and Delete context menu items turn off. `actions.duplicateRows` skips any call whose rows include an unloaded row, and `actions.deleteRows` deletes only the loaded rows. Send `selected.spec` and `selected.excludedIds` to your own endpoint, then call `clearSelection()` and `refresh()`.
+While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortcuts do nothing, and `onBeforeDeleteRows` does not run. The Duplicate and Delete context menu items turn off. `actions.duplicateRows` skips any call whose rows include an unloaded row, and `actions.deleteRows` deletes only the loaded rows.
 
 ## Copy and export loaded rows [#selecting-copying-and-exporting]
 
 A scroll-mode grid holds unloaded rows as holes. No gesture fetches a row:
 
-- Without `isRowSelectable`, the header checkbox selects all matching when `totalRowCount` and `checkedRowsLifetime="across-filters"` hold and the view has unloaded rows.
+- With unloaded rows in the view, the header checkbox selects all matching, unless the grid sets `isRowSelectable` without [`selectableFilter`](#selectable-filter).
 - Ctrl/Cmd+A twice selects the cells of the full view, holes included, and checks no rows. `getRowIds` skips unloaded rows.
 - Copy writes empty cells for unloaded rows.
-- Export covers the loaded rows only and skips holes in every scope. Pass a `source` to export the whole result. See [Export the whole result](/docs/import-export/export-whole-result).
+- Export covers the loaded rows only. [Export the whole result](/docs/import-export/export-whole-result) passes a `source`.
 - With `totalRowCount` and `until-click` or `until-cleared`, `useDataGridSelectedRows()` lists real ids only.
 
 ## Related

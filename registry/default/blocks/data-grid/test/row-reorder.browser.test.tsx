@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { defineColumns, DataGrid } from "../data-grid";
+import { defineColumns, DataGrid, type DataGridSyncProps } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
 import { frames } from "./frame-wait.test-helper";
 import type { DataChange } from "../types";
@@ -708,6 +708,35 @@ describe("row reorder (marker drag)", () => {
     await new Promise((r) => requestAnimationFrame(r));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
     expect(visualOrder()[0]).toBe("Person 0");
+  });
+});
+
+describe("drag handle while a move is blocked", () => {
+  const cases: [string, Partial<Pick<DataGridSyncProps<Row>, "sortMode" | "sortState" | "filterMode" | "filterState">>, boolean][] = [
+    ["a client sort", { sortState: [{ columnId: "name", direction: "asc" }] }, true],
+    ["a server sort", { sortMode: "server", sortState: [{ columnId: "name", direction: "asc" }] }, true],
+    ["a server filter", { filterMode: "server", filterState: [{ columnId: "name", operator: "contains", value: "Person" }] }, false],
+    ["no sort and no filter", {}, false],
+  ];
+  it.each(cases)("under %s, the handle is disabled: %s", async (_name, props, disabled) => {
+    await render(<DataGrid data={makeRows(4)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" {...props} />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const handle = markerCell(0).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    expect(handle.getAttribute("aria-disabled")).toBe(disabled ? "true" : null);
+    expect(handle.getAttribute("title")).toBe(disabled ? "Rows cannot be moved while a sort, filter, or grouping sets the order" : null);
+
+    const start = handle.getBoundingClientRect();
+    const target = rows().find((r) => dataCell(r).textContent === "Person 2")!.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: target.top + 4 }));
+    if (disabled) {
+      await frames(3);
+      expect(document.querySelectorAll(gridAttrSelector("dropIndicator"))).toHaveLength(0);
+    } else {
+      await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    }
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
   });
 });
 

@@ -10,11 +10,11 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
 import { CellSpan } from "./cell-span";
-import { COMPARISON_FILTER_OPERATORS, SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
+import { operatorsForColumnType } from "./capabilities";
 import { displayText } from "./display-text";
 import { useCommitGuard } from "../interaction/use-commit-guard";
 import { isFocusFree, isPressOutsideGrid, usePressedControl } from "../interaction/focus-is-free";
-import { useCellTextInsets, useRejectDraft } from "../interaction/use-cell-editor";
+import { useCellTextInsets, useNoteEditDraft, useRejectDraft } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
@@ -261,6 +261,7 @@ function DateEditor({
   const labels = useStore(store, (state) => state.labels);
   const gridLocale = useStore(store, (state) => state.locale);
   const rejectDraft = useRejectDraft();
+  const noteDraft = useNoteEditDraft();
   const inputRef = useRef<HTMLInputElement>(null);
   const { triggerRef, measure, align, dir } = useCellTextInsets();
   const [text, setText] = useState(() => initialText ?? dateCellType.toText(value));
@@ -334,6 +335,7 @@ function DateEditor({
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
       touched.current = true;
       setText(e.target.value);
+      noteDraft(e.target.value);
     },
     // React fires no onChange when typed text replaces equal text, but the user still typed it
     onInput: () => {
@@ -439,7 +441,7 @@ export const dateCellType: CellType<unknown, string | null, GridCellTypes["date"
   Cell: DateCell,
   Editor: DateEditor,
   numeric: true,
-  filter: { operators: [...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "date" },
+  filter: { operators: operatorsForColumnType("date"), valueInput: "date" },
   toText: (value) => toSafeText(value),
   toDisplayText: (value, options) => formatDateDisplay(value, options),
   fromText: (text, options) => toIsoDatePart(text, options) ?? (text.trim() ? rejectText() : null),

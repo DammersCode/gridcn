@@ -57,6 +57,7 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.toolbar.headerFilterLoadedRowsOnly).toBe("From loaded rows");
     expect(DEFAULT_LABELS.toolbar.headerFilterSelectedCount(2, 5)).toBe("2 of 5 selected");
     expect(DEFAULT_LABELS.toolbar.headerFilterTooManySelected(1000)).toBe("Too many values selected. Select at most 1,000.");
+    expect(DEFAULT_LABELS.toolbar.headerFilterCapped(1000)).toBe("Showing the first 1,000 values. Type to narrow the list.");
     expect(DEFAULT_LABELS.sort.sortReorderAnnouncement("Age", 1, 4)).toBe("Age sort moved to position 1 of 4");
     expect(DEFAULT_LABELS.io.columnFallback(3)).toBe("Column 3");
     expect(DEFAULT_LABELS.io.mapColumnAriaLabel("Email")).toBe('Map "Email" to grid column');

@@ -18,6 +18,8 @@ export type ColumnMapDescriptor = Record<string, ColumnDescriptor>;
 const TEXT: readonly BuiltInOperatorName[] = ["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty"];
 const COMPARISON: readonly BuiltInOperatorName[] = ["gt", "gte", "lt", "lte", "isBetween"];
 const SET: readonly BuiltInOperatorName[] = ["isAnyOf", "isNoneOf"];
+const EQUALITY: readonly BuiltInOperatorName[] = ["equals", "notEquals"];
+const BLANK: readonly BuiltInOperatorName[] = ["empty", "notEmpty"];
 /** Operators that compare text, so a number, date, or checkbox column refuses them. */
 export const TEXT_ONLY = new Set<string>(["contains", "notContains", "startsWith", "endsWith"]);
 /** Operators that order values, so a checkbox, select, or native column refuses them. */
@@ -26,8 +28,10 @@ const CELL_TYPES = new Set(["text", "url", "longText", "number", "checkbox", "se
 
 /** The operator list the client defaults to for a cell-type name (`operatorsForColumnType`). */
 export function defaultOperatorsFor(typeName: string): BuiltInOperatorName[] {
-  if (typeName === "number" || typeName === "date") return [...TEXT, ...COMPARISON, ...SET];
-  if (typeName === "select" || typeName === "text") return [...TEXT, ...SET];
+  if (typeName === "number" || typeName === "date") return [...EQUALITY, ...COMPARISON, ...BLANK, ...SET];
+  if (typeName === "select") return [...EQUALITY, ...BLANK, ...SET];
+  if (typeName === "checkbox") return [...EQUALITY, ...BLANK];
+  if (typeName === "text") return [...TEXT, ...SET];
   return [...TEXT];
 }
 

@@ -47,6 +47,14 @@ export function useRejectDraft() {
   };
 }
 
+/** Hands the editor's typed text to the grid, which reports it as the `draft` of a `row-gone` cancel. */
+export function useNoteEditDraft(): (draft: string) => void {
+  const store = use(DataGridStoreContext);
+  return (draft) => {
+    if (store) getInternalActions(store)._noteEditDraft(draft);
+  };
+}
+
 /** The text-form codec that adapts a plain text input to a cell type's value pipeline. */
 export type CellEditorCodec<TValue> = {
   /** Initial draft text for the committed `value`. */
@@ -65,9 +73,11 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
   const touch = () => {
     touched.current = true;
   };
+  const noteDraft = useNoteEditDraft();
   const setDraft = (draft: string) => {
     touch();
     setText(draft);
+    noteDraft(draft);
   };
   const ref = useRef<HTMLInputElement>(null);
   useSeedFocus(ref, props.initialText);

@@ -153,12 +153,15 @@ function SetValueBody(props: SetValueBodyProps): ReactNode {
   const listId = useId();
   const search = useDebouncedSearch();
   const server = useServerFilterValues(column, search.query, undefined, true, onError);
-  const [localOptions] = useState<(SetFilterOption & { text: string })[]>(() =>
-    server ? [] : distinctColumnValues(storeApi.getState(), column.id).values.map((value) => (value.key === "" ? { ...value, label: labels.headerFilterBlanks } : value)),
-  );
-  const options = server ? server.options : localOptions;
+  const [local] = useState<{ options: (SetFilterOption & { text: string })[]; capped: boolean }>(() => {
+    if (server) return { options: [], capped: false };
+    const distinct = distinctColumnValues(storeApi.getState(), column.id);
+    return { options: distinct.values.map((value) => (value.key === "" ? { ...value, label: labels.headerFilterBlanks } : value)), capped: distinct.capped };
+  });
+  const options = server ? server.options : local.options;
   const visible = server ? options : filterSetOptions(options, search.query);
-  const serverLine = server?.status === "error" ? labels.headerFilterError : server?.status === "loading" && options.length === 0 ? labels.headerFilterLoading : null;
+  const cappedLine = (server ? server.capped : local.capped) ? labels.headerFilterCapped(options.length) : null;
+  const statusLine = server?.status === "error" ? labels.headerFilterError : server?.status === "loading" && options.length === 0 ? labels.headerFilterLoading : cappedLine;
   const matchCase = columnMatchCase(column, storeApi.getState().cellTypes);
   const checked = new Set(selected.map((value) => setFilterKey(value, matchCase)));
 
@@ -179,9 +182,9 @@ function SetValueBody(props: SetValueBodyProps): ReactNode {
         className="h-8 w-full"
       />
       <SetFilterList key={search.query} options={visible} checked={checked} onToggle={toggle} onEnter={() => {}} locale={locale} idPrefix={listId} ariaLabel={labels.filterValueAriaLabel} />
-      {serverLine && (
+      {statusLine && (
         <div aria-live="polite" className="text-xs text-muted-foreground">
-          {serverLine}
+          {statusLine}
         </div>
       )}
     </>

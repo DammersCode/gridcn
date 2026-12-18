@@ -79,7 +79,7 @@ const foldsBlankAggregate = (column: PlanColumn, reducer: string, ctx: Ctx): boo
 
 /**
  * Turns an untrusted request into a bounded, typed plan, or throws {@link QueryError}. `request` selects the shape:
- * `rows` reads `{ spec, start, end, page?, pageSize? }`, `values` reads `{ columnId, query, filters }`,
+ * `rows` reads `{ spec, start, end, page?, pageSize? }`, `values` reads `{ columnId, query, filters, filterJoin?, searchText?, searchByWord? }`,
  * `aggregates` reads `{ spec, columnIds? }`. The plan holds no `rowScope`; the factory adds it.
  */
 export function parseQuery<R extends QueryRequestKind>(input: unknown, options: ParseQueryOptions<R>): PlanOf<R> {
@@ -278,7 +278,7 @@ function parseValues(input: Raw, ctx: Ctx): ValuesPlan {
     if (!byExpression && !isTextual(column)) throw new QueryError("unsupported", ["query"], "the adapter searches set values of text columns only; list them in your own handler");
     assertTextTest(column, true, false, query, ctx, ["query"], ["query"]);
   }
-  return { kind: "values", where: parseFilters(input["filters"], ctx), column, query };
+  return { kind: "values", where: parseWhere(input, ctx), column, query };
 }
 
 function parseAggregates(input: Raw, ctx: Ctx): AggregatesPlan {

@@ -12,10 +12,11 @@ import { useDataGridCellContext, type MarkerCellRenderCtx, type MarkerCellRender
 import { isReorderMarkerMode, markerContent } from "./marker-width";
 import { useDataGridRawStore } from "../store";
 import { RenderBoundary } from "./render-boundary";
+import { rowMoveBlockText, type HandleMoveBlock } from "../store/row-moves";
 
-/** Props for {@link DataGridMarkerCell}. */
 const REORDER_HANDLE_PROPS = { "data-grid-reorder-handle": "", style: { touchAction: "none" } } as const;
 
+/** Props for {@link DataGridMarkerCell}. */
 export type DataGridMarkerCellProps = {
   mode: RowMarkersMode;
   viewRowIndex: number;
@@ -31,6 +32,12 @@ export type DataGridMarkerCellProps = {
   renderMarker?: MarkerCellRenderer | undefined;
   /** True while this row is the reorder-drag source (dims the marker, like the column reorder does to its header cell). */
   isReorderDragging: boolean;
+  /** Why a row move does nothing now: the drag handle shows disabled with the matching label as its tooltip. */
+  moveBlock?: HandleMoveBlock | null | undefined;
+  /** The row object `renderMarker` receives; undefined without `renderMarker` and for an unloaded (lazy) row. */
+  row?: unknown;
+  /** The row's index in `data` that `renderMarker` receives; -1 without `renderMarker`. */
+  dataRowIndex?: number | undefined;
   /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
   cellErrorScope?: object | undefined;
   /** The number the row shows; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. The checkbox name always uses `viewRowIndex + 1`. */
@@ -47,10 +54,10 @@ export type DataGridMarkerCellProps = {
   cellSelected: boolean;
 };
 
-type CustomMarkerProps = { renderMarker: MarkerCellRenderer; ctx: Omit<MarkerCellRenderCtx, "reorderHandleProps">; ownHandle: ReactNode };
+type CustomMarkerProps = { renderMarker: MarkerCellRenderer; ctx: Omit<MarkerCellRenderCtx, "reorderHandleProps">; ownHandle: ReactNode; handleProps: NonNullable<MarkerCellRenderCtx["reorderHandleProps"]> };
 
 /** The `renderMarker` content as its own component, after the built-in drag handle unless the renderer reads `reorderHandleProps`. */
-function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): ReactNode {
+function CustomMarker({ renderMarker, ctx, ownHandle, handleProps }: CustomMarkerProps): ReactNode {
   // the compiler would cache the renderMarker call on its inputs and skip the hooks inside it on a state change
   "use no memo";
   const handleRead = { current: false };
@@ -59,7 +66,7 @@ function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): Reac
     enumerable: true,
     get() {
       handleRead.current = true;
-      return ownHandle ? REORDER_HANDLE_PROPS : undefined;
+      return ownHandle ? handleProps : undefined;
     },
   });
   const content = renderMarker(markerCtx);
@@ -86,7 +93,7 @@ function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): Reac
  * the plain row-select surface.
  */
 export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGridMarkerCellProps): ReactNode {
-  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope, selectable, checked: isRowChannelSelected, mixed: isMixed, inCellRange, cellSelected: isCellSelected } = props;
+  const { mode, viewRowIndex, rowId, row, dataRowIndex = -1, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope, selectable, checked: isRowChannelSelected, mixed: isMixed, inCellRange, cellSelected: isCellSelected } = props;
   const rowNumber = props.rowNumber === undefined ? viewRowIndex + 1 : props.rowNumber;
   const storeApi = useDataGridRawStore();
   const { labels } = useDataGridCellContext();
@@ -109,15 +116,18 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   // — plain modes keep the marker a pure row-select surface.
   const showGrip = isReorderMarkerMode(mode);
   const swapOnHover = content === "both";
+  const moveBlockText = props.moveBlock ? rowMoveBlockText(labels, props.moveBlock) : undefined;
+  // a disabled handle lets a touch swipe scroll the grid
+  const handleProps = moveBlockText === undefined ? REORDER_HANDLE_PROPS : { "data-grid-reorder-handle": "" as const, style: {}, "aria-disabled": true as const, title: moveBlockText };
 
   const ownHandle = (
     <span
-      data-grid-reorder-handle=""
+      {...handleProps}
       aria-hidden="true"
       className={cn(
-        "flex h-full touch-none items-center justify-center text-muted-foreground select-none",
+        "flex h-full items-center justify-center text-muted-foreground select-none",
         renderMarker || showNumber || showCheckbox ? "w-5 shrink-0" : "flex-1",
-        isReorderDragging ? "cursor-grabbing" : "cursor-grab",
+        moveBlockText !== undefined ? "cursor-not-allowed opacity-50" : isReorderDragging ? "touch-none cursor-grabbing" : "touch-none cursor-grab",
       )}
     >
       <GripVertical className="size-3.5" />
@@ -218,7 +228,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             </>
           }
         >
-          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isMixed, isCellSelected, isSelectable: selectable }} ownHandle={showGrip ? ownHandle : null} />
+          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, row, viewRowIndex, dataRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isMixed, isCellSelected, isSelectable: selectable }} ownHandle={showGrip ? ownHandle : null} handleProps={handleProps} />
         </RenderBoundary>
       ) : (
         <>

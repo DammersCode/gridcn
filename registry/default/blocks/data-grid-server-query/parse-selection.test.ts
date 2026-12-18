@@ -9,6 +9,7 @@ import { validateChange } from "./validate-change";
 import { parseSelection, selectionBodyBytes } from "./parse-selection";
 import { parseQuery } from "./parse-query";
 import type { Predicate, RowsPlan } from "./plan";
+import type { AdapterCapabilities } from "./create-grid-query";
 
 const columns = defineColumnMap({
   id: { type: "number", numeric: "int8", primaryKey: true },
@@ -152,6 +153,30 @@ describe("parseSelection: allMatching mode", () => {
     expect(a.where).toEqual(b.where);
   });
 
+  it("ANDs selectableFilter with the spec's filters and NOT the excluded ids", () => {
+    const rule = { columnId: "name", operator: "equals", value: "a" };
+    const { plan } = parse({ selection: { mode: "allMatching", ids: [], excludedIds: ["7"], count: null, spec, selectableFilter: rule } });
+    const filters = parseQuery({ spec, start: 0, end: 1 }, { columns, request: "rows" }).where;
+    const ruleWhere = parseQuery({ spec: { filters: [rule] }, start: 0, end: 1 }, { columns, request: "rows" }).where;
+    expect(ruleWhere).toMatchObject({ t: "leaf", column: { id: "name" } });
+    expect(plan.where).toEqual({ t: "and", items: [filters, ruleWhere, { t: "leaf", column: expect.objectContaining({ id: "id" }), test: { k: "ids", negate: true, values: [{ kind: "bigint", v: BigInt(7) }] } }] });
+  });
+
+  it("refuses a selectableFilter that a spec filter could not be, with the selectableFilter path", () => {
+    const body = (selectableFilter: unknown) => ({ selection: { mode: "allMatching", excludedIds: [], spec: {}, selectableFilter } });
+    const leaf = (value: string) => ({ columnId: "name", operator: "equals", value });
+    expect(codeOf(() => parse(body([leaf("a")])))).toBe("invalid-request selection.selectableFilter");
+    expect(codeOf(() => parse(body({ columnId: "tenant", operator: "equals", value: "1" })))).toBe("unknown-column selection.selectableFilter.columnId");
+    expect(codeOf(() => parse(body({ join: "or", filters: [leaf("a"), leaf("b"), leaf("c")] }), { maxFilterLeaves: 2 }))).toBe("limit-exceeded selection.selectableFilter.filters.2");
+    expect(codeOf(() => parse(body(leaf(""))))).toBe("invalid-value selection.selectableFilter");
+  });
+
+  it("names the fix of a refused selectableFilter in the message", () => {
+    const body = (selectableFilter: unknown) => ({ selection: { mode: "allMatching", excludedIds: [], spec: {}, selectableFilter } });
+    expect(() => parse(body([]))).toThrow("invalid-request at selection.selectableFilter: send the rule as one filter object or group, not a list");
+    expect(() => parse(body({ columnId: "name", operator: "equals", value: "" }))).toThrow("invalid-value at selection.selectableFilter: the rule tests nothing, so it matches every row; give it a column test with a value");
+  });
+
   it("answers a filter on a serverOnly column like an unmapped one, with the selection path", () => {
     const hidden = { filters: [{ columnId: "tenant", operator: "equals", value: "1" }] };
     const unmapped = { filters: [{ columnId: "nope", operator: "equals", value: "1" }] };
@@ -290,6 +315,31 @@ describe("GridQuery.selection", () => {
     }
   });
 
+  it("keeps the fix text of an error inside the spec or the selectable rule", () => {
+    const capabilities = { caseSensitiveLike: false } as AdapterCapabilities;
+    const caseSensitive = { columnId: "name", operator: "contains", value: "a", matchCase: true };
+    const errorOf = (selection: unknown) => {
+      try {
+        parseSelection({ selection }, { columns, capabilities });
+      } catch (error) {
+        return error instanceof QueryError ? { path: error.path.join("."), fix: error.fix } : undefined;
+      }
+      return undefined;
+    };
+    const fix = expect.stringContaining("case rule");
+    expect(errorOf({ mode: "allMatching", excludedIds: [], spec: { filters: [caseSensitive] } })).toMatchObject({ path: expect.stringMatching(/^selection\.spec\./), fix });
+    expect(errorOf({ mode: "allMatching", excludedIds: [], spec: {}, selectableFilter: caseSensitive })).toMatchObject({ path: expect.stringMatching(/^selection\.selectableFilter/), fix });
+  });
+
+  it("applies selectableFilter to the count and to the ids", async () => {
+    const { executor, calls } = recordingExecutor([{ id: 1 }], 1);
+    const query = createGridQuery({ columns, executor });
+    const selectableFilter = { columnId: "qty", operator: "gt", value: "5" };
+    await query.selection({ selection: { mode: "allMatching", ids: [], excludedIds: ["3"], count: null, spec: {}, selectableFilter }, include: "ids" });
+    expect(calls.map((call) => call.kind).sort()).toEqual(["count", "select"]);
+    for (const call of calls) expect(call.plan.where.t === "and" && call.plan.where.items.some((item) => item.t === "leaf" && item.column.id === "qty")).toBe(true);
+  });
+
   it("applies rowScope to the count and to the ids", async () => {
     const { executor, calls } = recordingExecutor([{ id: 1 }], 1);
     const query = createGridQuery<Record<string, unknown>, { tenant: number }, Predicate>({ columns, executor, rowScope: ({ tenant }) => ({ tenant }) });
@@ -303,7 +353,7 @@ describe("GridQuery.selection", () => {
   it("carries a body cap that fits its limits: a quoted uuid per id and a full spec", () => {
     const { executor } = recordingExecutor([], 0);
     const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
-    expect(createGridQuery({ columns, executor }).selection.maxBodyBytes).toBe(selectionBodyBytes(resolveLimits(undefined)));
+    expect(createGridQuery({ columns, executor }).selection.maxBodyBytes).toBe(8_786_432);
     const raised = createGridQuery({ columns, executor, limits: { maxSelectionIds: 400_000 } }).selection.maxBodyBytes;
     expect(raised).toBeGreaterThan(400_000 * `${JSON.stringify(uuid)},`.length);
     const excludedIds = Array.from({ length: DEFAULT_LIMITS.maxSelectionIds }, () => uuid);

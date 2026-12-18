@@ -15,10 +15,7 @@ Every user-facing string lives in one typed `DataGridLabels` object with English
 Pass `labels` to `DataGridProvider` or `DataGrid`. The grid deep-merges it over `DEFAULT_LABELS`. Only the keys you set change:
 
 ```tsx
-import {
-  DataGrid,
-  type DeepPartialLabels,
-} from "@/components/data-grid/data-grid";
+import { DataGrid, type DeepPartialLabels } from "@/components/data-grid/data-grid";
 
 const labels: DeepPartialLabels = {
   toolbar: { searchPlaceholder: "Rechercher…" },
@@ -99,52 +96,39 @@ function ClearFiltersButton() {
 
 `keybindings.actions` maps an action to its name. The defaults name the built-in actions. A custom action from `commands` that the map leaves out gets a name made from its own id.
 
-## Full German example
+## German label pack [#german-label-pack]
 
-All other keys keep their English default:
+<span id="full-german-example" />The `data-grid-labels-de` item holds every label in German, the labels of the add-ons included:
+
+<InstallCommand item="data-grid-labels-de" manual manualSlot={<ManualInstall item="data-grid-labels-de" />} />
+
+`deDataGridLabels(locale)` formats the numbers and the comment times in `locale`, which defaults to `"de-DE"`. It returns the same object for the same locale, so a call during render is safe:
 
 ```tsx
-import type { DeepPartialLabels } from "@/components/data-grid/data-grid";
+import { DataGrid } from "@/components/data-grid/data-grid";
+import { deDataGridLabels } from "@/components/data-grid-labels-de/data-grid-labels-de";
 
-const de: DeepPartialLabels = {
-  toolbar: {
-    searchPlaceholder: "Suchen…",
-    filter: "Filter",
-    addFilter: "Filter hinzufügen",
-    clearFilters: "Alle löschen",
-    filterConnectorAnd: "Und",
-    filterConnectorOr: "Oder",
-    columns: "Spalten",
-  },
-  contextMenu: {
-    cut: "Ausschneiden",
-    copy: "Kopieren",
-    paste: "Einfügen",
-    duplicateRows: (n) => (n > 1 ? "Zeilen duplizieren" : "Zeile duplizieren"),
-    deleteRows: (n) => (n > 1 ? "Zeilen löschen" : "Zeile löschen"),
-    pinStart: "Am Anfang anheften",
-    pinEnd: "Am Ende anheften",
-    autosize: "Spaltenbreite anpassen",
-  },
-  grid: {
-    emptyState: "Keine Zeilen",
-    noResults: "Keine Ergebnisse",
-    saveRejected: (n) => `${n} nicht gespeichert`,
-    loading: "Wird geladen…",
-    rowsChecked: (n) => `${n} ${n === 1 ? "Zeile" : "Zeilen"} ausgewählt`,
-  },
-};
+export function GermanGrid() {
+  return (
+    <DataGrid
+      aria-label="Zeilen"
+      defaultData={[]}
+      columns={[]}
+      labels={deDataGridLabels()}
+      locale="de-DE"
+    />
+  );
+}
 ```
+
+To change a single text, edit the installed file.
 
 ## Wire an i18n library [#wiring-a-real-i18n-library]
 
 `labels` is a plain object. Build it with the translate function of any i18n library:
 
 ```tsx
-import {
-  DataGrid,
-  type DeepPartialLabels,
-} from "@/components/data-grid/data-grid";
+import { DataGrid, type DeepPartialLabels } from "@/components/data-grid/data-grid";
 
 export function OrdersGrid({ t }: { t: (key: string) => string }) {
   const labels: DeepPartialLabels = {

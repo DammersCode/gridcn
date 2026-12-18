@@ -19,6 +19,7 @@ import type { RowMarkersMode } from "./types";
 import { dataHeightOf } from "./virtualization/row-geometry";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 import { AutoRowHeight } from "./rows/auto-row-height";
+import type { HandleMoveBlock } from "./store/row-moves";
 
 export type DataGridRowProps = {
   viewRowIndex: number;
@@ -40,6 +41,8 @@ export type DataGridRowProps = {
   cellErrorScope?: object | undefined;
   /** True while this row is the reorder-drag source (dims the marker cell). Flips at most twice per gesture. */
   isRowReorderDragging: boolean;
+  /** Why a row move does nothing now; the drag handle shows it disabled. One value for every row. */
+  moveBlock?: HandleMoveBlock | null | undefined;
   /** Forwarded to the row's own root div — body.tsx uses it to write `gridRowStart` imperatively (see below). */
   rowRef: Ref<HTMLDivElement>;
   /** Stable lookup of the grid line a mounting row starts on, so its cells' layout effects already see it placed. */
@@ -82,6 +85,7 @@ export const DataGridRow = memo(function DataGridRow({
   renderMarker,
   cellErrorScope,
   isRowReorderDragging,
+  moveBlock,
   rowRef,
   getGridLine,
   ariaRowIndexOffset,
@@ -96,11 +100,11 @@ export const DataGridRow = memo(function DataGridRow({
   autoMinHeight,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
-  // One subscription for the row and its data index; the index counts only with a row class hook, so a grid without one never re-renders a row for an index shift.
+  // One subscription for the row and its data index; the index counts only with a row class hook or a custom marker, so a grid without one never re-renders a row for an index shift.
   const { row, dataRowIndex, selectable } = useDataGridStore(
     useShallow((s) => {
       const index = dataIndexAt(s, viewRowIndex);
-      return { row: index === undefined ? undefined : s.data[index], dataRowIndex: getRowClassName === undefined ? -1 : (index ?? -1), selectable: index === undefined || isDataRowSelectable(s, index) };
+      return { row: index === undefined ? undefined : s.data[index], dataRowIndex: getRowClassName === undefined && renderMarker === undefined ? -1 : (index ?? -1), selectable: index === undefined || isDataRowSelectable(s, index) };
     }),
   );
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
@@ -155,8 +159,12 @@ export const DataGridRow = memo(function DataGridRow({
           onCheckboxPointerDown={onMarkerCheckboxPointerDown}
           onReorderPointerDown={onMarkerReorderPointerDown}
           renderMarker={renderMarker}
+          // the built-in marker reads neither, so a row edit or an index shift does not re-render it
+          row={renderMarker === undefined ? undefined : row}
+          dataRowIndex={renderMarker === undefined ? -1 : dataRowIndex}
           cellErrorScope={cellErrorScope}
           isReorderDragging={isRowReorderDragging}
+          moveBlock={moveBlock}
           rowNumber={groupPosInSet}
           selectable={selectable}
           checked={cellState.checked}

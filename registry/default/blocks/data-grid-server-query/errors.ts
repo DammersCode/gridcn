@@ -16,11 +16,13 @@ export type QueryErrorCode =
 export class QueryError extends Error {
   readonly code: QueryErrorCode;
   readonly path: readonly (string | number)[];
+  readonly fix: string | undefined;
   constructor(code: QueryErrorCode, path: readonly (string | number)[] = [], fix?: string) {
     super(`${code}${path.length > 0 ? ` at ${path.join(".")}` : ""}${fix ? `: ${fix}` : ""}`);
     this.name = "QueryError";
     this.code = code;
     this.path = path;
+    this.fix = fix;
   }
 }
 

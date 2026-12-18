@@ -6,7 +6,7 @@ type: feature
 aliases: ["filter", "filter rows", "filter groups", "and or filter", "filter operators"]
 ---
 
-A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover, and code with `actions.setFilterState()`. **Clear all** and `setFilterState([])` empty it.
+A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says, and so does each group inside the list. Users build the list in the `DataGridFilterMenu` popover, and code with `actions.setFilterState()`. **Clear all** and `setFilterState([])` empty it.
 
 <ComponentPreview name="data-grid-sorting-filtering-demo" />
 
@@ -17,10 +17,7 @@ A filter hides the rows that fail a condition on one column. `filterState` holds
 A `FilterSpec` is one condition: `columnId`, `operator`, and `value`. A `FilterGroup` is `{ join, filters }`. Pass both kinds to `actions.setFilterState()`, or seed the list once with `defaultFilterState`:
 
 ```tsx
-"use client";
-
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "@/components/data-grid/data-grid";
-import { defineColumns, useDataGridActions, type FilterNode } from "@/components/data-grid/data-grid";
+import { DataGrid, defineColumns, type FilterNode } from "@/components/data-grid/data-grid";
 
 type Order = { id: string; country: string; name: string };
 
@@ -40,37 +37,37 @@ const filters: FilterNode[] = [
   },
 ];
 
-function ApplyButton() {
-  const actions = useDataGridActions();
-  return <button onClick={() => actions.setFilterState(filters)}>Apply</button>;
-}
-
 export function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
-    <DataGridProvider defaultData={rows} columns={columns}>
-      <ApplyButton />
-      <DataGridRoot aria-label="Rows" className="h-96">
-        <DataGridHeader />
-        <DataGridBody />
-      </DataGridRoot>
-    </DataGridProvider>
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      defaultFilterState={filters} />
   );
 }
 ```
 
-After the click, a row stays if its country is NL and its name contains A or B. A `join: "and"` group needs every child to match, and `"or"` needs one. Any other value acts as `"and"`, and an empty group matches every row. `not: true` keeps the rows the children fail, empty cells included.
+In this grid, a row stays if its country is NL and its name contains A or B. A `join: "and"` group needs every child to match, and `"or"` needs one. Any other value acts as `"and"`, and an empty group matches every row. `not: true` keeps the rows the children fail, empty cells included.
 
 A group can contain one level of nested groups. `setFilterState` drops a group nested deeper, with its conditions, and warns once in development.
 
 ## Operators
 
-By default, every column offers the text operators: `contains`, `notContains`, `equals`, `notEquals`, `startsWith`, `endsWith`, `empty`, and `notEmpty`. `number` and `date` columns add `gt`, `gte`, `lt`, `lte`, and `isBetween`. `text`, `number`, `date`, `select`, and untyped columns add `isAnyOf` and `isNoneOf`. The `longText`, `url`, and `checkbox` columns offer the text operators only.
+The column `type` picks the operators that the filter menu offers by default:
+
+| Column type | Operators |
+|---|---|
+| `text`, untyped | `contains`, `notContains`, `equals`, `notEquals`, `startsWith`, `endsWith`, `empty`, `notEmpty`, `isAnyOf`, `isNoneOf` |
+| `longText`, `url` | `contains`, `notContains`, `equals`, `notEquals`, `startsWith`, `endsWith`, `empty`, `notEmpty` |
+| `number`, `date` | `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `empty`, `notEmpty`, `isAnyOf`, `isNoneOf` |
+| `select` | `equals`, `notEquals`, `empty`, `notEmpty`, `isAnyOf`, `isNoneOf` |
+| `checkbox` | `equals`, `notEquals`, `empty`, `notEmpty` |
+
+A filter with an operator that its column does not offer still matches, and the filter menu still shows it.
 
 | Operator | `value` | Matches a row when |
 |---|---|---|
 | Text operators | `string` | The cell text compares to the value. |
 | `gt`, `gte`, `lt`, `lte` | `string` | The cell is not blank and compares to the value. |
-| `isBetween` | `[from, to]` | The cell is not blank and lies between both bounds, inclusive. One empty bound is open. |
+| `isBetween` | `[from, to]` | The cell is not blank and lies between both bounds, inclusive. With only `from`, it acts as `gte`. With only `to`, it acts as `lte`. |
 | `isAnyOf` | `string[]` | The cell text equals one entry. |
 | `isNoneOf` | `string[]` | The cell text equals no entry. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |
@@ -79,7 +76,7 @@ An operator without a value (`""` or only accent marks U+0300 to U+036F, `[]`, o
 
 The `filter` object of a column changes this behavior for that column:
 
-- `filter.operators` replaces the list of operators the filter menu offers.
+- `filter.operators` replaces the list of operators the filter menu offers. List the full set.
 - `filter.match(value, filter, options)` replaces the built-in test with a check of the raw cell value. A thrown error fails the row.
 - With `filter.match`, `isAnyOf` and `isNoneOf` still use the built-in set match on the cell text, and the header filter button stays. Your `match` gets them only when `filter.operators` lists them.
 - `filter.matchCase: true` makes the text and set operators and the header filter list respect case.
@@ -90,7 +87,7 @@ A cell type takes the same `filter` object, with a fourth member, `valueInput`, 
 
 ### Custom operators [#custom-operators]
 
-A column can list its own operators next to the built-in ones. List an object with an `id` and a `label` in `filter.operators`. The filter menu shows the `label`, and the filter stores the `id`. A `FilterOperator` is a built-in operator or any string.
+To add an operator to a column, list an object with an `id` and a `label` in `filter.operators`. The filter menu shows the `label`, and the filter stores the `id`. A `FilterOperator` is a built-in operator or any string.
 
 This column registers one operator:
 
@@ -125,7 +122,7 @@ export function Orders({ rows }: { rows: Order[] }) {
 | `requiresValue` | `false` keeps a filter without a value active. |
 | `match(text, filter, options)` | Decides on the client whether a row passes. `text` is the cell text, not the raw value that `filter.match` gets. `options` is the column's `options`. A thrown error fails the row. |
 
-With `filterMode="server"`, the grid never calls `match`. In client mode, a custom operator without `match` does not narrow rows, and the grid warns once in development. `useDataGridUrlState` writes a custom `id` to the URL and reads it back.
+With `filterMode="server"`, the grid never calls `match`. In client mode, a custom operator without `match` does not narrow rows, and the grid warns once in development.
 
 [Custom operators on the server](/docs/contracts/server-rows-contract#custom-operators) maps the `id` to a query.
 
@@ -133,15 +130,15 @@ With `filterMode="server"`, the grid never calls `match`. In client mode, a cust
 
 `filterJoin` sets how the top-level entries combine. `"and"` (default) keeps a row that passes every entry. `"or"` keeps a row that passes any entry. An empty list filters nothing.
 
-`onFilterJoinChange` fires with the next join ([props](/docs/events-state/sort-filter-events)). `actions.setFilterJoin(join)` sets it from code. A join change resets a paged grid to page 1. With `filterMode="server"`, the spec holds `filterJoin: "or"` only for "or".
+`onFilterJoinChange` fires with the next join. `actions.setFilterJoin(join)` sets it from code. A join change resets a paged grid to page 1. With `filterMode="server"`, the spec holds `filterJoin: "or"` only for "or".
 
 A header filter leaves the join as it is. Under "or", its value list shows every value.
 
 ## Filter menu
 
-The popover lists the filter tree. The first entry of a list reads "Where". The second entry shows a select with "And" and "Or". That select sets the join of the whole list. Later entries show the same word as text. Each group is a list, and so is the top level.
+The popover lists the filter tree. Each group is a list, and so is the top level. The first entry of a list reads "Where". The second shows an "And" or "Or" select that sets the join of the list. Later entries show that word as text.
 
-Each row holds a column, an operator, a value, a remove button, and a drag handle. The title row has "Add filter", "Add group", and "Clear all". Each group has a "Not" toggle and buttons to add a filter, add a group, and remove the group.
+The title row has "Add filter", "Add group", and "Clear all". Each group has a "Not" toggle and buttons to add a filter, add a group, and remove the group.
 
 A new group takes the opposite join of its parent, so a group in an "and" list starts as "Or". `isBetween` shows two inputs, and `isAnyOf` and `isNoneOf` show a checkbox list.
 
@@ -160,7 +157,7 @@ While a pointer drags, a line shows where the row lands. A reorder announces the
 
 ## Controlled and initial filters
 
-`filterState` makes the prop the source of truth, and `onFilterStateChange(next)` fires on every change. A controlled grid changes its filters only after the prop changes. `defaultFilterState` seeds the list once.
+`filterState` makes the prop the source of truth, and `onFilterStateChange(next)` fires on every change. A controlled grid changes its filters only after the prop changes.
 
 ## Server mode
 
@@ -168,12 +165,12 @@ If your server filters the rows, set `filterMode="server"`. The grid tracks `fil
 
 `useDataGridServerRows` sets `filterMode` for you and passes each fetch the list as `request.spec.filters`. A filter row of a column with `filter.matchCase` carries `matchCase: true`, so your server compares with letter case. See [Query server rows](/docs/data-modes/query-server-rows).
 
-On a column with `choices`, the `isAnyOf` input lists the choices. On other columns, the header filter and the `isAnyOf` input list the set values of the loaded rows. Pass `fetchFilterValues` to read them from your server. See [Header filter](/docs/sort-filter-search/header-filter#server-values).
+On a column with `choices`, the `isAnyOf` input lists the choices. On other columns, the header filter and the `isAnyOf` input list the set values of the loaded rows. Pass [`fetchFilterValues`](/docs/sort-filter-search/header-filter#server-values) to read them from your server.
 
 ## Related
 
 - [Header filter](/docs/sort-filter-search/header-filter): the set values in each column header
 - [Toolbar](/docs/sort-filter-search/toolbar): the filter menu, search, and columns menu
-- [Quick search](/docs/sort-filter-search/quick-search): highlights matches and hides the rows without one
+- [Quick search](/docs/sort-filter-search/quick-search): find and hide rows by text
 - [ColumnDef](/docs/components-props/column-def): every `filter` member
 - [Sort and filter events](/docs/events-state/sort-filter-events): `onFilterStateChange` and its siblings

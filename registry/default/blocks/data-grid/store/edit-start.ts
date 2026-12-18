@@ -4,6 +4,7 @@ import { isThenable } from "./async-gate";
 import { editCellOf, emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { writableEditTarget } from "./commit";
 import { holdInSlot, supersede, type GateRun, type GateSlot, type GateTracker } from "./gate-signal";
+import { getInternalActions } from "./internal-actions";
 import { resolveCellRef, type RowIndexCache } from "./row-index";
 import type { DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
@@ -63,7 +64,7 @@ export function createEditStart({ getStore, gates, rowIndexCache, dataWrite }: E
     isSelfReported: (session: DataGridStoreState["editing"]): boolean => session === selfReportedSession,
     openEditor(s: DataGridStoreState, coord: ViewCoord, { rowId, columnId }: CellRef, initialText: string | undefined): void {
       const store = getStore();
-      if (s.editing) store.getState().actions.cancelEditing();
+      if (s.editing) getInternalActions(store)._cancelEditing("replaced");
       // every edit session passes here; the scroll runs first, so a popup is placed at the scrolled cell
       store.getState().scrollToCellImpl?.(coord);
       const editing = { coord, rowId, columnId, initialText, session: ++editSessionCount };

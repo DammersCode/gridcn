@@ -121,7 +121,7 @@ export type DataGridRootProps<TData = unknown> = {
    * and the cell's own press/drag row-selection gesture stays on the wrapper); an interactive element
    * inside the rendered node owns its own events. See {@link MarkerCellRenderer}. Pass a stable identity.
    */
-  renderMarker?: MarkerCellRenderer | undefined;
+  renderMarker?: MarkerCellRenderer<TData> | undefined;
   /** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. Not called when `enableMultiRowSelection` is false. See {@link MarkerHeaderRenderer}. Pass a stable identity. */
   renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   /** Renders the content of a group row label; the default is "column: key (count)". Pass a stable identity. */

@@ -19,8 +19,7 @@ A selection in `allMatching` mode covers rows that the grid never loaded. `query
 This route answers selection requests:
 
 ```ts title="app/api/orders/selection/route.ts"
-import { handleGridRequest }
-  from "@/components/data-grid-server-query/data-grid-server-query";
+import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
 import { ordersQuery } from "./orders-query";
 
 export const POST = (req: Request) =>
@@ -30,15 +29,11 @@ export const POST = (req: Request) =>
 This hook reads the first 100 ids of the selection:
 
 ```tsx
-"use client";
-
 import { useDataGridSelectedRows } from "@/components/data-grid/data-grid";
-
-type SelectionIds = { count: number; ids?: string[]; hasMore?: boolean };
 
 export function useReadSelectedIds() {
   const selection = useDataGridSelectedRows();
-  return async (): Promise<SelectionIds> => {
+  return async (): Promise<{ count: number; ids?: string[] }> => {
     const response = await fetch("/api/orders/selection", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -62,7 +57,8 @@ export function useReadSelectedIds() {
 
 - In `ids` mode, the selection holds the rows whose primary key is in `ids`.
 - In `allMatching` mode, it holds the rows that match the filters and the search text of `spec`, minus `excludedIds`. `groupBy` does not change which rows match.
-- The route answers `unsupported` for mode `tree`. See [Answer a tree selection](#tree).
+- In `allMatching` mode, a `selectableFilter` also limits the rows. It passes the same checks and limits as a filter of `spec`. A rule that tests nothing, such as one of blank operands, matches every row and answers `invalid-value`.
+- The route answers `unsupported` for mode [`tree`](#tree).
 - The route reads only the list of the mode. `rowScope` applies in both modes, so the count, the ids, and the rows stay in the tenant of the call.
 - Each list is one id list test: exact primary-key membership, bound as one parameter. A list of over 65,535 ids works on PostgreSQL and SQLite.
 - The route compares an id with the key and never validates it. The physical type of the key column parses it. `choices`, `maxLength`, and `scale` do not apply, and an empty text is a text id.
@@ -74,7 +70,7 @@ export function useReadSelectedIds() {
 
 - `maxSelectionIds` (default 200,000) bounds `ids` and `excludedIds`. A longer list answers `limit-exceeded`. The default holds the 100,000 ids the grid remembers, plus 100,000 loaded rows.
 - `end - start` is at most `maxPageSize`.
-- `query.selection.maxBodyBytes` is the body cap: 40 bytes for each id of `maxSelectionIds`, plus twice `maxTreeStringBytes`, about 8.1 MiB by default. If the route passes no `maxBodyBytes`, `handleGridRequest` reads it. A larger body answers `payload-too-large` (413).
+- `query.selection.maxBodyBytes` is the body cap: 40 bytes for each id of `maxSelectionIds`, plus three times `maxTreeStringBytes`, about 8.4 MiB by default. If the route passes no `maxBodyBytes`, `handleGridRequest` reads it. A larger body answers `payload-too-large` (413).
 
 ## Answer a tree selection [#tree]
 
@@ -125,8 +121,7 @@ where (id = any($2) or id = any($4) or (inherited and not id = any($3)))
 `selectionPlan` reads the same body and returns a plan with `rowScope`. `query.where(plan)` turns it into the filter of a bulk write. The default body cap of `handleGridRequest` is 512 KiB, so pass `maxBodyBytes` of `selection`:
 
 ```ts title="app/api/orders/delete/route.ts"
-import { handleGridRequest }
-  from "@/components/data-grid-server-query/data-grid-server-query";
+import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
 import { db } from "./db";
 import { orders } from "./schema";
 import { ordersQuery } from "./orders-query";

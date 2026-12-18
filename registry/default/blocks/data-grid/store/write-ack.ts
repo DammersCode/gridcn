@@ -182,6 +182,158 @@ export function readRejections(change: DataChange<unknown>, ack: SaveAck, error:
   return out;
 }
 
+/** The operations of one row within a change, from {@link groupChangeByRow}. */
+export type RowChange<TData> = {
+  rowId: string;
+  /** `"delete"` when the row's last operation is a delete; else `"insert"` when any is an insert; else `"update"` when any is an update; else `"move"`. */
+  op: DataOp<TData>["type"];
+  /** The row after its last operation; for a delete, the deleted row. Send it for an insert or an update without `cells`. */
+  row: ReadonlyRow<TData>;
+  /** The cell writes of the row's updates that carry `cells`, one entry per column in first-write order, with the last `value` and the first `prev`. Empty unless `op` is `"update"`, and for a whole-row update. */
+  cells: { columnId: string; value: unknown; prev: unknown }[];
+  /** The row's operations in change order, such as the neighbor ids of a move. */
+  ops: DataOp<TData>[];
+};
+
+const ROW_OP_PRIORITY = ["insert", "update", "move"] as const;
+
+function rowOpOf<TData>(ops: readonly DataOp<TData>[], last: DataOp<TData>): RowChange<TData>["op"] {
+  if (last.type === "delete") return "delete";
+  return ROW_OP_PRIORITY.find((type) => ops.some((op) => op.type === type)) ?? last.type;
+}
+
+/** Groups the operations of `change` by row id, one entry per row in the order the rows first appear in `change.ops`. */
+export function groupChangeByRow<TData>(change: DataChange<TData>): RowChange<TData>[] {
+  const byRow = new Map<string, { entry: RowChange<TData>; last: DataOp<TData>; cellsById: Map<string, RowChange<TData>["cells"][number]> }>();
+  for (const op of change.ops) {
+    let group = byRow.get(op.rowId);
+    if (!group) byRow.set(op.rowId, (group = { entry: { rowId: op.rowId, op: op.type, row: op.row, cells: [], ops: [] }, last: op, cellsById: new Map() }));
+    group.entry.ops.push(op);
+    group.entry.row = op.row;
+    group.last = op;
+    if (op.type !== "update" || !op.cells) continue;
+    for (const { columnId, value, prev } of op.cells) {
+      const cell = group.cellsById.get(columnId);
+      if (cell) cell.value = value;
+      else {
+        const added = { columnId, value, prev };
+        group.cellsById.set(columnId, added);
+        group.entry.cells.push(added);
+      }
+    }
+  }
+  return [...byRow.values()].map(({ entry, last }) => {
+    const op = rowOpOf(entry.ops, last);
+    return { ...entry, op, cells: op === "update" ? entry.cells : [] };
+  });
+}
+
+const SAVE_ABORTED = "The row save was aborted";
+const SAVE_OVER_CAP = `More than ${MAX_WRITE_REJECTIONS} refusals came back, so the whole change is refused. Split such a change`;
+
+/** Settles with `work`, or rejects once `signal` aborts, so a save that never settles frees its slot. */
+function untilAborted<T>(work: PromiseLike<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error(SAVE_ABORTED));
+    signal.addEventListener("abort", onAbort, { once: true });
+    // saveRow may abort the signal while it runs, before the listener exists.
+    if (signal.aborted) onAbort();
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
+/** The options of {@link saveByRow}. */
+export type SaveByRowOptions = {
+  /** The most row saves in flight at once, across every change of the grid. Default `4`. */
+  concurrency?: number | undefined;
+};
+
+/**
+ * Builds an `onSave` that calls `saveRow` once per row of each change ({@link groupChangeByRow}). At most `concurrency`
+ * row saves run at once, and the saves of one row run in order, across changes. A row save that throws or rejects
+ * refuses its row with the error's message; one that resolves with `{ rejected }` refuses those entries. The returned
+ * promise resolves once every row save of the change settled. Once `ctx.signal` aborts, a waiting row save never starts,
+ * a running one frees its slot, and both refuse their row; the late answer of a running save is ignored. The next
+ * save of that row still waits until the aborted request settles, so pass `ctx.signal` to the request.
+ * More than {@link MAX_WRITE_REJECTIONS} refusals in one change reject the promise, so the grid refuses the whole
+ * change, saved rows too; split such a change.
+ * Create it once, outside render, so every change shares the queue.
+ */
+export function saveByRow<TData>(
+  saveRow: (row: RowChange<TData>, ctx: SaveContext) => void | PromiseLike<SaveAck<TData>>,
+  options: SaveByRowOptions = {},
+): (change: DataChange<TData>, ctx: SaveContext) => Promise<SaveAck<TData>> {
+  const requested = Math.floor(options.concurrency ?? 4);
+  const limit = requested >= 1 ? requested : 1;
+  let running = 0;
+  let waiting: (() => void)[] = [];
+  let head = 0;
+  const rowTails = new Map<string, Promise<void>>();
+  const acquire = (): Promise<void> => {
+    if (running < limit) {
+      running++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => waiting.push(resolve));
+  };
+  // Hands the slot straight to the next waiter, so a new caller cannot take it in between.
+  const release = () => {
+    const next = waiting[head];
+    if (!next) {
+      running--;
+      return;
+    }
+    head++;
+    // A head index instead of shift(), which turns O(n) on a long queue; compacting keeps it amortised O(1).
+    if (head * 2 >= waiting.length) {
+      waiting = waiting.slice(head);
+      head = 0;
+    }
+    next();
+  };
+  const runRow = (entry: RowChange<TData>, ctx: SaveContext): Promise<SaveAck<TData>> => {
+    let request: Promise<unknown> = Promise.resolve();
+    const result = (rowTails.get(entry.rowId) ?? Promise.resolve()).then(async () => {
+      await acquire();
+      try {
+        if (ctx.signal.aborted) throw new Error(SAVE_ABORTED);
+        const started = Promise.resolve(saveRow(entry, ctx));
+        request = started;
+        return await untilAborted(started, ctx.signal);
+      } finally {
+        release();
+      }
+    });
+    // The next save of this row waits for the request itself, so an aborted slow save cannot land after it.
+    const settled = () => request.then(
+      () => undefined,
+      () => undefined,
+    );
+    const tail = result.then(settled, settled);
+    rowTails.set(entry.rowId, tail);
+    void tail.then(() => {
+      if (rowTails.get(entry.rowId) === tail) rowTails.delete(entry.rowId);
+    });
+    return result;
+  };
+  const refusalsOf = (entry: RowChange<TData>, ctx: SaveContext): Promise<readonly SaveRejection<TData>[]> =>
+    runRow(entry, ctx).then(
+      (ack) => ack?.rejected ?? [],
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : undefined;
+        return [{ rowId: entry.rowId, ...(message === undefined ? {} : { message }) }];
+      },
+    );
+  return async (change, ctx) => {
+    const refusals = await Promise.all(groupChangeByRow(change).map((entry) => refusalsOf(entry, ctx)));
+    const rejected = refusals.flat();
+    if (rejected.length > MAX_WRITE_REJECTIONS) throw new RangeError(SAVE_OVER_CAP);
+    return rejected.length > 0 ? { rejected } : undefined;
+  };
+}
+
 /** The `change.ops` entries that `rejected` refuses; a cell-level update keeps only its refused cells. */
 export function refusedOps(change: DataChange<unknown>, rejected: readonly SaveRejection[]): DataOp<unknown>[] {
   const wholeRows = new Set<string>();

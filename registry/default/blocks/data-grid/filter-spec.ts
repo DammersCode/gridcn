@@ -1,3 +1,5 @@
+import type { SearchMode } from "./types";
+
 /** The 15 filter operators that the grid matches without a custom operator. */
 export type BuiltInFilterOperator =
   | "contains"
@@ -84,13 +86,27 @@ export type FilterValue = { value: string; label?: string | undefined; count?: n
 
 /**
  * The request `fetchFilterValues` receives. `query` is the raw text of the popover search box (untrusted).
- * `filters` is the open filter tree without the column's own top-level set entry. `signal` aborts when the
- * search changes, the popover closes, or the grid unmounts.
+ * `filters` is the open filter tree without the column's own top-level set entry; it is empty when `filterJoin` is `"or"`,
+ * because an `"or"` entry only widens the list. `filterJoin`, `searchText`, `searchByWord`, and `searchMode` are the grid's
+ * own, as in the `ServerSpec` of `fetchRows`. `signal` aborts when the search changes, the popover closes, or the grid unmounts.
  */
-export type FetchFilterValuesContext = { columnId: string; query: string; filters: readonly FilterNode[]; signal: AbortSignal };
+export type FetchFilterValuesContext = {
+  columnId: string;
+  query: string;
+  filters: readonly FilterNode[];
+  filterJoin: FilterJoinOperator;
+  searchText: string;
+  /** Present only as `false`, as in `ServerSpec`. */
+  searchByWord?: false | undefined;
+  searchMode: SearchMode;
+  signal: AbortSignal;
+};
 
-/** Resolves the values of a column for the header filter and the `isAnyOf` input; the grid keeps at most 1,000 values. */
-export type FetchFilterValues = (ctx: FetchFilterValuesContext) => Promise<{ values: readonly FilterValue[] }>;
+/**
+ * Resolves the values of a column for the header filter and the `isAnyOf` input; the grid keeps at most 1,000 values.
+ * `truncated: true` says the server cut the list, and the list shows `labels.toolbar.headerFilterCapped`.
+ */
+export type FetchFilterValues = (ctx: FetchFilterValuesContext) => Promise<{ values: readonly FilterValue[]; truncated?: boolean | undefined }>;
 
 /** One entry of `filterState`: a {@link FilterSpec} row or a {@link FilterGroup}. Narrow with `"filters" in node`. The top level combines with `filterJoin`. */
 export type FilterNode = FilterSpec | FilterGroup;

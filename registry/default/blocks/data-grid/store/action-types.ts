@@ -83,18 +83,18 @@ export type DataGridActions<TData = unknown> = {
   setRowChecked(rowId: string, checked: boolean): void;
   /** View-index variant of {@link DataGridActions.setRowChecked}; like every `At` action, it takes a view row number or a `ViewIndex`. */
   setRowCheckedAt(index: number, checked: boolean): void;
-  /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows; on a client tree, also the rows under closed parents). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows and no `isRowSelectable`, checking calls `selectAllMatching`. Checking skips the rows that `isRowSelectable` refuses, and does nothing when `enableMultiRowSelection` is false. No-op when `enableRowSelection` is false. */
+  /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows; on a client tree, also the rows under closed parents). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows, checking calls `selectAllMatching` when the grid has no `isRowSelectable` or has a `selectableFilter`. Checking skips the rows that `isRowSelectable` refuses, and does nothing when `enableMultiRowSelection` is false. No-op when `enableRowSelection` is false. */
   setAllRowsChecked(checked: boolean): void;
   /**
    * Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. Rows that load later show as checked; unchecking a row excludes it.
    * Returns `{ ok: false, reason }` and changes nothing in these cases:
-   * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid whose result outruns the shown rows (another page, closed groups, or `totalRowCount`) under `checkedRowsLifetime="across-filters"`.
+   * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid without `selectableFilter` whose result outruns the shown rows (another page, closed groups, or `totalRowCount`) under `checkedRowsLifetime="across-filters"`.
    * - `"needs-across-filters"`: the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"`; on a flat grid with `isRowSelectable` it comes before `"disabled"`.
    * - `"needs-total-row-count"`: a server-sorted or server-filtered grid, or a view with unloaded rows, lacks `totalRowCount`. A result that spans another page or closed groups can answer `"needs-across-filters"` instead: without `totalRowCount`, such a grid turns `"across-filters"` into `"until-cleared"`.
    * - `"server-held"`: the server hook holds the rows of the previous spec.
    * - `"too-many-checks"`: a tree check needs more than 100,000 check decisions.
    *
-   * A client grid that shows its whole result checks its rows. A client tree with `isRowSelectable` checks only its selectable rows, on every page under `"across-filters"`. Read the outcome with `useDataGridSelectedRows`.
+   * A client grid that shows its whole result checks its rows. A client tree with `isRowSelectable` checks only its selectable rows, on every page under `"across-filters"`. With `selectableFilter`, the loaded rows that `isRowSelectable` refuses stay unchecked, and the server applies the filter to the rest. Read the outcome with `useDataGridSelectedRows`.
    */
   selectAllMatching(): SelectAllMatchingResult;
   /** Shows page `page` (1-based) of the view. Calls `onPageChange`; a controlled `page` changes when the parent passes the next one. */

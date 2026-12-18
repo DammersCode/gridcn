@@ -7,7 +7,7 @@ import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "
 import { lazyPart } from "./lazy-part";
 import { CellSpan } from "./cell-span";
 import { ChoiceChip } from "./choice-chip";
-import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
+import { operatorsForColumnType } from "./capabilities";
 import { defaultCompareText } from "../sort-filter/default-compare-text";
 import { sortCollator } from "../sort-filter/sort-collator";
 
@@ -186,7 +186,7 @@ export const selectCellType: CellType<unknown, string | null, GridCellTypes["sel
   toDisplayText: labelText,
   // search the label, like the display — the stored value is an opaque choice id
   toSearchText: labelText,
-  filter: { operators: [...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "choices" },
+  filter: { operators: operatorsForColumnType("select"), valueInput: "choices" },
   fromText: (text, options) => {
     // copy writes a value with outer spaces, or of spaces only, as it is when its label reads as another choice
     const exact = text !== "" && options?.choices ? choiceIndex(resolveSelectChoices(options.choices)).byValue.get(text) : undefined;

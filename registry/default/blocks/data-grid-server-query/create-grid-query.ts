@@ -104,8 +104,8 @@ export type GridQueryCallArgs<TContext> = [TContext] extends [never] ? [opts?: Q
 
 /** The answer `useDataGridServerRows` reads. A cursor factory answers `nextCursor` and no `totalRowCount`. */
 export type RowsAnswer<TRow, TCursor = never> = { rows: TRow[]; totalRowCount?: number | null | undefined; hasMore?: boolean | undefined } & ([TCursor] extends [never] ? unknown : { nextCursor?: TCursor | null | undefined });
-/** The answer to a set-values request: the values of one column. */
-export type ValuesAnswer = { values: { value: string; label?: string | undefined; count?: number | undefined }[] };
+/** The answer to a set-values request: the values of one column. `truncated` is `true` when the column holds more than the 1,000 values the answer lists. */
+export type ValuesAnswer = { values: { value: string; label?: string | undefined; count?: number | undefined }[]; truncated?: true | undefined };
 /**
  * One value per column id. A number column answers a JavaScript number, or a decimal string for a value that is not a safe integer and has more than 15 significant digits.
  * `min` and `max` of a text or date column answer text; `count` answers an integer.
@@ -180,7 +180,7 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
   save(apply: ApplyChange<TWhere, TContext>): ((input: unknown, ...opts: GridQueryCallArgs<TContext>) => Promise<SaveAnswer>) & { readonly maxBodyBytes: number };
   /**
    * Counts the rows of the grid's `DataGridSelectedRows` within `rowScope`; `include` also answers one page of their ids or rows.
-   * `maxBodyBytes` (40 bytes per `maxSelectionIds` entry plus twice `maxTreeStringBytes`, about 8.1 MiB) is the body cap `handleGridRequest` reads when the route passes none.
+   * `maxBodyBytes` (40 bytes per `maxSelectionIds` entry plus three times `maxTreeStringBytes`, about 8.4 MiB) is the body cap `handleGridRequest` reads when the route passes none.
    */
   selection: ((input: unknown, ...opts: GridQueryCallArgs<TContext>) => Promise<SelectionAnswer<TRow>>) & { readonly maxBodyBytes: number };
   /** The plan of a selection with `rowScope` applied, for `where` and `orderBy`: the filter of a bulk write over the selected rows. */
@@ -443,7 +443,7 @@ function createLookups<TRow, TContext, TWhere, TOrder>(options: CreateGridQueryO
       merged.set(text, (merged.get(text) ?? 0) + count);
     }
     const values = [...merged].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
-    return { values: values.slice(0, MAX_VALUES) };
+    return found.length > MAX_VALUES ? { values: values.slice(0, MAX_VALUES), truncated: true } : { values };
   };
 
   const aggregates = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<AggregatesAnswer> => {

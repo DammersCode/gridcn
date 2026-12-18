@@ -206,6 +206,7 @@ export { DEFAULT_KEYMAP } from "./keyboard";
 export { EMPTY_SELECTION_STATE } from "./store/selection-state";
 
 export { applyChange, invertChange } from "./interaction/history";
+export { groupChangeByRow, saveByRow, type RowChange, type SaveByRowOptions } from "./store/write-ack";
 
 export {
   DEFAULT_LABELS,
@@ -303,6 +304,7 @@ export type {
   CellMouseCtx,
   CellMouseHandler,
   GridEditEndEvent,
+  GridEditCancelReason,
   GridBulkValidationError,
   GridValidationErrorEvent,
 } from "./types";

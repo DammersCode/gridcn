@@ -57,7 +57,7 @@ describe("store writes in a read-only grid", () => {
 
     expect(store.getState().editing).toBeNull();
     expect(onEditEnd).toHaveBeenCalledTimes(1);
-    expect(onEditEnd).toHaveBeenCalledWith(expect.objectContaining({ rowId: "a", columnId: "name", result: "cancel" }));
+    expect(onEditEnd).toHaveBeenCalledWith(expect.objectContaining({ rowId: "a", columnId: "name", result: "cancel", reason: "readonly" }));
     act(() => store.getState().actions.commitEditing("Changed"));
     expect(onDataChange).not.toHaveBeenCalled();
     expect((store.getState().data[0] as Row).name).toBe("Alpha");

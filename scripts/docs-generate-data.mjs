@@ -75,6 +75,7 @@ export const ADDONS = [
   { name: "data-grid-lookup", adds: "The `lookup` cell type: a column whose options a server searches as the user types.", guides: [A("/docs/cell-types/lookup-cell", "Lookup cell")], options: [A("/docs/add-options/cell-types/lookup-options", "Lookup options")] },
   { name: "data-grid-multi-select", adds: "The `multiSelect` cell type: a column that holds several choices per cell as chips.", guides: [A("/docs/cell-types/multi-select-cell", "Multi-select column")], options: [A("/docs/add-options/cell-types/multi-select-options", "Multi-select options")] },
   { name: "data-grid-date-time", adds: "The `dateTime` cell type: an instant that each column shows and reads as wall time in its own time zone.", guides: [A("/docs/cell-types/date-time-cell", "Date-time cell")], options: [A("/docs/add-options/cell-types/date-time-options", "Date-time options")] },
+  { name: "data-grid-labels-de", adds: "`deDataGridLabels`: every label of the grid and its add-ons in German, with German number formats.", guides: [A("/docs/theme-style-language/labels-i18n#german-label-pack", "German label pack")], options: [] },
   { name: "data-grid-find-replace", adds: "A panel that finds text and replaces one match or all matches.", guides: [A("/docs/sort-filter-search/find-replace", "Find and replace")], options: [A("/docs/add-options/sort-filter-search/find-replace-options", "Find and replace options")] },
 ];
 
@@ -684,6 +685,7 @@ export const PROP_PAGES = {
   enableMultiRowSelection: "/docs/rows-pages-menus/row-markers#single-row",
   enableMultiSort: "/docs/sort-filter-search/sorting",
   isRowSelectable: "/docs/rows-pages-menus/row-markers#unselectable-rows",
+  selectableFilter: "/docs/rows-live-data/select-server-rows#selectable-filter",
   fetchFilterValues: "/docs/sort-filter-search/header-filter",
   gateTimeoutMs: "/docs/editing-cells/cancel-async-gates#gate-timeout",
   getRowId: "/docs/components-props/data-grid-props#rows-and-ids",

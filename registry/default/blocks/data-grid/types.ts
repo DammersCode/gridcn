@@ -279,13 +279,21 @@ export type CellMouseCtx<TData> = CellCtx<TData> & { event: MouseEvent };
 export type CellMouseHandler<TData> = (ctx: CellMouseCtx<TData>) => void;
 
 /**
- * Fired by `onEditEnd` when an edit session ends: `commit` after the session closes (data written
- * or no-op), `cancel` when the draft is discarded (Escape, the cell leaving the view, or a new
- * `startEditing` replacing the session). Each session ends with exactly one `commit` or `cancel`.
- * A refused commit keeps the session open and fires `onEditRejected` instead. The committed value
- * is not included — `onDataChange` carries it.
+ * Why an edit ended without a commit: `escape` (the editor cancelled), `error` (the editor threw), `api` (`cancelEditing()`),
+ * `replaced` (another edit started), `readonly` (`readOnly` or `serverHeld` turned on), `unmount`,
+ * `empty` (the spare row got an empty or unchanged value), `row-gone` (the row left `data`),
+ * `column-gone` (the column left `columns`), or `out-of-view` (a filter, page, collapsed group,
+ * or hidden column took the cell out of the view).
  */
-export type GridEditEndEvent = ViewCellRef & { result: "commit" | "cancel" };
+export type GridEditCancelReason = "escape" | "error" | "api" | "replaced" | "readonly" | "unmount" | "empty" | "row-gone" | "column-gone" | "out-of-view";
+
+/**
+ * Fired by `onEditEnd` when an edit session ends: `commit` after the session closes (data written
+ * or no-op), `cancel` with a `reason` when the draft is discarded. Each session ends with exactly
+ * one `commit` or `cancel`. A refused commit keeps the session open and fires `onEditRejected`
+ * instead. The committed value is not included — `onDataChange` carries it.
+ */
+export type GridEditEndEvent = ViewCellRef & ({ result: "commit" } | { result: "cancel"; reason: GridEditCancelReason; /** The editor's last draft on `row-gone` (the typed text of a text editor). */ draft?: unknown });
 
 /** One cell a bulk write (paste, fill, `updateCells`) refused after validation: the target (stable id plus view position, `-1` outside the view) plus the value that failed and the validator's message. */
 export type GridBulkValidationError = { rowId: string; columnId: string; viewRowIndex: number; value: unknown; message: string };

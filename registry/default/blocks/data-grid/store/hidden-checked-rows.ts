@@ -75,6 +75,8 @@ type CarryCheckedRowsInput = {
   windowMode: boolean;
   /** "All matching" is on: `rows` are the checked rows and `hidden` holds the excluded ids. */
   allMatching: boolean;
+  /** Whether a loaded row of `nextData` accepts a check; "all matching" leaves a refused row unchecked. */
+  isSelectable?: ((dataIndex: number) => boolean) | undefined;
 };
 
 type NextRows = { dataRowById: ReadonlyMap<string, number>; viewRowOfDataRow: Int32Array };
@@ -98,7 +100,7 @@ export function carryCheckedRows(input: CarryCheckedRowsInput): CarriedCheckedRo
   return allMatching ? carryAllMatching(input) : carryChecked(input, { dataRowById, viewRowOfDataRow });
 }
 
-function carryAllMatching({ rows, hidden, prevData, prevViewIndex, prevGetRowId, nextData, nextGetRowId, nextViewIndex }: CarryCheckedRowsInput): CarriedCheckedRows {
+function carryAllMatching({ rows, hidden, prevData, prevViewIndex, prevGetRowId, nextData, nextGetRowId, nextViewIndex, isSelectable }: CarryCheckedRowsInput): CarriedCheckedRows {
   const excluded = new Set(hidden);
   const runs = rows.runs();
   let run = 0;
@@ -120,7 +122,7 @@ function carryAllMatching({ rows, hidden, prevData, prevViewIndex, prevGetRowId,
     const nextDataRow = dataIndexOf(nextViewIndex, viewRow);
     if (nextDataRow === undefined) continue;
     const record = nextData[nextDataRow];
-    if (record === undefined || !excluded.has(nextGetRowId(record, nextDataRow))) checked.push(viewRow);
+    if (record === undefined || (!excluded.has(nextGetRowId(record, nextDataRow)) && (!isSelectable || isSelectable(nextDataRow)))) checked.push(viewRow);
   }
   const nextRows = CompactSelection.fromArray(checked);
   return {

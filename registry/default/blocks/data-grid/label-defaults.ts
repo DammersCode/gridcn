@@ -65,7 +65,7 @@ function toolbarLabels(fmt: Format): DataGridLabels["toolbar"] {
     headerFilterBlanks: "(Blanks)",
     columnsMenuActiveHint: "Filtered or sorted",
     columnGroupPath: (names) => names.join(" / "),
-    headerFilterCapped: "Too many values. Showing the first values only.",
+    headerFilterCapped: (count) => `Showing the first ${fmt(count)} values. Type to narrow the list.`,
     headerFilterLoadedRowsOnly: "From loaded rows",
     headerFilterLoading: "Loading values…",
     headerFilterError: "Could not load values.",
@@ -301,6 +301,10 @@ function markersLabels(fmt: Format): DataGridLabels["markers"] {
     reorderRow: (rowNumber) => `Reorder row ${fmt(rowNumber)}`,
     reorderAnnouncement: (rowNumber, position, total) => `Row ${fmt(rowNumber)} moved to position ${fmt(position)} of ${fmt(total)}`,
     reorderRowsAnnouncement: (count, position, total) => `${fmt(count)} rows moved to position ${fmt(position)} of ${fmt(total)}`,
+    moveBlockedViewOrdered: "Rows cannot be moved while a sort, filter, or grouping sets the order",
+    moveBlockedServerGroups: "Rows cannot be moved while the server groups them",
+    moveBlockedUnloadedRows: "Rows cannot be moved while rows are still loading",
+    moveBlockedReadOnly: "Rows cannot be moved in a read-only table",
   };
 }
 

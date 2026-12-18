@@ -7,6 +7,7 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { cn } from "@/lib/utils";
 import { DataGridContextMenuLabelsContext } from "./context-menu-labels";
 import { useDataGridActions, type DataGridContextMenuLabels, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, rowAtViewRow, rowIdAtViewRow, useDataGridPluginCellMenuItems, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -215,7 +216,7 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
       <DataGridContextMenuLabelsContext value={labels}>
         <ContextMenu onOpenChange={onOpenChange}>
           {/* The grid's own long-press dispatches contextmenu; Base UI's touch long-press would open a menu without a target. */}
-          <ContextMenuTrigger className={className} onContextMenu={onContextMenu} onTouchStart={(event) => event.preventBaseUIHandler()}>
+          <ContextMenuTrigger className={cn("flex min-h-0 flex-1 flex-col", className)} onContextMenu={onContextMenu} onTouchStart={(event) => event.preventBaseUIHandler()}>
             {children}
           </ContextMenuTrigger>
           {/* the popup portals to body, so it takes the grid's direction for its `rtl:` styles */}

@@ -94,8 +94,8 @@ export type DataGridToolbarLabels = {
   columnsMenuActiveHint: string;
   /** Heading of a nested column group in the columns menu: the group names from the outermost in. */
   columnGroupPath: (names: readonly string[]) => string;
-  /** Status line when the value list stopped collecting at its limit. */
-  headerFilterCapped: string;
+  /** Status line when the value list holds only the first `count` values: the grid's limit or a `fetchFilterValues` answer with `truncated: true`. */
+  headerFilterCapped: (count: number) => string;
   headerFilterLoadedRowsOnly: string;
   headerFilterLoading: string;
   headerFilterError: string;
@@ -307,6 +307,14 @@ export type DataGridMarkerLabels = {
   reorderAnnouncement: (rowNumber: number, position: number, total: number) => string;
   /** Polite live-region announcement after several rows move as a block; `position` is the 1-based number of the block's first row after the move. Numbers count page rows on a paged grid. */
   reorderRowsAnnouncement: (count: number, position: number, total: number) => string;
+  /** Tooltip of the disabled drag handle and the live-region text of a skipped move: a sort, filter, `groupBy`, or tree sets the row order. */
+  moveBlockedViewOrdered: string;
+  /** Tooltip and live-region text while the server lays out the groups. */
+  moveBlockedServerGroups: string;
+  /** Live-region text of a move skipped while scroll mode holds unloaded rows. */
+  moveBlockedUnloadedRows: string;
+  /** Tooltip and live-region text in a `readOnly` grid. */
+  moveBlockedReadOnly: string;
 };
 
 /** Core grid strings not owned by a specific add-on. */

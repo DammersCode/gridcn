@@ -241,12 +241,13 @@ function useCellEditSession({ storeApi, column, cellType, value, isEditing, edit
     },
     [isEditing, editSession],
   );
+  const internalActions = getInternalActions(storeApi);
   const onChange = useCallback((nextValue: unknown) => {
     pendingValueRef.current = nextValue;
     untouchedRef.current = false;
-  }, []);
+    internalActions._noteEditDraft(nextValue);
+  }, [internalActions]);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
-  const internalActions = getInternalActions(storeApi);
   // the column and cell type reach the render boundary with their row and value types erased
   const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
@@ -261,12 +262,15 @@ function useCellEditSession({ storeApi, column, cellType, value, isEditing, edit
     },
     [asyncValidate],
   );
-  const { actions } = storeApi.getState();
   const cancel = useCallback(() => {
     asyncValidate.cancelPending();
-    actions.cancelEditing();
-  }, [actions, asyncValidate]);
-  return { onChange, commit, commitValue, cancel, pending: asyncValidate.pending };
+    internalActions._cancelEditing("escape");
+  }, [internalActions, asyncValidate]);
+  const cancelOnError = useCallback(() => {
+    asyncValidate.cancelPending();
+    internalActions._cancelEditing("error");
+  }, [internalActions, asyncValidate]);
+  return { onChange, commit, commitValue, cancel, cancelOnError, pending: asyncValidate.pending };
 }
 
 type CellContentInput = Pick<DataGridCellProps, "row" | "rowId" | "initialText" | "editSession"> & {
@@ -322,7 +326,7 @@ function cellContentOf(input: CellContentInput): ReactNode {
   }
   if (!input.gateThrew && !isEditing && column.renderCell === undefined && isBuiltInCellType(cellType)) return content;
   return (
-    <RenderBoundary scope={input.cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? edit.cancel : undefined}>
+    <RenderBoundary scope={input.cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? edit.cancelOnError : undefined}>
       {content}
     </RenderBoundary>
   );

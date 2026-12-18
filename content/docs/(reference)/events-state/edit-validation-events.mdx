@@ -66,17 +66,26 @@ The payload is a `ViewCellRef` plus `result`. The committed value is not in the 
 | `result` | Meaning |
 |---|---|
 | `commit` | The session closed and the grid wrote the value, or the value equaled the old value |
-| `cancel` | The grid discarded the draft |
+| `cancel` | The grid discarded the draft. `reason` says why. |
 
 Each session ends with exactly one `commit` or `cancel`. A toggle of an `activate` cell, such as a checkbox, opens no session. It reports `commit` when the value lands.
 
-These causes end a session with `cancel`:
+A `cancel` carries a `reason` of type `GridEditCancelReason`:
 
-- The user presses Escape.
-- `actions.cancelEditing()` or the `cancel()` of an editor discards the draft.
-- A second `startEditing` replaces the open session.
-- A filter, a hidden column, or a data change removes the edited cell from the view.
-- The grid becomes `readOnly`.
+| `reason` | Cause |
+|---|---|
+| `escape` | The user pressed Escape, or the `cancel()` of an editor discarded the draft |
+| `error` | The editor threw while it rendered |
+| `api` | `actions.cancelEditing()` discarded the draft |
+| `replaced` | A second `startEditing` replaced the open session |
+| `readonly` | The grid became `readOnly` or `serverHeld` |
+| `unmount` | The grid unmounted, with `onEditStart` set |
+| `empty` | A commit on the spare row had an empty or unchanged value, so no row was added |
+| `row-gone` | The edited row left `data`, for example after another user deleted it |
+| `column-gone` | The edited column left `columns` |
+| `out-of-view` | A filter, a page change, a collapsed group, or a hidden column removed the edited cell from the view |
+
+On `row-gone`, `draft` holds the last draft the editor reported. That is the typed text of a built-in text editor, or the last value an editor passed to `onChange`. Without either, `draft` is the text that started the edit, or `undefined`.
 
 A sort that only moves the edited row fires nothing.
 

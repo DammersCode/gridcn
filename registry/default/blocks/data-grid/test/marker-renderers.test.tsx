@@ -118,14 +118,52 @@ describe("renderMarker (custom row marker cell content)", () => {
     const rows: Row[] = new Array(3);
     rows[0] = { id: "0", name: "Row 0", qty: 0 };
     rows[2] = { id: "2", name: "Row 2", qty: 2 };
-    const withRowId = ({ rowId, viewRowIndex }: MarkerCellRenderCtx): ReactNode => (
-      <span data-testid="custom-row-marker" data-row={viewRowIndex} data-row-id={rowId} />
+    const withRowId = ({ rowId, viewRowIndex, row, dataRowIndex }: MarkerCellRenderCtx<Row>): ReactNode => (
+      <span data-testid="custom-row-marker" data-row={viewRowIndex} data-row-id={rowId} data-name={row?.name ?? "none"} data-index={dataRowIndex} />
     );
     render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={withRowId} />);
     const markers = screen.getAllByTestId("custom-row-marker");
     expect(markers[0]).toHaveAttribute("data-row-id", "0");
     expect(markers[1]).toHaveAttribute("data-row-id", "__lazy-unloaded-1");
+    expect(markers[1]).toHaveAttribute("data-name", "none");
+    expect(markers[1]).toHaveAttribute("data-index", "1");
     expect(markers[2]).toHaveAttribute("data-row-id", "2");
+    expect(markers[2]).toHaveAttribute("data-name", "Row 2");
+  });
+
+  it("passes the row and its data index, which a sort does not change", () => {
+    const withRow = ({ viewRowIndex, row, dataRowIndex }: MarkerCellRenderCtx<Row>): ReactNode => (
+      <span data-testid="custom-row-marker" data-row={viewRowIndex} data-name={row?.name} data-index={dataRowIndex} />
+    );
+    render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} rowMarkers="number" sortState={[{ columnId: "qty", direction: "desc" }]} renderMarker={withRow} />);
+    const markers = screen.getAllByTestId("custom-row-marker");
+    expect(markers.map((m) => [m.getAttribute("data-row"), m.getAttribute("data-name"), m.getAttribute("data-index")])).toEqual([
+      ["0", "Row 2", "2"],
+      ["1", "Row 1", "1"],
+      ["2", "Row 0", "0"],
+    ]);
+  });
+
+  it("re-renders only the marker of the row that is checked or edited", () => {
+    const calls = new Map<string, number>();
+    const counting = ({ rowId, row }: MarkerCellRenderCtx<Row>): ReactNode => {
+      calls.set(rowId, (calls.get(rowId) ?? 0) + 1);
+      return <span data-testid="custom-row-marker">{row?.name}</span>;
+    };
+    const rows = makeRows(5);
+    const grid = (data: Row[]) => <DataGrid data={data} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={counting} />;
+    const { rerender } = render(grid(rows));
+    const before = new Map(calls);
+    const extraCalls = (rowId: string) => (calls.get(rowId) ?? 0) - (before.get(rowId) ?? 0);
+
+    press(markerCells()[1]!);
+    expect(extraCalls("1")).toBeGreaterThan(0);
+    expect(["0", "2", "3", "4"].map(extraCalls)).toEqual([0, 0, 0, 0]);
+
+    for (const [id, count] of calls) before.set(id, count);
+    rerender(grid(rows.map((row) => (row.id === "3" ? { ...row, name: "Edited" } : row))));
+    expect(screen.getAllByTestId("custom-row-marker")[3]).toHaveTextContent("Edited");
+    expect(["0", "1", "2", "4"].map(extraCalls)).toEqual([0, 0, 0, 0]);
   });
 
   it("reflects isChecked in the ctx as the row selection changes", () => {
@@ -222,6 +260,14 @@ describe("renderMarker (custom row marker cell content)", () => {
     cleanup();
     render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} rowMarkers="number" renderMarker={handleMarker} />);
     expect(markerCells()[0]!.querySelector(gridAttrSelector("reorderHandle"))).toBeNull();
+  });
+
+  it("hands a disabled reorder handle with the reason as title to a custom marker while a sort blocks moves", () => {
+    const handleMarker = ({ reorderHandleProps }: MarkerCellRenderCtx): ReactNode => <span data-testid="custom-handle" {...reorderHandleProps} />;
+    render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} rowMarkers="reorder" sortState={[{ columnId: "qty", direction: "desc" }]} renderMarker={handleMarker} />);
+    const handle = screen.getAllByTestId("custom-handle")[0]!;
+    expect(handle).toHaveAttribute("aria-disabled", "true");
+    expect(handle).toHaveAttribute("title", "Rows cannot be moved while a sort, filter, or grouping sets the order");
   });
 
   it("renders the built-in checkbox when no renderMarker is passed (regression guard)", () => {
@@ -349,9 +395,10 @@ describe("rowMarkers='none' with renderers", () => {
 describe("inline marker renderers", () => {
   it("render no extra marker cells when the parent re-renders with a new function identity", () => {
     let calls = 0;
+    const rows = makeRows(5);
     const grid = (tick: number) => (
       <DataGrid
-        data={makeRows(5)}
+        data={rows}
         columns={columns}
         getRowId={(r) => r.id}
         rowMarkers="checkbox"

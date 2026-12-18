@@ -152,6 +152,51 @@ function MyGrid() {
 
 An id of the data and a version counter both work. The key only has to change when the data changes. For a reset without a key, such as a reset button, call `clear()`.
 
+### Reload after a save [#reload-after-save]
+
+`useDataGridState` returns `history.reset(rows, { keepHistory })`. It replaces the rows and records no undo entry. By default it clears both stacks. With `keepHistory: true`, the stacks stay. If an undo then needs a row that the reset removed, the undo applies nothing and reports `"rows-gone"` to `onSkip`. With unloaded rows, or a `totalRowCount` that is `null` or above the row count, it reports `"unloaded-rows"` and keeps the entry.
+
+The reset goes through React state, so call undo, redo, or `commitChange` after the next render. This editor saves the whole table and reloads it when another user saves:
+
+```tsx
+import { useEffect } from "react";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { useDataGridState } from "@/components/data-grid-history/data-grid-history";
+
+type Row = { id: string; name: string };
+
+const columns = defineColumns<Row>()([
+  { id: "name", header: "Name", accessorKey: "name" },
+]);
+
+function Editor({ initialRows }: { initialRows: Row[] }) {
+  const grid = useDataGridState(initialRows);
+  const { reset } = grid.history;
+
+  // another user saved: show their rows and drop the stale history
+  useEffect(() => {
+    const events = new EventSource("/api/table/events");
+    events.onmessage = (event) => reset(JSON.parse(event.data) as Row[]);
+    return () => events.close();
+  }, [reset]);
+
+  const save = async () => {
+    const body = JSON.stringify(grid.data);
+    const response = await fetch("/api/table", { method: "PUT", body });
+    reset((await response.json()) as Row[], { keepHistory: true });
+  };
+
+  return (
+    <>
+      <button onClick={save}>Save</button>
+      <DataGrid aria-label="Rows" {...grid} columns={columns} />
+    </>
+  );
+}
+```
+
+`reset` keeps one identity, so the effect subscribes once.
+
 ## Related
 
 - [Undo and redo](/docs/clipboard-undo/undo-redo)

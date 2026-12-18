@@ -69,6 +69,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 | Group or parent failed to load | `labels.grouping.loadFailed` | The rows of a server group or the children of a server tree parent fail to load. The toggle of a failed tree parent then shows an alert icon. It takes its name and its tooltip from `labels.grouping.retryLoad`, and a press on it asks again. |
 | Detail row opened or closed | `labels.detail.opened` or `closed` | A `toggleDetail` opens or closes a detail row, for example a press on its toggle or a call of `close()`. It reads the text of the toggle column, for example "Detail of SO-10001 opened". |
 | Column moved or resized | `labels.grid.columnMoved` or `columnResized` | A key moves a column, for example <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd>, or changes its width. It reads the column name and the new position or width. |
+| Row move skipped | `labels.markers.moveBlockedViewOrdered`, `moveBlockedServerGroups`, `moveBlockedUnloadedRows`, `moveBlockedReadOnly`, or `labels.grid.writeHeld` | A key or a call asks for a row move that the grid skips, for example under a sort. It reads only when `onRowActionSkipped` is not set. |
 | Too many cells | `labels.grid.tooManyCells` | A <kbd>Delete</kbd> or a fill covers more than `maxWriteCells` cells, or a pasted text is over its [character ceiling](/docs/clipboard-undo/clipboard#known-limitations). Nothing changes. |
 | Fill while rows load (needs `data-grid-fill`) | `labels.grid.writeHeld` | A fill runs while `useDataGridServerRows` holds the rows of the previous spec. Nothing changes. |
 | Clipboard truncated | `labels.grid.clipboardTruncated` | A copy or a paste covers more than `maxWriteCells` cells and keeps the first rows. |
@@ -109,9 +110,9 @@ Add-ons bring their own live regions:
 
 `useDataGridLiveAnnouncement()` returns the current announcement as a `LiveAnnouncement`, `{ kind, count, seq, partial?, label? }`, or `null` before the first one. Use it to mirror the message in your own UI.
 
-`kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"historyIdTaken"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, `"detailClosed"`, `"tooManyCells"`, `"writeHeld"`, `"clipboardTruncated"`, `"checkedRowsUnloaded"`, `"columnMoved"`, or `"columnResized"`.
+`kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"historyIdTaken"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, `"detailClosed"`, `"tooManyCells"`, `"writeHeld"`, `"clipboardTruncated"`, `"checkedRowsUnloaded"`, `"columnMoved"`, `"columnResized"`, or `"rowMoveSkipped"`.
 
-A plugin sets the announcement with `useDataGridAnnounce()` from `data-grid-sdk`. The hook returns `(kind, count, partial?) => void`. It takes every kind except `"detailOpened"`, `"detailClosed"`, `"columnMoved"`, and `"columnResized"`, because these need a row or column label that only the grid sends. `partial` marks a count over the loaded rows only.
+A plugin sets the announcement with `useDataGridAnnounce()` from `data-grid-sdk`. The hook returns `(kind, count, partial?) => void`. It takes every kind except `"detailOpened"`, `"detailClosed"`, `"columnMoved"`, `"columnResized"`, and `"rowMoveSkipped"`, because these need a label that only the grid sends. `partial` marks a count over the loaded rows only.
 
 ## Related
 

@@ -90,11 +90,7 @@ export function opsToRequests(ops: DataOp<Order>[]) {
         return [];
     }
   });
-  const moves = ops.flatMap((op) => {
-    if (op.type !== "move") return [];
-    const { rowId, to, afterRowId, beforeRowId } = op;
-    return [{ rowId, to, afterRowId, beforeRowId }];
-  });
+  const moves = ops.filter((op) => op.type === "move");
   if (moves.length > 0) {
     requests.push(send("POST", "/api/orders/reorder", moves));
   }
@@ -107,6 +103,8 @@ A cell edit, paste, or fill carries `op.cells`. A whole-row update has no `cells
 In pages mode, `data` is the current page, so `to` counts from the first row of the page. In scroll mode, a move needs every row loaded, so `to` counts in the full `data`. The server removes every moved row, then inserts the rows in ascending `to` order. Moves applied one at a time end in the wrong order.
 
 Each move also carries `afterRowId` and `beforeRowId`, the ids of the rows around it after the batch. A server that holds more rows than the grid places the row next to those ids. A move from undo or redo carries `beforeRowId` and `afterRowId` like any other move.
+
+For an API that saves one row per request, `saveByRow(saveRow)` builds the `onSave`. It runs at most 4 row saves at once and keeps the saves of one row in order. It sends each move on its own, so keep the batch request above for moves. See [Save one row per request](/docs/events-state/data-change-events#save-one-row-per-request).
 
 ## Strategy A: roll back on failure [#strategy-a-optimistic-roll-back-on-failure]
 
@@ -128,15 +126,13 @@ async function save(change: DataChange<Order>) {
 }
 ```
 
-The refetch replaces every row. An edit that the user made during the request shows the server value until its own save refetches. To keep such rows, pass `onSave` to `useDataGridServerRows`. The hook refreshes after the saves settle and keeps a row with an open edit or a save in flight.
+The refetch replaces every row. An edit that the user made during the request shows the server value until its own save refetches.
+
+With `useDataGridServerRows`, pass `onSave` and `refreshAfterSave` to the hook, and Strategy B needs no code of its own. The hook fetches again after the saves settle and keeps a row with an open edit or a save in flight. [Save edits](/docs/save-server/save-edits#server-source) lists the policies. If your app holds a controlled `sortState`, `filterState`, or `searchText`, pass them to the hook as `spec` with `onSpecChange`. The refresh sends the current spec, and the refetched rows keep the order of the view.
 
 ## Show the server error on the cell [#the-failure-path]
 
 A server often rejects one field, for example with a 422. Paint that rejection on the cell and keep the row. See [Show errors on cells](/docs/save-server/show-errors-cells).
-
-## Server grids and controlled state [#server-grids]
-
-With `useDataGridServerRows`, pass `onSave` and `refreshAfterSave` to the hook. The hook fetches again after the saves settle, so Strategy B needs no code of its own. [Save edits](/docs/save-server/save-edits#server-source) lists the policies. If your app owns the sort, filter, or search, pass them to the hook as `spec` with `onSpecChange`. The refresh sends the current spec. The refetched rows keep the order of the view.
 
 ## Result
 

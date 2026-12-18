@@ -164,7 +164,7 @@ function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "set
   };
 
   const serverLine = server?.status === "error" ? labels.headerFilterError : server?.status === "loading" && server.options.length === 0 ? labels.headerFilterLoading : null;
-  const status = serverLine ?? (tooMany ? labels.headerFilterTooManySelected(MAX_SET_FILTER_ENTRIES) : (server ? server.capped : loaded.capped) ? labels.headerFilterCapped : labels.headerFilterSelectedCount(checkedVisible, visible.length));
+  const status = serverLine ?? (tooMany ? labels.headerFilterTooManySelected(MAX_SET_FILTER_ENTRIES) : (server ? server.capped : loaded.capped) ? labels.headerFilterCapped(options.length) : labels.headerFilterSelectedCount(checkedVisible, visible.length));
   const selectAllState = visible.length > 0 && checkedVisible === visible.length ? true : checkedVisible > 0 ? "mixed" : false;
 
   return (

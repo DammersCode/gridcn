@@ -111,7 +111,7 @@ These props set the look and the states of the grid. When you compose the parts 
 
 Each render slot must be synchronous and return a node. This includes `renderMarker`, `renderMarkerHeader`, `renderDetail`, and the function form of `emptyState`, `errorState`, and `loadingState`. An async function shows nothing or crashes the grid.
 
-- `renderMarker` receives `MarkerCellRenderCtx`: `rowId`, `viewRowIndex`, `isChecked` (the row is checked), `isCellSelected` (a selection covers a cell of the row), and `reorderHandleProps` in a reorder mode. `isSelectable` is `false` for a row that `isRowSelectable` rejects. `isRowChannelSelected` is a deprecated alias of `isChecked`. Under `checkSubtree`, `isMixed` marks a tree parent that shows mixed.
+- `renderMarker` receives `MarkerCellRenderCtx`, with `rowId`, `row`, `viewRowIndex`, and `dataRowIndex`. `row` is `undefined` for a row that is not loaded yet. `dataRowIndex` is the index in `data`, which a sort or a filter keeps. It also has `isChecked` (the row holds a check), `isCellSelected` (a selection covers a cell of the row), and `reorderHandleProps` in a reorder mode. `isSelectable` is `false` for a row that `isRowSelectable` rejects. `isRowChannelSelected` is a deprecated alias of `isChecked`. Under `checkSubtree`, `isMixed` marks a tree parent that shows mixed.
 - `renderMarkerHeader` receives `MarkerHeaderRenderCtx`: `allSelected` (`"checked"`, `"indeterminate"`, or `"unchecked"`), `ariaLabel` (the name of the select-all control), and `toggleAll()`.
 - `renderHeaderMenu` receives `column`, `index`, and `trigger`, the menu button of the grid. Render `trigger` as the trigger of your menu.
 - `renderHeaderFilter` receives `column` and `index`.

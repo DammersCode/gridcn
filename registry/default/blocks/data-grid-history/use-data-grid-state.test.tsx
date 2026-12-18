@@ -1,5 +1,5 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
@@ -240,6 +240,104 @@ describe("useDataGridState", () => {
       ops: [{ type: "update", rowId: "a", row: next, prev, cells: [{ columnId: "name", value: "Tick", prev: "Alice" }] }],
     });
     expect(h.grid().history.canUndo).toBe(true);
+  });
+});
+
+describe("useDataGridState reset", () => {
+  const reloaded: Row[] = [
+    { id: "a", name: "Ann" },
+    { id: "b", name: "Bea" },
+  ];
+
+  /** One entry on each stack: two edits, then one undo. */
+  function setupWithBothStacks(opts?: UseDataGridStateOptions<Row>) {
+    const h = setup(defaultRows, opts);
+    h.commit(editChange("a", { id: "a", name: "Alicia" }, defaultRows[0]!));
+    h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
+    act(() => h.grid().history.undo());
+    return h;
+  }
+
+  it("replaces the rows and clears both stacks by default", () => {
+    const h = setupWithBothStacks();
+    act(() => h.grid().history.reset(reloaded));
+    expect(h.data()).toEqual([
+      { id: "a", name: "Ann" },
+      { id: "b", name: "Bea" },
+    ]);
+    expect(h.grid().history.historySize).toBe(0);
+    expect(h.grid().history.canUndo).toBe(false);
+    expect(h.grid().history.canRedo).toBe(false);
+  });
+
+  it("keeps both stacks with keepHistory and records no entry of its own", () => {
+    const h = setupWithBothStacks();
+    act(() => h.grid().history.reset(reloaded, { keepHistory: true }));
+    expect(h.data()).toEqual([
+      { id: "a", name: "Ann" },
+      { id: "b", name: "Bea" },
+    ]);
+    expect(h.grid().history.historySize).toBe(1);
+    expect(h.grid().history.canRedo).toBe(true);
+  });
+
+  it("an undo for a row that the reset removed applies nothing and reports rows-gone", () => {
+    const onSkip = vi.fn();
+    const h = setup(defaultRows, { getRowId: (r) => r.id, onSkip });
+    h.commit(editChange("b", { id: "b", name: "Bobby" }, defaultRows[1]!));
+    act(() => h.grid().history.reset([{ id: "a", name: "Ann" }], { keepHistory: true }));
+
+    act(() => h.grid().history.undo());
+
+    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-gone", rowIds: ["b"] });
+    expect(h.data()).toEqual([{ id: "a", name: "Ann" }]);
+    expect(h.grid().history.historySize).toBe(0);
+  });
+
+  it("resets from an effect body without a React warning", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => {
+      const grid = useDataGridState(defaultRows);
+      const { reset } = grid.history;
+      useEffect(() => reset(reloaded), [reset]);
+      return grid;
+    });
+    expect(result.current.data).toEqual(reloaded);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("calls no onDataChange and shows the rows in the grid", () => {
+    const onDataChange = vi.fn();
+    let grid!: ReturnType<typeof useDataGridState<Row>>;
+    let store: StoreApi<DataGridStoreState> | null = null;
+    function Capture() {
+      store = useDataGridRawStore();
+      return null;
+    }
+    function Harness() {
+      grid = useDataGridState(defaultRows, { getRowId: (r) => r.id });
+      return (
+        <DataGrid {...grid} columns={columns} onDataChange={onDataChange}>
+          <Capture />
+        </DataGrid>
+      );
+    }
+    render(<Harness />);
+    act(() => grid.history.reset(reloaded));
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(store!.getState().data).toEqual([
+      { id: "a", name: "Ann" },
+      { id: "b", name: "Bea" },
+    ]);
+  });
+
+  it("keeps one reset identity across renders and calls", () => {
+    const { result, rerender } = renderHook(() => useDataGridState(defaultRows, { getRowId: (r) => r.id }));
+    const first = result.current.history.reset;
+    rerender();
+    act(() => result.current.history.reset(reloaded));
+    expect(result.current.history.reset).toBe(first);
   });
 });
 

@@ -2,7 +2,7 @@
 name: gridcn-upgrade
 description: "gridcn upgrades: update gridcn source installed in this project to a newer upstream release. Use when pulling a newer gridcn version or one upstream fix, or when installed files carry local edits that must survive."
 metadata:
-  gridcn-version: "2.3.1"
+  gridcn-version: "2.3.2"
 ---
 
 gridcn ships no npm package and no semver: `npm update` touches nothing, and a breaking change can
@@ -86,6 +86,8 @@ With Git, use this order:
    user changed before: `git checkout -- components/ui/button.tsx`. `git log -p -- <file>` shows
    edits made after or with the commit that added it.
 4. Merge the upstream change into the other edited files, then run `npx tsc --noEmit`.
+5. Check `git diff -- package.json`. The CLI writes each item's tested range, also over a higher
+   range of the user, such as `^5.1.0` to `^5.0.15`. Restore each lowered range.
 
 - **Unmodified files**: install the item at the pinned SHA from step 1, through the GitHub
   registry path:

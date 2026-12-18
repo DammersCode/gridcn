@@ -21,6 +21,7 @@ export type RegistryItemName =
   | "data-grid-lookup"
   | "data-grid-multi-select"
   | "data-grid-date-time"
+  | "data-grid-labels-de"
   | "data-grid-presence"
   | "data-grid-comments"
   | "data-grid-sort-list"

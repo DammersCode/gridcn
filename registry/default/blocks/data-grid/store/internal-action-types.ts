@@ -1,4 +1,4 @@
-import type { DataChange, SelectionState, ViewCoord } from "../types";
+import type { DataChange, GridEditCancelReason, SelectionState, ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import type { RowHeightsInternalActions } from "./row-heights";
 import type { GateTracker } from "./gate-signal";
@@ -45,6 +45,10 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
    * caller's generation counter guards the race.
    */
   _setEditingError(message: string): void;
+  /** @internal `cancelEditing` with the `reason` its `onEditEnd` reports. */
+  _cancelEditing(reason: GridEditCancelReason): void;
+  /** @internal Records the open editor's draft, which a `row-gone` cancel reports; it writes no store state. */
+  _noteEditDraft(value: unknown): void;
   /**
    * @internal Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch. Cut
    * captures the ids at copy time, so a view change during the clipboard write never shifts the

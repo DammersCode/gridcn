@@ -136,6 +136,33 @@ describe("DataGridFilterValueInput", () => {
     expect(onValueChange).toHaveBeenCalledWith(["Paris", "Rome", "gone"]);
   });
 
+  it.each([
+    { name: "a truncated answer", answer: { values: [{ value: "Paris" }, { value: "Rome" }], truncated: true }, line: "Showing the first 2 values. Type to narrow the list." },
+    { name: "an answer past the 1,000 limit", answer: { values: Array.from({ length: 1001 }, (_, i) => ({ value: `v${i}` })) }, line: "Showing the first 1,000 values. Type to narrow the list." },
+  ])("shows the cut line for $name", async ({ answer, line }) => {
+    const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city" }];
+    render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} fetchFilterValues={async () => answer}>
+        <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isAnyOf" value={[]} onValueChange={vi.fn()} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    // the list renders every option, so 1,000 of them take a while in jsdom
+    expect(await screen.findByText(line, {}, { timeout: 5000 })).toBeTruthy();
+  }, 15_000);
+
+  it("shows no cut line for a whole answer", async () => {
+    const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city" }];
+    render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} fetchFilterValues={async () => ({ values: [{ value: "Paris" }] })}>
+        <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isAnyOf" value={[]} onValueChange={vi.fn()} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findAllByRole("option")).toHaveLength(1);
+    expect(screen.queryByText(/Type to narrow the list/)).toBeNull();
+  });
+
   it("sends a failed provider request to its onError in place of the grid's", async () => {
     const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city" }];
     const gridOnError = vi.fn();

@@ -380,6 +380,13 @@ describe("values and aggregates requests", () => {
     expect(code(() => parseQuery({ columnId: "tag", query: "x".repeat(501) }, { columns, request: "values" }))).toBe("invalid-value");
   });
 
+  it("narrows a values request by filterJoin and searchText as a rows request does", () => {
+    const spec = { filters: [leaf("name", "contains", "a"), leaf("tag", "equals", "b")], filterJoin: "or", searchText: "r" };
+    const plan = parseQuery({ columnId: "tag", query: "", ...spec }, { columns, request: "values" });
+    expect(plan.where).toEqual(rows(spec.filters, {}, spec).where);
+    expect(plan.where.t === "and" ? plan.where.items.map((item) => item.t) : plan.where.t).toEqual(["or", "or"]);
+  });
+
   it("keeps only visible columns that declare a reducer, ignoring the rest alike", () => {
     const withAggregate = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, qty: { type: "number", numeric: "int4", aggregate: "sum" }, hid: { type: "number", numeric: "int4", aggregate: "sum", serverOnly: true } });
     const plan = parseQuery({ spec: {}, columnIds: ["qty", "qty", "hid", "nope", "id"] }, { columns: withAggregate, request: "aggregates" });

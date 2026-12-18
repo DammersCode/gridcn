@@ -33,7 +33,7 @@ import { useColumnWindow } from "./virtualization/use-column-window";
 import { useRowHover } from "./virtualization/use-row-hover";
 import { useGridInteraction, type InteractionLayout } from "./interaction/use-grid-interaction";
 import { useGridClipboard } from "./clipboard/use-grid-clipboard";
-import { useColumnLayout, DataGridCellContext, DataGridRootContext } from "./layout-context";
+import { useColumnLayout, DataGridCellContext, DataGridRootContext, type MarkerCellRenderer } from "./layout-context";
 import { useContentHeight } from "./virtualization/use-content-height";
 import { resolveHeaderHeight, resolveRowHeight } from "./rows/density";
 import { useScrolledEdges } from "./virtualization/use-scrolled-edges";
@@ -505,8 +505,8 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
   const pinnedTopCount = topBandRowCount + errorRowCount;
   const { template } = layout;
   const renderedRowsRef = useRef<RenderedRows | null>(null);
-  const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
-  // the class-name callbacks are stored row-erased at the row-generic boundary
+  // the row callbacks are stored row-erased at the row-generic boundary
+  const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker as MarkerCellRenderer | undefined), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
   const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef, enableCellErrorBoundary);
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const cellErrorScope = enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined;

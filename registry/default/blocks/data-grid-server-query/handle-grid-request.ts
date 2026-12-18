@@ -21,7 +21,7 @@ export type GridRequestErrorContext = { request: Request; error: unknown; status
 
 /** The options of `handleGridRequest`. */
 export type HandleGridRequestOptions = {
-  /** Most body bytes read before `JSON.parse`. Default: the `maxBodyBytes` of `run` (about 8.1 MiB for `selection`, 8 MiB for `save`), else 524288. */
+  /** Most body bytes read before `JSON.parse`. Default: the `maxBodyBytes` of `run` (about 8.4 MiB for `selection`, 8 MiB for `save`), else 524288. */
   maxBodyBytes?: number | undefined;
   /**
    * Called before each answer other than 200, unless the request was aborted: `status` and `code` are the answer's,

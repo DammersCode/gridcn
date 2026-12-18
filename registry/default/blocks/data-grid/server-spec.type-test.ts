@@ -8,6 +8,7 @@ const _specOfToday: ServerSpec = { sorts: [], filters: [], searchText: "" };
 void _specOfToday;
 assertEqual<RowRange, { start: number; end: number }>(true);
 assertEqual<FetchFilterValuesContext["query"], string>(true);
+assertEqual<Pick<FetchFilterValuesContext, "filterJoin" | "searchText" | "searchMode">, { filterJoin: "and" | "or"; searchText: string; searchMode: "highlight" | "filter" }>(true);
 // @ts-expect-error - the value-list context field is `query`
 void ({} as FetchFilterValuesContext).search;
 

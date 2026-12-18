@@ -664,3 +664,43 @@ describe("header checkbox over a window with unloaded rows", () => {
     expect(m.state().selection.rows.length).toBe(9);
   });
 });
+
+describe("header checkbox with isRowSelectable and selectableFilter", () => {
+  const WINDOW = [...PAGE_ONE, ...Array.from({ length: 6 }, () => undefined)] as unknown as Row[];
+  const notBOrE = (row: { id: string }) => row.id !== "b" && row.id !== "e";
+  const RULE = { columnId: "name", operator: "isNoneOf", value: ["B", "E"] };
+
+  it("selects all matching and carries the rule, leaving the refused loaded row unchecked", () => {
+    const m = mount({ data: WINDOW, isRowSelectable: notBOrE, selectableFilter: RULE });
+    act(() => m.state().actions.setAllRowsChecked(true));
+    expect(m.state().allMatching).toBe(true);
+    expect(m.checkedViewRows()).toEqual([0, 2, 3, 4, 5, 6, 7, 8]);
+    expect(readSelectedRows(m.state())).toEqual({ mode: "allMatching", ids: [], excludedIds: ["b"], count: null, spec: NO_SPEC, selectableFilter: RULE });
+  });
+
+  it("checks only the loaded selectable rows without selectableFilter", () => {
+    const m = mount({ data: WINDOW, isRowSelectable: notBOrE });
+    act(() => m.state().actions.setAllRowsChecked(true));
+    expect(m.state().allMatching).toBe(false);
+    expect(m.checkedViewRows()).toEqual([0, 2]);
+  });
+
+  it("leaves a refused row unchecked when it loads later", () => {
+    const m = mount({ data: WINDOW, isRowSelectable: notBOrE, selectableFilter: RULE });
+    act(() => m.state().actions.setAllRowsChecked(true));
+    const loaded = [...PAGE_ONE, ...PAGE_TWO, ...Array.from({ length: 3 }, () => undefined)] as unknown as Row[];
+    m.rerender({ data: loaded, isRowSelectable: notBOrE, selectableFilter: RULE });
+    expect(m.state().allMatching).toBe(true);
+    expect(m.checkedViewRows()).toEqual([0, 2, 3, 5, 6, 7, 8]);
+  });
+
+  it("a changed selectableFilter ends all matching; an equal new literal keeps it", () => {
+    const m = mount({ data: WINDOW, isRowSelectable: notBOrE, selectableFilter: RULE });
+    act(() => m.state().actions.setAllRowsChecked(true));
+    m.rerender({ data: WINDOW, isRowSelectable: notBOrE, selectableFilter: { ...RULE } });
+    expect(m.state().allMatching).toBe(true);
+    m.rerender({ data: WINDOW, isRowSelectable: notBOrE, selectableFilter: { ...RULE, value: ["B"] } });
+    expect(m.state().allMatching).toBe(false);
+    expect(m.checkedViewRows()).toEqual([]);
+  });
+});

@@ -8,6 +8,7 @@ import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
 import { followSpareRow } from "./spare-row-view";
+import { isDataRowSelectable } from "./selectable-rows";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { treeChecksOf } from "./checked-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -103,6 +104,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       return { rows: tree.selection.rows, hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching, treeChecks: tree.treeChecks };
     }
     if (!hiddenCheckedRowsActive(s)) return { rows: visibleOnly(), hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching };
+    const selectableSource = { data, getRowId, isRowSelectable: s.isRowSelectable, dataWrite: s.dataWrite };
     const carried = carryCheckedRows({
       rows,
       hidden: s.hiddenCheckedRowIds,
@@ -116,6 +118,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       sameRecords,
       windowMode: windowModeActive(s),
       allMatching: s.allMatching,
+      isSelectable: s.isRowSelectable && s.selectableFilter && ((dataIndex) => isDataRowSelectable(selectableSource, dataIndex)),
     });
     if (process.env.NODE_ENV !== "production" && carried.lazy) warnHiddenCheckedIgnored("while the grid holds unloaded rows (a lazy source)");
     if (carried.capped && !warnedHiddenCheckedCap) {

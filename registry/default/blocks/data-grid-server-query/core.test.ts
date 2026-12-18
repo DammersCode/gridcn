@@ -378,6 +378,16 @@ describe("createGridQuery", () => {
     expect(calls).toContain("rows:5:6");
   });
 
+  it.each([
+    [1000, undefined],
+    [1001, true],
+  ])("answers %i found values with truncated %s", async (found, truncated) => {
+    const { executor } = fakeExecutor();
+    executor.selectValues = async () => Array.from({ length: found }, (_, i) => ({ value: `v${i}`, count: 1 }));
+    const answer = await createGridQuery({ columns, executor }).filterValues({ columnId: "name", query: "" });
+    expect([answer.values.length, answer.truncated]).toEqual([1000, truncated]);
+  });
+
   it("answers the groups of one level with counts, child counts, and reduced aggregates", async () => {
     const { executor, calls } = fakeExecutor();
     const query = createGridQuery({ columns, executor });

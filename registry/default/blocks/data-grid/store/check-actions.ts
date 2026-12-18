@@ -7,7 +7,7 @@ import { clampIndex } from "./compute";
 import { NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { treeChecksOf, type CheckRule } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
-import { isDataRowSelectable, isViewRowSelectable, withoutNewUnselectable } from "./selectable-rows";
+import { isDataRowSelectable, isViewRowSelectable, withoutLoadedUnselectable, withoutNewUnselectable } from "./selectable-rows";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write-core";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { nextAnnouncement } from "./announcements";
@@ -171,7 +171,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         if (!checked) return void applyTree(s, { selection: { ...selection, rows: CompactSelection.empty() }, ...NO_REMEMBERED_ROWS }, { rowRangeGesture: null });
         return void applyTree(s, checks.headerCheck(s), { rowRangeGesture: null });
       }
-      if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s) && !s.isRowSelectable) {
+      if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s) && (!s.isRowSelectable || s.selectableFilter)) {
         get().actions.selectAllMatching();
         return;
       }
@@ -204,13 +204,13 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         return { ok: true };
       }
       if (s.checkedRowsLifetime !== "across-filters") return { ok: false, reason: "needs-across-filters" };
-      // The all-matching check is one range over rows the grid does not all hold, so it cannot skip the unselectable ones.
-      if (s.isRowSelectable) return { ok: false, reason: "disabled" };
-      const next = { ...s.selection, rows: CompactSelection.fromSingleSelection([0, s.viewIndex.length]) };
+      // Without a server rule, the all-matching range over unloaded rows cannot skip the unselectable ones.
+      if (s.isRowSelectable && !s.selectableFilter) return { ok: false, reason: "disabled" };
+      const next = { ...s.selection, rows: withoutLoadedUnselectable(s, CompactSelection.fromSingleSelection([0, s.viewIndex.length])) };
       set({
         selection: next,
         liveAnnouncement:
-          typeof total === "number"
+          typeof total === "number" && !s.selectableFilter
             ? nextAnnouncement(s.liveAnnouncement, "rowsChecked", total)
             : nextAnnouncement(s.liveAnnouncement, "rowsChecked", s.viewIndex.length, true),
         rowRangeGesture: null,

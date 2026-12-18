@@ -110,7 +110,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
         ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
       }),
     );
-    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, { result: "commit" }))]);
     return;
   }
   ctx.rowIndexCache.rebaseUpdated(s.data, result.data, s.getRowId, [[editing.rowId, result.dataRowIndex]]);
@@ -131,7 +131,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
       })),
     );
     // Queued inside the write, so a throwing onDataChange cannot drop it.
-    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, { result: "commit" }))]);
   });
   afterRenames(env, s, renames);
 }
