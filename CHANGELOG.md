@@ -7,6 +7,10 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Fixed the select triggers of the filter menu, the sort list, and the page size select. They stay 32px high, like the inputs and buttons beside them, with a select primitive whose default size sets another height, such as the 36px of the new-york-v4 style. This covers the column, operator, join, checkbox value, choice value, and direction selects. (#140)
+
 ## 2.3.3 - 2026-12-19
 
 - Added `classNames` to `DataGridFilterMenu` (`columnTrigger`, `operatorTrigger`, `valueInput`, `joinLabel`) and to `DataGridSortList` (`columnTrigger`, `directionTrigger`). The column select is at least 8rem wide in both, and 7rem inside a filter group. In the filter menu it fits the widest column the picker offers, up to 14rem. The operator and direction selects are at least 6rem wide. In the filter menu these widths apply from the `sm` breakpoint (640px); below it they wrap to fit a narrow screen. Pass `classNames`, such as `columnTrigger: "sm:min-w-0"`, to change a width. (#136)

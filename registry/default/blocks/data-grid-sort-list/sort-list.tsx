@@ -392,7 +392,7 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { columnId: value });
         }}
       >
-        <SelectTrigger className={cn("h-8 min-w-32 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80", classNames?.columnTrigger)} aria-label={labels.sort.columnAriaLabel} title={columnText}>
+        <SelectTrigger className={cn("h-8 data-[size=default]:h-8 min-w-32 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80", classNames?.columnTrigger)} aria-label={labels.sort.columnAriaLabel} title={columnText}>
           {/* explicit label lookup: SelectValue only resolves a mounted SelectItem's label, which
               the popup content isn't until first opened — this control's own trigger text must be
               correct on first render (no open required), same rationale as the filter menu's group select. */}
@@ -413,7 +413,7 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { direction: value });
         }}
       >
-        <SelectTrigger className={cn("h-8 min-w-24 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80", classNames?.directionTrigger)} aria-label={labels.sort.directionAriaLabel}>
+        <SelectTrigger className={cn("h-8 data-[size=default]:h-8 min-w-24 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80", classNames?.directionTrigger)} aria-label={labels.sort.directionAriaLabel}>
           {/* explicit label lookup, same rationale as the column select above. */}
           {/* every row reserves the wider direction, so the rows line up */}
           <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">
