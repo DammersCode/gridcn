@@ -116,8 +116,8 @@ const columns = defineColumns<DemoRow>()([
 /**
  * The action-buttons column pattern: an end-pinned `readOnly`, `selectable: false` column that composes shadcn
  * Buttons over store actions (`startEditing` opens the row's Name cell in edit mode,
- * `deleteRows`/`duplicateRows` work on the row by its id). No new core feature — pure
- * `renderCell` composition.
+ * `deleteRows`/`duplicateRows` work on the row by its id). `selectable: false` keeps the
+ * cursor and ranges off the column.
  */
 export default function DataGridActionsDemo(): ReactNode {
   const rows = useMemo(() => generateDemoRows(6), []);

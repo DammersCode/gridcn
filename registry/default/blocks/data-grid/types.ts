@@ -465,7 +465,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
   filterable?: boolean | undefined;
   /** Lets the client quick search, its highlight, and find and replace read this column. A `selectable: false` column is never searched. On a server grid the server's column map decides, as the query layer's `searchable` does. Default true. */
   searchable?: boolean | undefined;
-  /** `false` makes this an action column. A press and the arrow keys never put the cursor on its cells. Ranges, select all, copy, paste, fill, and find leave it out. Its buttons keep their clicks and their Tab stops. Default true. */
+  /** `false` makes this an action column. A press and the arrow keys never put the cursor on its cells. Ranges, select all, copy, paste, fill, and find leave it out. Its buttons keep their clicks and their Tab stops. API writes still reach it. Default true. */
   selectable?: boolean | undefined;
   /** Filter capabilities of this column; each member overrides the same member of the cell type's `filter`. */
   filter?: ColumnFilter | undefined;

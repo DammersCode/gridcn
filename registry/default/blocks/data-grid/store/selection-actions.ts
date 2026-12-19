@@ -1,7 +1,7 @@
 import type { GridSelection, ViewCoord } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { getCellValue } from "../columns/column-helpers";
-import { at } from "../lib/typed";
+import { at, findLastIndex } from "../lib/typed";
 import {
   emptySelection,
   extendTo,
@@ -185,7 +185,7 @@ function selectAllImpl({ set, get, announceChecked }: StoreKit): void {
   const priorStage = last && last.selection === s.selection && last.activeCell === s.activeCell ? last.stage : null;
   const firstCol = s.visibleColumns.findIndex(isColumnSelectable);
   if (firstCol === -1) return;
-  const lastCol = s.visibleColumns.findLastIndex(isColumnSelectable);
+  const lastCol = findLastIndex(s.visibleColumns, isColumnSelectable);
   // an action column counts as empty, so the data region stops at it
   const isEmptyAt = (coord: ViewCoord) => !isColumnSelectable(at(s.visibleColumns, coord.col)) || isEmptyCellAt(s, coord);
   const result = withinColumns(selectAllProgression(s.selection, s.viewIndex.length, s.visibleColumns.length, active, isEmptyAt, priorStage), firstCol, lastCol);

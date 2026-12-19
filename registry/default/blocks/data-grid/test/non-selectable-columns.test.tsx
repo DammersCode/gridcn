@@ -1,13 +1,14 @@
 import { act, render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, GridAction } from "../types";
-import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "../store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { resolveCopyScope, serializeCopyScope } from "../clipboard/copy-scope";
 import { pasteText } from "../clipboard/use-grid-clipboard";
 import { searchedColumnIds } from "../store/view-filters";
+import { textCellType } from "../cell-types/text";
 import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 
 type Row = { id: string; name: string; act: string; city: string; end: string };
@@ -20,14 +21,14 @@ const rows: Row[] = [
   { id: "r2", name: "Cy", act: "open", city: "Lima", end: "x" },
 ];
 
-function mount(cols: ColumnDef<Row, unknown>[] = columns, data: Row[] = rows): StoreApi<DataGridStoreState> {
+function mount(cols: ColumnDef<Row, unknown>[] = columns, data: Row[] = rows, extra: Partial<DataGridSyncProps<Row>> = {}): StoreApi<DataGridStoreState> {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
     api = useDataGridRawStore();
     return null;
   }
   render(
-    <DataGridProvider columns={cols} defaultData={data} getRowId={(r: Row) => r.id}>
+    <DataGridProvider columns={cols} defaultData={data} getRowId={(r: Row) => r.id} {...extra}>
       <Probe />
     </DataGridProvider>,
   );
@@ -100,6 +101,22 @@ describe("a column with selectable: false", () => {
     at(store, 2, 0);
     act(() => pasteText(store.getState(), store.getState().actions, "Dee\tKiel", undefined, store));
     expect(store.getState().data[2]).toEqual({ id: "r2", name: "Dee", act: "open", city: "Kiel", end: "x" });
+  });
+
+  it("a paste over it resolves each pasted column on the column it lands on", () => {
+    const resolveTexts = vi.fn(() => {});
+    const resolving = columns.map((column) => (column.id === "city" ? { ...column, type: "resolving" } : column));
+    const store = mount(resolving, rows, { cellTypes: { text: textCellType, resolving: { ...textCellType, resolveTexts } } });
+    at(store, 0, 0);
+    act(() => pasteText(store.getState(), store.getState().actions, "Dee\tKiel", undefined, store));
+    expect(resolveTexts).toHaveBeenCalledWith(["Kiel"], undefined, expect.anything());
+  });
+
+  it("typing on the spare row in it adds no row", () => {
+    const createRow = vi.fn((): Row => ({ id: "new", name: "", act: "", city: "", end: "" }));
+    const store = mount(columns, rows, { spareRow: true, createRow });
+    act(() => store.getState().actions.startEditingAt({ row: 3, col: 1 }, "x"));
+    expect(createRow).not.toHaveBeenCalled();
   });
 
   it("Delete over a range leaves its cells as they are", () => {

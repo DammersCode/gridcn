@@ -108,7 +108,7 @@ Props of DataGrid, DataGridProvider.
 | `sortLocale` | The language tag for text compares in a client sort, text range filters, and the filter value lists. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortlocale) |
 | `sortMode` | Who sorts: `"client"` sorts `data`, `"server"` only tracks the sort. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortmode) |
 | `sortState` | The sort, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortstate) |
-| `spareRow` | One empty row after the last row. Typing, a paste or a fill into it adds a row through `createRow`. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
+| `spareRow` | One empty row after the last row. A click, typing, a paste or a fill on it adds a row through `createRow`. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `totalRowCount` | Declares that `data` is a window of a larger result of this many rows. `null` means the size is unknown. | [Server rows contract](/docs/contracts/server-rows-contract) |
 | `tree` | The tree feature that `getParentId` and `treeToggleColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `treeToggleColumn` | The column whose cells show the indent and the expand toggle of a tree. | [Tree data](/docs/rows-pages-menus/tree-data) |

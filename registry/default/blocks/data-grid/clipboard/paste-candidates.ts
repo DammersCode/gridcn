@@ -10,6 +10,7 @@ import { exportText } from "../cell-types/display-text";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { dataIndexAt } from "../store/view-rows";
+import { pasteColumns } from "./paste-target-ids";
 import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import { at, fieldOf } from "../lib/typed";
 
@@ -97,8 +98,7 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
   const candidates: BulkCandidate[] = [];
   let pending = 0;
   const rowCount = s.viewIndex.length;
-  // copy leaves action columns out, so the pasted columns land on the selectable columns only
-  const targetCols = s.visibleColumns.flatMap((column, col) => (col >= target.col && column.selectable !== false ? [col] : []));
+  const targetCols = pasteColumns(s, target.col);
 
   for (let r = 0; r < cells.length; r++) {
     const viewRow = target.row + r;

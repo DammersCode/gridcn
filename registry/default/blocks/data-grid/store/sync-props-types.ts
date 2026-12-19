@@ -157,11 +157,11 @@ export type DataGridSyncProps<TData = unknown> = {
   /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste into the spare row adds rows whenever the spare row shows. */
   enablePasteNewRows?: boolean | undefined;
   /**
-   * One empty row after the last row; typing, a paste or a fill into it adds a row through `createRow`. Default `false`.
+   * One empty row after the last row; a click, typing, a paste or a fill on it adds a row through `createRow`. Default `false`.
    * `true` keeps it at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
    * It is not part of `data`: counts, selection, copy, export, find and row actions leave it out.
    * It needs `createRow` and does not show on a read-only, grouped, tree or pivot grid, or while every matching row is checked.
-   * With client pages, only the last page has it. Without a sort or filter, a typed row or a paste into it on a full last page opens the next page.
+   * With client pages, only the last page has it. Without a sort or filter, a click, a typed row or a paste on it on a full last page opens the next page.
    * `useDataGridServerRows` shows it after the last row once that row is loaded. If you fetch the pages yourself, pass it only on the last page.
    */
   spareRow?: boolean | "inline" | undefined;
@@ -272,7 +272,7 @@ export type DataGridSyncProps<TData = unknown> = {
   locale?: string | undefined;
   /**
    * Builds a new row for `insertRowsAt` (`index` is the data index at request time); absent makes `insertRowsAt` a dev-warning no-op (duplicateRows/deleteRows don't need it).
-   * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side. `ctx.source` is `"paste"` for a row that a paste past the last row adds, `"spare"` for a row that typing into the spare row adds, `"fill"` for a row that a fill into the spare row adds, else `"insert"`. A spare-row row is built when the edit starts and dropped when the edit is cancelled, so `createRow` must have no side effects.
+   * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side. `ctx.source` is `"paste"` for a row that a paste past the last row adds, `"spare"` for a row that a click or typing on the spare row adds, `"fill"` for a row that a fill into the spare row adds, else `"insert"`. A typed spare-row row is built when the edit starts and dropped when the edit is cancelled, so `createRow` must have no side effects.
    * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
    * A promise holds the insert until every row settles; a newer insert aborts a pending one (`"superseded"`)
    * and a throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, the row the insert

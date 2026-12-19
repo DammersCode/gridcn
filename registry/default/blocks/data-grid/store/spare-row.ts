@@ -38,7 +38,7 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
   const s = get();
   const column = s.visibleColumns[coord.col];
   const createRow = s.createRow;
-  if (!column || !createRow || !isSpareRow(s, coord.row)) return;
+  if (!column || !createRow || !isColumnSelectable(column) || !isSpareRow(s, coord.row)) return;
   if (Boolean(s.cellTypes[column.type ?? "text"]?.activate) !== (activate !== undefined)) return;
   const held = edits.slot.run;
   const waiting = held && !held.aborted ? pendingStarts.get(held) : undefined;
