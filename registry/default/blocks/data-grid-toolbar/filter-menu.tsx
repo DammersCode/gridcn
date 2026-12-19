@@ -505,7 +505,7 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
           ctx.onJoinChange(parentId, value);
         }}
       >
-        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterGroupJoinAriaLabel(index + 1, path)}>
+        <SelectTrigger className="h-8 w-full data-[size=default]:h-8" aria-label={labels.toolbar.filterGroupJoinAriaLabel(index + 1, path)}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterGroupJoinAriaLabel(index + 1, path)}>
@@ -632,7 +632,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
   );
 }
 
-const SEGMENT_TRIGGER = "h-8 flex-[0_1_auto] max-sm:min-w-0 bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
+const SEGMENT_TRIGGER = "h-8 data-[size=default]:h-8 flex-[0_1_auto] max-sm:min-w-0 bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
 
 type UsedLabels = { columns: readonly string[]; operators: readonly string[] };
 
