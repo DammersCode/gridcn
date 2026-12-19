@@ -6,7 +6,7 @@ type: reference
 aliases: ["2.3 breaking changes", "changed in 2.3"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0`, `## 2.3.2`, or `## Unreleased`. A row tagged "(Unreleased)" changes behavior that 2.3.0 to 2.3.2 had. No prop, hook, or export left the grid.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0`, `## 2.3.2`, or `## 2.3.3`. A row tagged "(2.3.3)" changes behavior that 2.3.0 to 2.3.2 had. No prop, hook, or export left the grid.
 
 ## Types [#types]
 
@@ -32,8 +32,8 @@ TypeScript reports each of these rows. A grid that does not name the type needs 
 | <span id="operators-by-type" />Default filter operators (2.3.2) | Text operators for every type | Number and date: no `contains`, `notContains`, `startsWith`, `endsWith`. Select and checkbox: equality, blank, and (select) set operators | Set `filter.operators` on a column that needs the old list. Saved filters still match. |
 | <span id="move-handle-disabled" />Row drag while `readOnly`, a sort, a filter, groups, a tree, or server groups block a move (2.3.2) | Starts and calls `onRowActionSkipped` | The handle is disabled, and the drag does not start | Expect no `onRowActionSkipped` call from a drag. A key or a call still reports the skip. A touch swipe on the handle scrolls the grid. |
 | <span id="range-follows-rows" />Selected range when other rows change | Collapses onto the active cell | Moves with its rows and loses the rows that leave the view | Expect the range to stay in tests. To drop it, call `clearSelection`. |
-| <span id="spare-row-click-adds" />A click on the spare row (Unreleased) | Puts the cursor on a spare cell. Enter and F2 open an editor. | Adds one empty row through `createRow` and puts the cursor on its first editable cell. Enter, Space, and F2 on the spare row do the same, and on a writable checkbox cell they add the row checked. A click on a checkbox cell adds the row unchecked. Each click of a double-click adds a row. In server mode, each click sends an insert to `onSave`. | Reach the spare row with ArrowDown from the last row in tests. Drop empty rows in `onSave` if your app does not keep them. |
-| <span id="spare-row-placeholder" />`labels.spareRow.placeholder` (Unreleased) | "New row: type or paste" | "Add row" ("Zeile hinzufügen" in the German pack). It also names the "+" button. | Pass the old text in `labels`, or update the tests that pin it. |
+| <span id="spare-row-click-adds" />A click on the spare row (2.3.3) | Puts the cursor on a spare cell. Enter and F2 open an editor. | Adds one empty row through `createRow` and puts the cursor on its first editable cell. Enter, Space, and F2 on the spare row do the same, and on a writable checkbox cell they add the row checked. A click on a checkbox cell adds the row unchecked. Each click of a double-click adds a row. In server mode, each click sends an insert to `onSave`. | Reach the spare row with ArrowDown from the last row in tests. Drop empty rows in `onSave` if your app does not keep them. |
+| <span id="spare-row-placeholder" />`labels.spareRow.placeholder` (2.3.3) | "New row: type or paste" | "Add row" ("Zeile hinzufügen" in the German pack). It also names the "+" button. | Pass the old text in `labels`, or update the tests that pin it. |
 
 ## Related
 
