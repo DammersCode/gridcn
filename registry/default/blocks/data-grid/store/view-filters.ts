@@ -15,7 +15,7 @@ type ViewSearchSource = Pick<DataGridStoreState, "searchMode" | "filterMode" | "
 export const clientSearchNarrows = (s: Pick<DataGridStoreState, "searchMode" | "filterMode" | "searchText">): boolean => s.searchMode === "filter" && s.filterMode !== "server" && s.searchText.trim() !== "";
 
 /** The ids of the columns the quick search reads; the full scan, the rescan after a write and the view filter must agree. */
-export const searchedColumnIds = (columns: readonly { id: string; searchable?: boolean | undefined }[]): string[] => columns.flatMap((column) => (column.searchable === false ? [] : [column.id]));
+export const searchedColumnIds = (columns: readonly { id: string; searchable?: boolean | undefined; selectable?: boolean | undefined }[]): string[] => columns.flatMap((column) => (column.searchable === false || column.selectable === false ? [] : [column.id]));
 
 /** The search that narrows the view: only under `searchMode="filter"` with search text, client filtering, and no pivot. */
 export function viewSearchOf(s: ViewSearchSource): ViewSearch | null {

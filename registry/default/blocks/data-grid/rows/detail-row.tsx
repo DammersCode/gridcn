@@ -22,6 +22,7 @@ import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-cell-meta";
 import { RenderBoundary } from "./render-boundary";
 import { ReactActivity } from "./kept-details";
+import { selectableColumnNear } from "../store/group-positions";
 
 // An outline, so the ring stays put while the panel content scrolls; it also marks the focused inner scroller.
 const FOCUS_RING =
@@ -70,7 +71,7 @@ function handFocusToGrid(storeApi: ReturnType<typeof useDataGridRawStore>, actio
     root.focus({ preventScroll: true });
     return;
   }
-  if (s.activeCell?.row !== viewRow) actions.selectCellAt({ row: viewRow, col: s.activeCell?.col ?? 0 });
+  if (s.activeCell?.row !== viewRow) actions.selectCellAt({ row: viewRow, col: Math.max(0, selectableColumnNear(s.visibleColumns, s.activeCell?.col ?? 0, 0)) });
   apiHandleOf(storeApi).focus();
 }
 
@@ -117,7 +118,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
         return;
       }
       event.preventDefault();
-      if (s.activeCell?.row !== viewRowIndex) actions.selectCellAt({ row: viewRowIndex, col: s.activeCell?.col ?? 0 });
+      if (s.activeCell?.row !== viewRowIndex) actions.selectCellAt({ row: viewRowIndex, col: Math.max(0, selectableColumnNear(s.visibleColumns, s.activeCell?.col ?? 0, 0)) });
       apiHandleOf(storeApi).focus();
       if (action === "toggleDetail") close();
     },

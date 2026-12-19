@@ -92,6 +92,23 @@ function mount() {
   return { ref, run, step };
 }
 
+describe("undo after clicks on the spare row", () => {
+  it("takes one undo step per added row, and n undos restore the data", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 6 }), async (n) => {
+        const t = mount();
+        for (let i = 0; i < n; i++) await t.step(() => getInternalActions(t.ref.store!)._addSpareRow());
+        expect(t.ref.rows.map((r) => r.id)).toEqual(["1", "2", ...Array.from({ length: n }, (_, i) => `s${i}`)]);
+        for (let i = 0; i < n; i++) await t.step(() => t.ref.history!.undo());
+        expect(t.ref.rows).toEqual(startRows);
+        expect(t.ref.history!.canUndo).toBe(false);
+        cleanup();
+      }),
+      { seed: 20261219, numRuns: 12 },
+    );
+  });
+});
+
 describe("undo after column actions and spare-row inserts", () => {
   it("restores the columns and the data", async () => {
     await fc.assert(

@@ -640,7 +640,7 @@ function buildGermanLabels(locale: string): DataGridLabels {
     statusBar: statusBarLabels(fmt),
     views: viewsLabels(fmt),
     findReplace: findReplaceLabels(fmt),
-    spareRow: { placeholder: "Neue Zeile: tippen oder einfügen", rowName: "Neue Zeile" },
+    spareRow: { placeholder: "Zeile hinzufügen", rowName: "Neue Zeile" },
     headerEnd: { addColumn: "Spalte hinzufügen" },
     columnActions: {
       insertBefore: "Spalte davor einfügen",

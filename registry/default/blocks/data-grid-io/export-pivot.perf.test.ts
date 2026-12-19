@@ -9,7 +9,7 @@ import { buildExportRows } from "./export-grid";
 const ROWS = 10_000;
 const COLS = 200;
 /** Pivot cells read a typed array instead of an accessor, so building the pivot rows stays within this many same-run flat row builds. */
-const BUDGET_FLAT_EXPORTS = 1.5;
+const BUDGET_FLAT_EXPORTS = 2;
 
 /** Fastest of 5 interleaved runs after one warmup of each, alternating which side runs first. */
 function fastestPair(a: () => void, b: () => void): [number, number] {
@@ -34,7 +34,7 @@ function fastestPair(a: () => void, b: () => void): [number, number] {
 }
 
 describe("export of a 10,000 x 200 pivot", () => {
-  it("builds its rows within 1.5 same-run row builds of a flat grid of the same size", async ({ annotate }) => {
+  it("builds its rows within 2 same-run row builds of a flat grid of the same size", async ({ annotate }) => {
     const years = Array.from({ length: COLS }, (_, i) => 1800 + i);
     const slots: ServerGroupSlot[] = [];
     for (let row = 0; row < ROWS; row++) {

@@ -13,7 +13,7 @@ export function buildOnce<T>(make: () => T): () => T {
   return () => (built ??= { value: make() }).value;
 }
 
-type WriteSeams = Pick<DataGridInternalActions, "_deleteCellsById" | "_skipRowAction" | "_commitCellEdit" | "_closeCellEdit" | "_commitChange">;
+type WriteSeams = Pick<DataGridInternalActions, "_deleteCellsById" | "_skipRowAction" | "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_addSpareRow">;
 /** The public write actions: the write cluster without its internal seams, plus `commitEditing`. */
 type PublicWriteActions = Omit<DataWriteActions, keyof WriteSeams | "_commitActivation"> & Pick<DataGridActions, "commitEditing" | "commitCellEdit">;
 
@@ -59,6 +59,7 @@ export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdat
       _commitCellEdit: (...args) => writes()._commitCellEdit(...args),
       _closeCellEdit: (...args) => writes()._closeCellEdit(...args),
       _commitChange: (...args) => writes()._commitChange(...args),
+      _addSpareRow: () => writes()._addSpareRow(),
     },
   };
 }

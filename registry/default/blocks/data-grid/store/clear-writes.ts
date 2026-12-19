@@ -11,7 +11,7 @@ export type ClearWrite = { viewRowIndex: number; columnId: string; value: unknow
 export function clearWriteReader(s: DataGridStoreState): (viewRowIndex: number, column: AnyColumnDef | undefined) => ClearWrite | null {
   const values = new Map<string, { value: unknown } | null>();
   return (viewRowIndex, column) => {
-    if (!column) return null;
+    if (!column || column.selectable === false) return null;
     let entry = values.get(column.id);
     if (entry === undefined) {
       const cellType = s.cellTypes[column.type ?? "text"];

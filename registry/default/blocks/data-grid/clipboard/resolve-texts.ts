@@ -2,6 +2,7 @@ import type { DataGridStoreState } from "../store/types";
 import type { ViewCoord } from "../types";
 import { isThenable } from "../store/async-gate";
 import { at } from "../lib/typed";
+import { pasteColumns } from "./paste-target-ids";
 
 /**
  * Calls each touched column's `resolveTexts` once with the column's distinct texts. Returns `undefined`
@@ -10,8 +11,9 @@ import { at } from "../lib/typed";
 export function resolveColumnTexts(s: DataGridStoreState, cells: readonly (readonly string[])[], target: ViewCoord, signal: () => AbortSignal): Promise<void> | undefined {
   const pending: Promise<void>[] = [];
   const width = cells.reduce((max, row) => Math.max(max, row.length), 0);
-  for (let c = 0; c < width && target.col + c < s.visibleColumns.length; c++) {
-    const column = at(s.visibleColumns, target.col + c);
+  const targetCols = pasteColumns(s, target.col);
+  for (let c = 0; c < width && c < targetCols.length; c++) {
+    const column = at(s.visibleColumns, at(targetCols, c));
     const resolveTexts = s.cellTypes[column.type ?? "text"]?.resolveTexts;
     if (!resolveTexts) continue;
     const texts = new Set<string>();

@@ -1,6 +1,6 @@
 /** Text of the spare row (`spareRow`). */
 export type DataGridSpareRowLabels = {
-  /** Muted text in the first editable cell of the spare row. */
+  /** Muted text in the first editable cell of the spare row, and the name of its add button. Default `"Add row"`. */
   placeholder: string;
   /** Accessible name of the spare row. */
   rowName: string;

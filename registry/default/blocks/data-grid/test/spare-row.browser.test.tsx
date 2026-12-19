@@ -59,22 +59,71 @@ describe("the spare row", () => {
     await mount(3);
     const row = spare()!;
     expect(row.getAttribute("aria-label")).toBe("New row");
-    expect(row.textContent).toContain("New row: type or paste");
+    expect(row.textContent).toContain("Add row");
     const last = cellOf(2, 0)!.getBoundingClientRect();
     expect(Math.abs(row.getBoundingClientRect().top - last.bottom)).toBeLessThan(1.5);
   });
 
-  it("a click or tap on its + puts the cursor on the first editable cell, ready to type", async () => {
+  it("five clicks on its + add five empty rows, and the cursor waits in the first editable cell of the last one", async () => {
     const changes = await mount(3, true, true);
-    const marker = spare()!.querySelector<HTMLElement>("[data-grid-marker-cell]")!;
-    await userEvent.click(marker);
-    await vi.waitFor(() => expect(document.activeElement).toBe(spareCell(1)));
-    expect(changes).toHaveLength(0);
+    const plus = () => spare()!.querySelector<HTMLElement>('[data-grid-marker-cell] button[aria-label="Add row"]')!;
+    for (let i = 1; i <= 5; i++) {
+      await userEvent.click(plus());
+      await vi.waitFor(() => expect(changes).toHaveLength(i));
+    }
+    expect(changes.map((change) => change.ops)).toMatchObject(Array.from({ length: 5 }, (_, i) => [{ type: "insert", index: 3 + i, row: { name: "", city: "" } }]));
+    await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(7, 1)));
 
     await userEvent.keyboard("Rome{Enter}");
 
+    await vi.waitFor(() => expect(cellOf(7, 1)!.textContent).toBe("Rome"));
+    expect(dataRows()).toHaveLength(8);
+  });
+
+  it("Enter on its focused + adds a row", async () => {
+    const changes = await mount(3, true, true);
+    spare()!.querySelector<HTMLElement>("[data-grid-marker-cell] button")!.focus();
+    await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(changes).toHaveLength(1));
-    expect(changes[0]!.ops).toMatchObject([{ type: "insert", row: { city: "Rome" } }]);
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 3 }]);
+    expect(document.querySelector("[data-editing]")).toBeNull();
+  });
+
+  it("a click on a cell without markers adds a row, and no spare cell takes the cursor or a ring", async () => {
+    const changes = await mount(3);
+    await userEvent.click(spareCell(1)!);
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    await vi.waitFor(() => expect(cellOf(3, 0)?.hasAttribute("data-active")).toBe(true));
+    for (const cell of spare()!.querySelectorAll<HTMLElement>('[role="gridcell"]')) {
+      expect(cell.hasAttribute("data-active")).toBe(false);
+      expect(getComputedStyle(cell, "::after").boxShadow).toBe("none");
+    }
+    expect(spare()!.querySelector("[data-grid-spare-ring]")).toBeNull();
+  });
+
+  it("paints one ring around the whole active row, and none on its cell", async () => {
+    await mount(3);
+    await userEvent.click(cellOf(2, 0)!);
+    await userEvent.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(spareCell(0)?.hasAttribute("data-active")).toBe(true));
+    const rings = spare()!.querySelectorAll<HTMLElement>("[data-grid-spare-ring]");
+    expect(rings).toHaveLength(1);
+    const ring = rings[0]!.getBoundingClientRect();
+    const row = spare()!.getBoundingClientRect();
+    expect([Math.round(ring.left - row.left), Math.round(ring.width - row.width), Math.round(ring.height - row.height)]).toEqual([0, 0, 0]);
+    expect(getComputedStyle(spareCell(0)!, "::after").boxShadow).toBe("none");
+  });
+
+  it.each([
+    ["at the bottom of a long grid", 1000, 2, false],
+    ["after the last row of a short grid", 3, 1, true],
+  ])("a double click %s adds one row per click that hits it, and the dblclick edits only a row it lands on", async (_name, rows, added, edits) => {
+    const changes = await mount(rows);
+    await userEvent.dblClick(spareCell(1)!);
+    await vi.waitFor(() => expect(changes).toHaveLength(added));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(changes).toHaveLength(added);
+    expect(document.querySelector("[data-editing]") !== null).toBe(edits);
   });
 
   it("renders nothing without spareRow", async () => {
@@ -98,18 +147,15 @@ describe("the spare row", () => {
     await vi.waitFor(() => expect(spareCell(0)?.hasAttribute("data-active")).toBe(true));
   });
 
-  it("goes on in the cell a click chose, so the next typing fills the same new row", async () => {
+  it("a click on it during a spare edit commits the typed row", async () => {
     const changes = await mount(3);
-    await userEvent.click(spareCell(0)!);
-    await userEvent.keyboard("Ada");
+    await userEvent.click(cellOf(2, 0)!);
+    await userEvent.keyboard("{ArrowDown}Ada");
     await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
     await userEvent.click(spareCell(1)!);
-    await vi.waitFor(() => expect(changes).toHaveLength(1));
-    await vi.waitFor(() => expect(cellOf(3, 1)?.hasAttribute("data-active")).toBe(true));
-    await userEvent.keyboard("Rome{Enter}");
-    await vi.waitFor(() => expect(cellOf(3, 1)!.textContent).toBe("Rome"));
-    expect(cellOf(3, 0)!.textContent).toBe("Ada");
-    expect(dataRows()).toHaveLength(4);
+    await vi.waitFor(() => expect(cellOf(3, 0)?.textContent).toBe("Ada"));
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 3, row: { name: "Ada" } }]);
+    expect(document.querySelector("[data-editing]")).toBeNull();
   });
 
   it("Escape leaves no row", async () => {
@@ -123,7 +169,7 @@ describe("the spare row", () => {
     expect(dataRows()).toHaveLength(3);
   });
 
-  it("stays at the bottom of a long grid, and a click and typing there append at the end", async () => {
+  it("stays at the bottom of a long grid, and a click there appends a row at the end and scrolls to it", async () => {
     const changes = await mount(1000);
     const scroller = document.querySelector<HTMLElement>('[role="grid"]')!;
     const row = spare()!;
@@ -132,10 +178,11 @@ describe("the spare row", () => {
     expect(box.bottom).toBeLessThanOrEqual(root.bottom + 1);
     expect(box.top).toBeGreaterThan(root.top);
     await userEvent.click(spareCell(1)!);
-    await vi.waitFor(() => expect(spareCell(1)?.hasAttribute("data-active")).toBe(true));
-    await userEvent.keyboard("Rome{Enter}");
     await vi.waitFor(() => expect(changes).toHaveLength(1));
-    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1000, row: { city: "Rome" } }]);
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1000, row: { name: "", city: "" } }]);
+    await vi.waitFor(() => expect(cellOf(1000, 0)?.hasAttribute("data-active")).toBe(true));
+    await userEvent.keyboard("Rome{Enter}");
+    await vi.waitFor(() => expect(cellOf(1000, 0)!.textContent).toBe("Rome"));
   });
 });
 
@@ -166,16 +213,18 @@ describe("a checkbox on the spare row", () => {
     return changes;
   }
 
-  it("Space checks the box of a new row", async () => {
+  it.each([["Space", " "], ["Enter", "{Enter}"]])("%s on the active spare row adds one empty row", async (_name, key) => {
     const changes = await mountTasks();
-    await userEvent.click(spareCell(1)!);
-    await userEvent.keyboard(" ");
+    await userEvent.click(cellOf(0, 0)!);
+    await userEvent.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(spareCell(0)?.hasAttribute("data-active")).toBe(true));
+    await userEvent.keyboard(key);
     await vi.waitFor(() => expect(changes).toHaveLength(1));
-    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { id: "t1", done: true } }]);
-    expect(dataRows()).toHaveLength(2);
+    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { id: "t1", done: false } }]);
+    expect(document.querySelector("[data-editing]")).toBeNull();
   });
 
-  it("a double tap checks the box of one new row, also when the browser sends a dblclick after it", async () => {
+  it("a double tap that the browser ends with a dblclick adds one row per tap and checks no box", async () => {
     const changes = await mountTasks();
     const cell = spareCell(1)!;
     const box = cell.getBoundingClientRect();
@@ -187,17 +236,10 @@ describe("a checkbox on the spare row", () => {
       cell.dispatchEvent(new MouseEvent("click", { ...at, detail }));
     }
     cell.dispatchEvent(new MouseEvent("dblclick", { ...at, detail: 2 }));
-    await vi.waitFor(() => expect(changes.length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(changes).toHaveLength(2));
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(changes).toHaveLength(1);
-    expect(changes[0]!.ops).toMatchObject([{ type: "insert", row: { id: "t1", done: true } }]);
-  });
-
-  it("a double click checks the box of a new row", async () => {
-    const changes = await mountTasks();
-    await userEvent.dblClick(spareCell(1)!);
-    await vi.waitFor(() => expect(changes).toHaveLength(1));
-    expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { done: true } }]);
+    expect(changes.map((change) => change.ops)).toMatchObject([[{ type: "insert", row: { done: false } }], [{ type: "insert", row: { done: false } }]]);
+    expect(document.querySelector("[data-editing]")).toBeNull();
   });
 });
 
@@ -207,13 +249,16 @@ describe("touch on the spare row", () => {
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + 8, clientY: box.top + 8 + y }));
   };
   const tap = () => {
-    touch(spareCell(0)!, "pointerdown");
+    const cell = spareCell(0)!;
+    const box = cell.getBoundingClientRect();
+    touch(cell, "pointerdown");
     touch(document, "pointerup");
+    cell.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, clientX: box.left + 8, clientY: box.top + 8 }));
   };
   const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  it("a pan that starts on it keeps the cursor where it was", async () => {
-    await mount(1000);
+  it("a pan that starts on it keeps the cursor where it was and adds no row", async () => {
+    const changes = await mount(1000);
     touch(spareCell(0)!, "pointerdown");
     await frames();
     expect(spareCell(0)!.hasAttribute("data-active")).toBe(false);
@@ -221,16 +266,17 @@ describe("touch on the spare row", () => {
     touch(document, "pointercancel", -60);
     await frames();
     expect(spareCell(0)!.hasAttribute("data-active")).toBe(false);
+    expect(changes).toHaveLength(0);
   });
 
-  it("a tap selects it without selection handles, and a double tap edits it", async () => {
-    await mount(3);
+  it("a tap adds a row without selection handles, and starts no edit", async () => {
+    const changes = await mount(3);
     tap();
-    await vi.waitFor(() => expect(spareCell(0)!.hasAttribute("data-active")).toBe(true));
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    await vi.waitFor(() => expect(cellOf(3, 0)!.hasAttribute("data-active")).toBe(true));
     await frames();
     expect(document.querySelectorAll("[data-grid-selection-handle]")).toHaveLength(0);
-    tap();
-    await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
+    expect(document.querySelector("[data-editing]")).toBeNull();
   });
 });
 

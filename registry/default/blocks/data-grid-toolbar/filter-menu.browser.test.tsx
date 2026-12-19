@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridFilterMenu } from "./filter-menu";
+import { DataGridFilterMenu, type DataGridFilterMenuClassNames } from "./filter-menu";
 import DataGridSortingFilteringDemo from "@/registry/default/examples/data-grid-sorting-filtering-demo";
 import "@/app/global.css";
 
@@ -289,5 +289,55 @@ describe("DataGridFilterMenu nested group width", () => {
     const widths = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")].map((el) => el.offsetWidth);
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);
+  });
+});
+
+describe("DataGridFilterMenu trigger widths and class slots", () => {
+  type LetterRow = { id: string; a: string; b: string; c: string };
+  const LONG_HEADER = "A column header that runs to sixty characters for this test.";
+  const letterColumns = (headerA: string): readonly ColumnDef<LetterRow, unknown>[] => [
+    { id: "a", header: headerA, accessorKey: "a" },
+    { id: "b", header: "B", accessorKey: "b" },
+    { id: "c", header: "C", accessorKey: "c" },
+  ];
+
+  async function openOneRow(headerA: string, classNames?: DataGridFilterMenuClassNames) {
+    await page.viewport(1024, 768);
+    await render(
+      <DataGridProvider data={[]} columns={letterColumns(headerA)} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "a", operator: "contains", value: "x" }]}>
+        <DataGridFilterMenu classNames={classNames} />
+      </DataGridProvider>,
+    );
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
+    return document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter column"]')!;
+  }
+  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+  it("keeps the column select at least 8rem wide when every column header is one letter", async () => {
+    const trigger = await openOneRow("A");
+    expect(trigger.offsetWidth).toBeGreaterThanOrEqual(8 * rem());
+  });
+
+  it("caps the column select at 14rem and truncates a 60-character header inside it", async () => {
+    const trigger = await openOneRow(LONG_HEADER);
+    expect(trigger.offsetWidth).toBeLessThanOrEqual(14 * rem());
+    const value = trigger.querySelector<HTMLElement>('[data-slot="select-value"]')!;
+    expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(trigger.getBoundingClientRect().right);
+  });
+
+  it("merges every classNames slot into its element", async () => {
+    const slotSelectors: Record<keyof DataGridFilterMenuClassNames, string> = {
+      columnTrigger: '[aria-label="Filter column"]',
+      operatorTrigger: '[aria-label="Filter operator"]',
+      valueInput: "[data-grid-filter-value]",
+      joinLabel: "[data-grid-filter-connector]",
+    };
+    await openOneRow("A", { columnTrigger: "slot-columnTrigger", operatorTrigger: "slot-operatorTrigger", valueInput: "slot-valueInput", joinLabel: "slot-joinLabel" });
+    const row = document.querySelector("[data-grid-filter-row]")!;
+    const missing = Object.entries(slotSelectors)
+      .filter(([slot, selector]) => !row.querySelector(selector)?.classList.contains(`slot-${slot}`))
+      .map(([slot]) => slot);
+    expect(missing).toEqual([]);
   });
 });

@@ -55,7 +55,7 @@ function createSimulatedApi() {
 /** Scroll loading with a spare row: it shows once the last row of the result is loaded, and its insert goes to `onSave`. */
 export default function DataGridSpreadsheetServerDemo(): ReactNode {
   const api = useMemo(() => createSimulatedApi(), []);
-  const [message, setMessage] = useState("Scroll to the end and type into the last row. Type \"refuse\" to see a refused insert.");
+  const [message, setMessage] = useState("Scroll to the end and click \"Add row\". To see a refused insert, press ArrowDown onto it and type \"refuse\".");
   const server = useDataGridServerRows<Task>({
     mode: "scroll",
     fetchRows: (request) => api.fetchRows(request),

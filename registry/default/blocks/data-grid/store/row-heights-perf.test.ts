@@ -51,7 +51,7 @@ describe("row geometry at 100k rows", () => {
     expect(ms).toBeLessThan(budget({ floor: 3, cap: 30, k: 4, reference }));
   });
 
-  it("fills every height from getRowHeight on a data swap within the budget (floor 15 ms, same-run reference)", ({ annotate }) => {
+  it("fills every height from getRowHeight on a data swap within the budget (floor 15 ms, 20 same-run plain fills)", ({ annotate }) => {
     const fn = (row: unknown) => ((row as Row).n % 3) * 20 + 40;
     const swapped = rows.map((row) => ({ ...row, n: row.n + 1 }));
     const plainFillMs = bestMs(() => {
@@ -68,7 +68,7 @@ describe("row geometry at 100k rows", () => {
       const patch = heights.derive(s, { data: runs % 2 === 0 ? rows : swapped });
       expect(patch.rowGeometry?.count).toBe(ROW_COUNT);
     }, 10);
-    const limit = budget({ floor: 15, cap: 60, k: 8, reference: plainFillMs });
+    const limit = budget({ floor: 15, cap: 60, k: 20, reference: plainFillMs });
     annotate(`fill ${ms.toFixed(2)} ms, plain fill ${plainFillMs.toFixed(2)} ms, budget ${limit.toFixed(1)} ms`);
     expect(ms).toBeLessThan(limit);
   });

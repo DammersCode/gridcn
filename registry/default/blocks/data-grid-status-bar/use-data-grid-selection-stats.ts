@@ -70,6 +70,7 @@ export function useDataGridSelectionStats(): SelectionStats {
           colCount: columns.length,
           valueAt: (viewRow, viewCol) => {
             const column = at(columns, viewCol);
+            if (column.selectable === false) return undefined;
             const pivotCell = pivotCellAt({ viewIndex, groupLayout }, viewRow, column);
             if (pivotCell !== undefined) return pivotCell;
             const row = rowAtViewRow({ viewIndex, data }, viewRow);

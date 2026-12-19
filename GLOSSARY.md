@@ -102,7 +102,7 @@ mirror the change there.
 | chip | The coloured label of a choice in a cell. `ChoiceChip` draws it. | |
 | accessor | The `accessorKey` or `accessorFn` that reads a column's value from a row. | |
 | band | A fixed strip of rows above or below the body, such as pinned rows. A group row never enters a band. | |
-| spare row | The empty row after the last row that `spareRow` shows. Typing, a paste or a fill into it adds a row; it is not part of `data`. | ghost row, phantom row |
+| spare row | The empty row after the last row that `spareRow` shows. A click, typing, a paste or a fill on it adds a row; it is not part of `data`. | ghost row, phantom row |
 | header end track | The track after the last column that `renderHeaderEnd` fills, such as an Add column button. It is not a column. | |
 | column action | A column insert, rename, remove or move that the grid offers through `columnActions` and the app applies to `columns`. | |
 | aggregate row | A pinned row that `aggregateRow` or `serverAggregateRow` declares. The band computes its values and reads them by column id. | totals source |
