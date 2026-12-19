@@ -97,6 +97,8 @@ jobs:
           path: .vitest/blob/*
           include-hidden-files: true
           retention-days: 1
+          # a rerun replaces the failed attempt's report, which the merge job would read too
+          overwrite: true
 
   unit-coverage:
     name: Unit coverage (merged, thresholds)
