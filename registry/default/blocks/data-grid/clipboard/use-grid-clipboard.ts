@@ -114,7 +114,9 @@ function applyParsedPaste(
   }
 
   const height = targetHeight(s);
-  const width = s.selection.current?.range.width ?? 1;
+  const range = s.selection.current?.range;
+  // the selection's action columns take no pasted value
+  const width = range ? Math.max(1, s.visibleColumns.slice(range.x, range.x + range.width).filter((column) => column.selectable !== false).length) : 1;
   const tiled = tileToSelection(cells, height, width, cellCap(s));
   const tileCut = tiled !== cells && tiled.length < height;
   if (tileCut) warnPasteTruncated(tiled.length, height, cellCap(s));

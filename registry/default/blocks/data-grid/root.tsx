@@ -25,6 +25,7 @@ import {
   useDataGridVisibleColumns,
 } from "./store";
 import { viewShapeOf } from "./store/view-shape";
+import { isColumnSelectable } from "./store/group-positions";
 import { useDataPropPending } from "./store/provider";
 import { getElementStore, useElementDimensions, useViewportElement } from "./virtualization/use-scroll-snapshot";
 import { BROWSER_HEIGHT_CAP_PX, exceedsBrowserCap } from "./virtualization/row-geometry";
@@ -717,7 +718,8 @@ export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData
           // Only a Tab onto the root seeds the first cell: a header or marker click keeps its selection, and a cell's bubbled focus never re-seeds.
           // The store holds the cursor, not the render: an api call can set it in the same tick.
           if (event.target === event.currentTarget && !pointerInteractionRef.current && storeApi.getState().activeCell === null && rowCount + spareRowCount > 0) {
-            actions.selectCellAt({ col: 0, row: 0 });
+            const col = storeApi.getState().visibleColumns.findIndex(isColumnSelectable);
+            if (col !== -1) actions.selectCellAt({ col, row: 0 });
           }
           pointerInteractionRef.current = false;
         }}

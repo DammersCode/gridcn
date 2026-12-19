@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, useDataGridActions, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridToolbar, DataGridColumnsMenu } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
-import { DataGridSortList } from "./data-grid-sort-list";
+import { DataGridSortList, type DataGridSortListClassNames } from "./data-grid-sort-list";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
@@ -424,6 +424,46 @@ describe("DataGridSortList i18n labels", () => {
     // "sort.sort" is the button's visible text, not its accessible name (that's "sort.sortAriaLabel",
     // which wins as aria-label) — assert on textContent rather than the accessible-name role query.
     await expect.poll(() => document.querySelector('[aria-label="Sorts"]')?.textContent).toContain("Sortieren");
+  });
+});
+
+describe("DataGridSortList trigger widths and class slots", () => {
+  type LetterRow = { id: string; a: string; b: string; c: string };
+  const letterColumns = defineColumns<LetterRow>()([
+    { id: "a", header: "A", accessorKey: "a" },
+    { id: "b", header: "B", accessorKey: "b" },
+    { id: "c", header: "C", accessorKey: "c" },
+  ] as const);
+  const noRows: LetterRow[] = [];
+
+  it("keeps the column select at least 8rem wide with one-letter headers next to a long direction label", async () => {
+    const longDirection = "Ascending from the smallest value to the largest value";
+    await render(
+      <DataGridProvider data={noRows} columns={letterColumns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "a", direction: "asc" }]} labels={{ sort: { ascending: longDirection, descending: longDirection } }}>
+        <DataGridSortList />
+      </DataGridProvider>,
+    );
+    await page.getByRole("button", { name: "Sorts" }).click();
+    const trigger = page.getByRole("combobox", { name: "Sort column" });
+    await expect.element(trigger).toBeVisible();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    // offsetWidth ignores the popover's open zoom, which scales the box to 95%
+    expect(document.querySelector<HTMLElement>('[data-grid-sort-row] [aria-label="Sort column"]')?.offsetWidth).toBeGreaterThanOrEqual(8 * rem);
+  });
+
+  it("merges every classNames slot into its element", async () => {
+    const slots: Record<keyof DataGridSortListClassNames, { label: string; marker: string }> = { columnTrigger: { label: "Sort column", marker: "outline-dashed" }, directionTrigger: { label: "Sort direction", marker: "outline-dotted" } };
+    await render(
+      <DataGridProvider data={noRows} columns={letterColumns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "a", direction: "asc" }]}>
+        <DataGridSortList classNames={{ columnTrigger: "outline-dashed", directionTrigger: "outline-dotted" }} />
+      </DataGridProvider>,
+    );
+    await page.getByRole("button", { name: "Sorts" }).click();
+    await expect.poll(() => document.querySelectorAll("[data-grid-sort-row]").length).toBe(1);
+    const missing = Object.entries(slots)
+      .filter(([, { label, marker }]) => !document.querySelector(`[data-grid-sort-row] [aria-label="${label}"]`)?.classList.contains(marker))
+      .map(([slot]) => slot);
+    expect(missing).toEqual([]);
   });
 });
 

@@ -11,6 +11,7 @@ import { editEndOf, editCellOf, emitAfterWrites, reconcileAfterWrite, writeThenE
 import type { DataGridStoreState } from "./types";
 import { commitSpareEdit } from "./spare-row";
 import { editsSpareDraft, lastCursorRow } from "./spare-row-view";
+import { stepColumn } from "./group-positions";
 
 type CommitOutcome = boolean | null | Promise<boolean | null>;
 
@@ -71,7 +72,7 @@ function cursorAfterCommit(s: DataGridStoreState, editing: Editing, movement: Mo
   if (stale) return {};
   const nextActiveCell = movement
     ? {
-        col: clampIndex(editing.coord.col + movement.dx, Math.max(0, s.visibleColumns.length - 1)),
+        col: stepColumn(s, editing.coord.row, editing.coord.col, movement.dx),
         row: clampIndex(editing.coord.row + movement.dy, lastCursorRow(s)),
       }
     : editing.coord;

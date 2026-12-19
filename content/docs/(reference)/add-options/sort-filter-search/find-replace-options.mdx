@@ -61,7 +61,7 @@ Runs after the panel builds the plan and before it writes. It gets `({ plan }, {
 
 ### scope [#scope]
 
-`"view"` covers every visible column without `searchable: false`, in the rows of the view. On a client-paged grid, it covers every page. In pages mode of a server grid, it covers the shown page. In scroll mode, it covers the loaded rows. See [Find and replace: Server mode](/docs/sort-filter-search/find-replace#server-mode). `"selection"` covers only the selected cells.
+`"view"` covers every visible column without `searchable: false` or `selectable: false`, in the rows of the view. On a client-paged grid, it covers every page. In pages mode of a server grid, it covers the shown page. In scroll mode, it covers the loaded rows. See [Find and replace: Server mode](/docs/sort-filter-search/find-replace#server-mode). `"selection"` covers only the selected cells.
 
 ### replaceAllLimit [#replacealllimit]
 

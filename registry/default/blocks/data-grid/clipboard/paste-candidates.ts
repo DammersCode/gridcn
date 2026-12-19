@@ -10,6 +10,7 @@ import { exportText } from "../cell-types/display-text";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { dataIndexAt } from "../store/view-rows";
+import { pasteColumns } from "./paste-target-ids";
 import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import { at, fieldOf } from "../lib/typed";
 
@@ -97,7 +98,7 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
   const candidates: BulkCandidate[] = [];
   let pending = 0;
   const rowCount = s.viewIndex.length;
-  const colCount = s.visibleColumns.length;
+  const targetCols = pasteColumns(s, target.col);
 
   for (let r = 0; r < cells.length; r++) {
     const viewRow = target.row + r;
@@ -110,8 +111,8 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
 
     const sourceRow = at(cells, r);
     for (let c = 0; c < sourceRow.length; c++) {
-      const col = target.col + c;
-      if (col >= colCount) break;
+      const col = targetCols[c];
+      if (col === undefined) break;
       const column = s.visibleColumns[col];
       if (!column) continue;
       if (isColumnReadOnly(column, row, s)) continue;

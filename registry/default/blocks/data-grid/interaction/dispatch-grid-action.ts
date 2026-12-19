@@ -14,6 +14,7 @@ import { allRowsSelectedState } from "../store/hooks";
 import { apiHandleOf } from "../store/api";
 import { getInternalActions } from "../store/internal-actions";
 import { fullViewOf, holeRowId } from "../store/compute";
+import { selectableColumnNear } from "../store/group-positions";
 import { reportRowActionSkipped } from "../store/row-action-skip";
 import { COLUMN_WIDTH_STEP, shownColumnWidth } from "../columns/column-step";
 import { columnStepMove } from "../columns/column-groups";
@@ -119,20 +120,31 @@ function stepCheckedRows(d: Dispatch, targetOf: (edge: number) => number): boole
   return true;
 }
 
+/** `target` moved off an action column to the nearest selectable column, searched away from `fromCol` first; null when no column is selectable. */
+function selectableTarget(state: DataGridStoreState, target: ViewCoord, fromCol: number): ViewCoord | null {
+  const col = selectableColumnNear(state.visibleColumns, target.col, fromCol);
+  return col === -1 ? null : col === target.col ? target : { ...target, col };
+}
+
 function jumpAndScroll({ state, actions, scrollCellIntoView }: Dispatch, direction: JumpDirection, opts?: { extend?: boolean | undefined }): void {
   const active = (opts?.extend ? getFocusCell(state) : state.activeCell) ?? ORIGIN;
-  const target = jumpToDataBoundary(state, active, direction);
+  const target = selectableTarget(state, jumpToDataBoundary(state, active, direction), active.col);
+  if (target === null) return;
   if (opts?.extend) actions.extendToAt(target);
   else actions.selectCellAt(target);
   scrollCellIntoView(target);
 }
 
-function selectAndScroll({ actions, scrollCellIntoView }: Dispatch, target: ViewCoord): void {
+function selectAndScroll({ state, actions, scrollCellIntoView }: Dispatch, to: ViewCoord): void {
+  const target = selectableTarget(state, to, (state.activeCell ?? ORIGIN).col);
+  if (target === null) return;
   actions.selectCellAt(target);
   scrollCellIntoView(target);
 }
 
-function extendAndScroll({ actions, storeApi, scrollCellIntoView }: Dispatch, target: ViewCoord): void {
+function extendAndScroll({ state, actions, storeApi, scrollCellIntoView }: Dispatch, to: ViewCoord): void {
+  const target = selectableTarget(state, to, (getFocusCell(state) ?? ORIGIN).col);
+  if (target === null) return;
   actions.extendToAt(target);
   const focus = getFocusCell(storeApi.getState());
   if (focus) scrollCellIntoView(focus);
@@ -298,7 +310,9 @@ const EDITING_HANDLERS: { [A in GridAction]?: Handler<A> } = {
     d.preventDefault();
     const { state } = d;
     if (state.readOnly || !state.activeCell) return;
-    if (hasActivateCell(state, state.activeCell)) getInternalActions(d.storeApi)._activateCellAt(state.activeCell);
+    const spare = isSpareRow(state, state.activeCell.row);
+    if (hasActivateCell(state, state.activeCell) && (!spare || mayWriteSpareCell(state, state.activeCell))) getInternalActions(d.storeApi)._activateCellAt(state.activeCell);
+    else if (spare) getInternalActions(d.storeApi)._addSpareRow();
     else d.actions.startEditingAt(state.activeCell);
   },
   typeToReplace: (d) => {
@@ -516,6 +530,12 @@ function cellTypeAt(state: DataGridStoreState, coord: ViewCoord): CellType | und
   return state.cellTypes[state.visibleColumns[coord.col]?.type ?? "text"];
 }
 
+/** Whether a spare cell may take a value before `createRow` gives its row: a `readOnly` function still decides on that row. */
+function mayWriteSpareCell(state: DataGridStoreState, coord: ViewCoord): boolean {
+  const column = state.visibleColumns[coord.col];
+  return column !== undefined && column.readOnly !== true && (column.setValue !== undefined || column.accessorKey !== undefined);
+}
+
 /** Whether the cell's type declares `activate` — the gesture semantics come from the type, not the name. */
 export function hasActivateCell(state: DataGridStoreState, coord: ViewCoord): boolean {
   return cellTypeAt(state, coord)?.activate != null;
@@ -540,7 +560,7 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
 
   const isEmptyAt = (coord: ViewCoord): boolean => {
     const column = state.visibleColumns[coord.col];
-    if (!column) return true;
+    if (!column || column.selectable === false) return true;
     if (isPivotColumn(column)) return pivotCellAt(state, coord.row, column) === null;
     const dataRowIndex = dataIndexAt(state, coord.row);
     const row = dataRowIndex === undefined ? undefined : state.data[dataRowIndex];

@@ -11,7 +11,7 @@ A `ColumnDef` describes one column. It names the column, says how to read and wr
 | Concern | Fields | Section |
 | --- | --- | --- |
 | Identity and header | `id`, `header`, `headerText`, `headerClassName` | [Fields](#fields) |
-| Value | `accessorKey`, `accessorFn`, `setValue`, `readOnly`, `renderCell`, `cellClassName` | [Read and write a value](#values) |
+| Value | `accessorKey`, `accessorFn`, `setValue`, `readOnly`, `renderCell`, `cellClassName`, `selectable` | [Read and write a value](#values) |
 | Cell type | `type`, `options` | [Fields](#fields) |
 | Validation | `validate`, `validationMode` | [Validation](#validation) |
 | Size | `width`, `minWidth`, `maxWidth`, `flex`, `resizable` | [Width and flex](#width) |
@@ -85,6 +85,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `aggregate` | `AggregateReducer<TData>` | none | Reduces the column over each row group, and the group row shows the result. |
 | `filterable` | `boolean` | `true` | `false` removes the column from the filter column picker and the header filter. |
 | `searchable` | `boolean` | `true` | `false` keeps the column out of the client quick search, its highlight, and find and replace. A server grid follows the server's column map. See [Quick search](/docs/sort-filter-search/quick-search#search). |
+| `selectable` | `boolean` | `true` | `false` makes an action column. The cursor never lands on its cells. Ranges, select all, copy, paste, fill, and find leave it out. See [Put a control in a cell](/docs/editing-cells/display-override#action-column). |
 | `filter` | `ColumnFilter` | from `type` | Sets the filter capabilities of this column. Each member beats the same member of the cell type. See [Sort and filter](#sort-and-filter). |
 | `sortCompare` | `(a, b) => number` | none | Compares two rows for sorting. |
 | `hidden` | `boolean` | none | `true` hides the column when its id first appears. `setColumnHidden` and the columns menu change it later. |

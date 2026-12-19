@@ -2,10 +2,11 @@ import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridRawStore } from "@/registry/default/blocks/data-grid/store";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
 import { spareRowMode, spareRowShown } from "@/registry/default/blocks/data-grid/store/spare-row-view";
+import { getInternalActions } from "@/registry/default/blocks/data-grid/store/internal-actions";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type UseDataGridServerRowsResult, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
 
 type Row = { id: string; name: string };
@@ -16,7 +17,7 @@ const rowAt = (index: number): Row => ({ id: `r${index}`, name: `Person ${index}
 const createRow = () => ({ id: "new", name: "" });
 
 function useStoreProbe(onStore: (store: StoreApi<DataGridStoreState>) => void) {
-  onStore(useDataGridStoreApi() as unknown as StoreApi<DataGridStoreState>);
+  onStore(useDataGridRawStore());
 }
 
 function scrollSetup(source: "counted" | "offset", refuse = false, refreshAfterSave: false | undefined = false) {
@@ -165,6 +166,18 @@ describe("the spare row of a pages source", () => {
     await toPage(3);
     expect(store().getState().data).toHaveLength(TOTAL - 2 * SIZE);
     expect(spareRowShown(store().getState())).toBe(true);
+  });
+
+  it("sends each click on the spare row to onSave as one insert", async () => {
+    const { onSave, table, toPage, server, store } = pagesSetup(TOTAL);
+    await toPage(3);
+    for (const n of [1, 2]) {
+      await waitFor(() => expect([server().loading, spareRowShown(store().getState())]).toEqual([false, true]));
+      act(() => getInternalActions(store())._addSpareRow());
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(n));
+    }
+    expect(onSave.mock.calls.map(([change]) => change.ops)).toMatchObject([[{ type: "insert", rowId: "new0", row: { id: "new0", name: "" } }], [{ type: "insert", rowId: "new1", row: { id: "new1", name: "" } }]]);
+    expect(table.slice(-2).map((row) => row.id)).toEqual(["new0", "new1"]);
   });
 
   it("saves a paste on a full last page once and keeps the cursor and the range inside the page", async () => {

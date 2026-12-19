@@ -643,3 +643,9 @@ export function pivotOffPins(actions: PivotActions, spec: PivotSpec | undefined)
   // @ts-expect-error -- a possibly undefined spec matches neither overload; turn the pivot off with { columnIds: [] }
   actions.setPivot(spec);
 }
+
+const actionColumn: ColumnDef<Row, unknown> = { id: "actions", header: "Actions", accessorFn: () => "", selectable: false };
+void actionColumn;
+// @ts-expect-error - selectable is one flag per column, not a per-cell predicate
+const badSelectable: ColumnDef<Row, unknown> = { id: "x", accessorKey: "name", selectable: () => false };
+void badSelectable;

@@ -55,6 +55,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
    * cleared cells. Not part of the public hook surface.
    */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
+  /** @internal A press on the spare row: adds one row after the last row through `createRow` (source `"spare"`), the cursor on its first editable cell. */
+  _addSpareRow(): void;
   /** @internal Reports a refused key or menu row action through `onRowActionSkipped`. */
   _skipRowAction(action: RowActionName, reason: RowActionSkipReason): void;
   /** @internal Lets `announceResults` speak; view changes made before the provider's mount effects stay quiet. */

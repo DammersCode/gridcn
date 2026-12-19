@@ -221,7 +221,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
       const colIndex = strip.x + col;
       const column = s.visibleColumns[colIndex];
       if (!column) continue;
-      if (isColumnReadOnly(column, dataRow, s)) continue;
+      if (column.selectable === false || isColumnReadOnly(column, dataRow, s)) continue;
 
       const cellType = s.cellTypes[column.type ?? "text"];
       if (!cellType) continue;

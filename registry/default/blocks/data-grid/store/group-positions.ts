@@ -22,11 +22,22 @@ export function groupLabelSpan(columns: readonly Pick<AnyColumnDef, "aggregate">
   return Math.max(1, firstAggregate === -1 ? columns.length : firstAggregate);
 }
 
-type StepState = { viewIndex: ArrayLike<number>; visibleColumns: readonly Pick<AnyColumnDef, "aggregate">[] };
+type StepState = { viewIndex: ArrayLike<number>; visibleColumns: readonly Pick<AnyColumnDef, "aggregate" | "selectable">[] };
 
 /** The label span of the group row at `viewRow`; 0 for any other row. */
 function labelSpanAt(s: StepState, viewRow: number): number {
   return groupIndexAt(s.viewIndex, viewRow) === undefined ? 0 : Math.min(groupLabelSpan(s.visibleColumns), s.visibleColumns.length);
+}
+
+/** Whether the cursor, ranges, and cell writes may reach the column: `selectable` is not `false`. */
+export const isColumnSelectable = (column: Pick<AnyColumnDef, "selectable">): boolean => column.selectable !== false;
+
+/** The selectable column nearest `target`, searched away from `from` first, then back toward it; -1 when no column is selectable. */
+export function selectableColumnNear(columns: readonly Pick<AnyColumnDef, "selectable">[], target: number, from: number): number {
+  const dir = target < from ? -1 : 1;
+  for (let col = target; col >= 0 && col < columns.length; col += dir) if (isColumnSelectable(itemAt(columns, col))) return col;
+  for (let col = target - dir; col >= 0 && col < columns.length; col -= dir) if (isColumnSelectable(itemAt(columns, col))) return col;
+  return -1;
 }
 
 /** The column a horizontal step of `dx` from `col` lands on: the label of a group row is one stop over the columns `[0, span)`. */
@@ -34,15 +45,25 @@ export function stepColumn(s: StepState, viewRow: number, col: number, dx: numbe
   const maxCol = Math.max(0, s.visibleColumns.length - 1);
   const next = Math.max(0, Math.min(maxCol, col + dx));
   const span = dx === 0 ? 0 : labelSpanAt(s, viewRow);
-  if (col < span) return dx > 0 && span <= maxCol ? span : col;
-  return next < span ? 0 : next;
+  if (col < span) return dx > 0 && span <= maxCol ? skipUnselectable(s, span, col) : col;
+  return next < span ? 0 : skipUnselectable(s, next, col);
+}
+
+/** `next`, or past it the next selectable column away from `col`; `col` when none is left that way. */
+function skipUnselectable(s: StepState, next: number, col: number): number {
+  if (next === col || isColumnSelectable(itemAt(s.visibleColumns, next))) return next;
+  const dir = next < col ? -1 : 1;
+  for (let c = next + dir; c >= 0 && c < s.visibleColumns.length; c += dir) if (isColumnSelectable(itemAt(s.visibleColumns, c))) return c;
+  return col;
 }
 
 /** {@link stepColumn} for a range edge: a step that stays inside the label reaches the label's far end, so a range edge always moves. */
 export function stepRangeEdge(s: StepState, viewRow: number, col: number, dx: number): number {
   const step = stepColumn(s, viewRow, col, dx);
   if (step !== col || dx === 0) return step;
-  return dx < 0 ? 0 : Math.max(0, s.visibleColumns.length - 1);
+  const edge = dx < 0 ? 0 : Math.max(0, s.visibleColumns.length - 1);
+  const selectable = selectableColumnNear(s.visibleColumns, edge, col);
+  return selectable === -1 ? col : selectable;
 }
 
 /** Per view row: the group index of its parent (-1 at the top level) and its position among the parent's children. */

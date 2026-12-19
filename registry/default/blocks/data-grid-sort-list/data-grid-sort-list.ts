@@ -1,3 +1,3 @@
 /** Public entry point — the only module consumers/docs import from. */
 
-export { DataGridSortList, type DataGridSortListProps } from "./sort-list";
+export { DataGridSortList, type DataGridSortListClassNames, type DataGridSortListProps } from "./sort-list";

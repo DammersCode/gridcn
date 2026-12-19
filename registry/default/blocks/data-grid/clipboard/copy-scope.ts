@@ -47,6 +47,7 @@ function serializeRowSlice(s: DataGridStoreState, viewRow: number, colStart: num
   const cells: string[] = [];
   for (let col = colStart; col < colStart + colCount; col++) {
     const column = s.visibleColumns[col];
+    if (column?.selectable === false) continue;
     const pivotText = row === undefined ? pivotCellText(s, viewRow, column, "export") : undefined;
     if (pivotText !== undefined) {
       cells.push(pivotText);
@@ -149,20 +150,16 @@ export function serializeCopyScope(s: DataGridStoreState, scope: CopyScope): str
     return serializeRect(s, { ...scope.rect, height: Math.min(scope.rect.height, maxRows) });
   }
   if (scope.kind === "rows") {
-    return serializeDisjointRows(
-      s,
-      scope.rows,
-      Array.from({ length: s.visibleColumns.length }, (_, i) => i),
-    );
+    return serializeDisjointRows(s, scope.rows, scopeColumns(s, scope));
   }
-  return serializeDisjointRows(s, allViewRows(s), scope.columns);
+  return serializeDisjointRows(s, allViewRows(s), scopeColumns(s, scope));
 }
 
 const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
 
-/** The view column indices a copy of `scope` covers. */
+/** The view column indices a copy of `scope` covers; action columns (`selectable: false`) are left out. */
 export const scopeColumns = (s: DataGridStoreState, scope: CopyScope): readonly number[] =>
-  scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
+  (scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns).filter((col) => s.visibleColumns[col]?.selectable !== false);
 
 /**
  * The row and column ids {@link serializeCopyScope} serializes for `scope`, truncation included:

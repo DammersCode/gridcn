@@ -44,7 +44,7 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
     </Button>
   ) : null;
 
-/** A table editor: type into the last row to add a row, use "+" or the header menu to add, rename, delete and move columns, and undo each step with Ctrl+Z. */
+/** A table editor: click or type into the last row to add a row, use "+" or the header menu to add, rename, delete and move columns, and undo each step with Ctrl+Z. */
 export default function DataGridSpreadsheetDemo(): ReactNode {
   const [sheetColumns, setSheetColumns] = useState(initialColumns);
   const [lastAction, setLastAction] = useState("none yet");

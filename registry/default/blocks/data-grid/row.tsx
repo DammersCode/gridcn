@@ -195,7 +195,7 @@ export const DataGridRow = memo(function DataGridRow({
             editingError={isEditing ? cellState.editingError : null}
             editingRejectionCount={isEditing ? cellState.editingRejectionCount : 0}
             isSearchMatch={cellState.searchMatchCols?.has(index) ?? false}
-            isSelected={isActive || colRangesContain(cellState.selectedColRanges, index)}
+            isSelected={column.selectable !== false && (isActive || colRangesContain(cellState.selectedColRanges, index))}
             isSkeleton={isSkeleton}
             isFlashing={cellState.flashingCols?.has(index) ?? false}
             cellError={cellState.errorCols?.get(index) ?? null}
