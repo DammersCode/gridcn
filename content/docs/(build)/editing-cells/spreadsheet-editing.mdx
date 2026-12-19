@@ -12,7 +12,7 @@ Three opt-in props let the user own the rows and the columns. `spareRow` adds an
 
 ## Spare row [#spare-row]
 
-The spare row is not part of `data`. Typing into it, a paste on it, or a fill into it adds a row through `createRow`. This grid shows a spare row:
+The spare row is not part of `data`. A click on it adds an empty row through `createRow`. Typing into it, a paste on it, or a fill into it adds a filled row. This grid shows a spare row:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -38,10 +38,8 @@ export function Sheet({ rows }: { rows: Row[] }) {
 ```
 
 - With `spareRow`, the row stays at the bottom of the viewport while the last row is out of view. With `spareRow="inline"`, it shows only after the last row.
-- The row marker shows "+". A click or tap on it puts the cursor on the first editable cell. Without `rowMarkers`, the "+" shows before the placeholder. The first editable cell shows `labels.spareRow.placeholder`.
+- A click or tap on the spare row, or Enter, Space, or F2 on it, adds one empty row with `ctx.source: "spare"`. The cursor goes to its first editable cell. One undo step removes it. On a writable checkbox cell, the keys add the row checked. The row marker shows a "+" button, and the first editable cell shows `labels.spareRow.placeholder`.
 - A key that starts an edit calls `createRow(data.length, ctx)` with `ctx.source: "spare"`. The commit adds the row and its value as one change, so one undo step removes it. An empty or unchanged value, or Escape, adds no row. While an async `createRow` runs, the grid keeps the typed text and Enter does nothing. If the cursor leaves the cell, the grid aborts `ctx.signal`.
-- Space or a double-click on a checkbox cell creates the row with the box checked.
-- On a touch screen, a tap selects a spare cell, a double-tap edits it, and a pan scrolls.
 - A paste adds every row it needs, with `ctx.source: "paste"`. Once the last row is in view, a fill drag into the spare row adds one row, with `ctx.source: "fill"`.
 - Arrow Down on the last row, or the Enter that commits an edit there, moves the cursor to the spare row.
 - A row made from the spare row stays at the end under a sort, a filter, or a search. The next sort or filter change moves it. With client pages, the grid sorts and filters the new row at once, so a filter can hide it.

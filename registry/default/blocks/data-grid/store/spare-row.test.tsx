@@ -233,6 +233,17 @@ describe("the spare row", () => {
       expect(s.editing).toMatchObject({ rowId: "late", initialText: "ab" });
     });
 
+    it("adds no extra row on a click, and keeps the typed text", async () => {
+      const g = mountPending();
+      g.type("a");
+      act(() => g.internal()._addSpareRow());
+      expect(g.createRow).toHaveBeenCalledTimes(1);
+      expect(g.signals[0]!.aborted).toBe(false);
+      await act(async () => g.answers[0]!(late));
+      expect(g.store.getState().data).toHaveLength(3);
+      expect(g.store.getState().editing).toMatchObject({ rowId: "late", initialText: "a" });
+    });
+
     it("drops the start when the user edits another cell meanwhile", async () => {
       const g = mountPending();
       g.type("a");
@@ -287,6 +298,86 @@ describe("the spare row", () => {
     await act(async () => actions().startEditingAt({ row: 3, col: 0 }, "d"));
     expect(store.getState().editing).toBeNull();
     expect(store.getState().spareDraft).toBeNull();
+  });
+});
+
+describe("a click on the spare row", () => {
+  const add = (g: ReturnType<typeof mount>) => act(() => g.internal()._addSpareRow());
+  const empty = (id: string, index: number) => [{ type: "insert", rowId: id, row: { id, name: "", n: 0 }, index }];
+
+  it("adds one empty row per click through createRow with source spare, each as one insert", () => {
+    const g = mount();
+    for (let i = 0; i < 5; i++) add(g);
+    expect(g.store.getState().data).toHaveLength(8);
+    expect(g.createRow.mock.calls.map(([index]) => index)).toEqual([3, 4, 5, 6, 7]);
+    for (const [, ctx] of g.createRow.mock.calls) expect(ctx).toMatchObject({ source: "spare", position: "below", parentId: null });
+    expect(g.changes.map((change) => change.ops)).toEqual([empty("new0", 3), empty("new1", 4), empty("new2", 5), empty("new3", 6), empty("new4", 7)]);
+  });
+
+  it("puts the cursor on the first editable, selectable cell of the new row", () => {
+    const g = mount({
+      columns: [
+        { id: "act", header: "Act", accessorKey: "name", selectable: false },
+        { id: "name", header: "Name", accessorKey: "name", readOnly: true },
+        { id: "n", header: "N", accessorKey: "n", type: "number" },
+      ],
+    });
+    add(g);
+    expect(g.store.getState().activeCell).toEqual({ row: 3, col: 2 });
+    expect(g.store.getState().selection.current?.cell).toEqual({ row: 3, col: 2 });
+  });
+
+  it("turns a full last page and puts the cursor on the new row", () => {
+    const onPageChange = vi.fn();
+    const g = mount({ defaultPageSize: 3, onPageChange });
+    add(g);
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2);
+    expect(g.names()).toEqual([""]);
+    expect(g.store.getState()).toMatchObject({ page: 2, activeCell: { row: 0, col: 0 } });
+  });
+
+  it("keeps the new row last under a sort until the next sort", () => {
+    const g = mount({ defaultSortState: [{ columnId: "name", direction: "asc" }] });
+    add(g);
+    expect(g.names()).toEqual(["a", "b", "c", ""]);
+    expect(g.store.getState().activeCell).toEqual({ row: 3, col: 0 });
+  });
+
+  it("adds five rows for five fast clicks with an async createRow", async () => {
+    const answers: ((row: Row) => void)[] = [];
+    const g = mount({ createRow: () => new Promise<Row>((resolve) => answers.push(resolve)) });
+    for (let i = 0; i < 5; i++) add(g);
+    expect(answers).toHaveLength(5);
+    expect(g.store.getState().data).toHaveLength(3);
+    await act(async () => answers.forEach((answer, i) => answer({ id: `late${i}`, name: "", n: 0 })));
+    expect(g.store.getState().data.slice(3)).toEqual([0, 1, 2, 3, 4].map((i) => ({ id: `late${i}`, name: "", n: 0 })));
+    expect(g.changes).toHaveLength(5);
+  });
+
+  it.each([
+    ["throws", () => {
+      throw new Error("no");
+    }],
+    ["rejects", () => Promise.reject(new Error("no"))],
+  ])("adds nothing and reports when createRow %s", async (_name, createRow) => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const g = mount({ createRow });
+    await act(async () => g.internal()._addSpareRow());
+    vi.unstubAllGlobals();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(g.store.getState().data).toHaveLength(3);
+    expect(g.changes).toHaveLength(0);
+  });
+
+  it("adds nothing on a read-only grid or while an edit is open", () => {
+    const readOnly = mount({ readOnly: true });
+    add(readOnly);
+    const editing = mount();
+    act(() => editing.actions().startEditingAt({ row: 0, col: 0 }, "x"));
+    add(editing);
+    expect([readOnly.createRow, editing.createRow].map((fn) => fn.mock.calls.length)).toEqual([0, 0]);
+    expect([readOnly.changes, editing.changes]).toEqual([[], []]);
   });
 });
 
@@ -423,6 +514,16 @@ describe("a checkbox on the spare row", () => {
     expect(store.getState().activeCell).toEqual({ row: 1, col: 1 });
     expect(store.getState().spareDraft).toBeNull();
     expect(store.getState().editing).toBeNull();
+  });
+
+  it("Space on a read-only checkbox adds one empty row, unchecked", () => {
+    const columns = taskColumns.map((column) => (column.id === "done" ? { ...column, readOnly: true } : column));
+    const { store, createRow, changes } = mountTasks({ columns });
+    act(() => store.getState().actions.selectCellAt({ row: 1, col: 1 }));
+    press(store, "edit");
+    expect(createRow).toHaveBeenCalledTimes(1);
+    expect(changes[0]!.ops).toEqual([{ type: "insert", rowId: "t-new", row: { id: "t-new", title: "", done: false }, index: 1 }]);
+    expect(store.getState().activeCell).toEqual({ row: 1, col: 0 });
   });
 
   describe("while the edit of another spare cell shows an error", () => {

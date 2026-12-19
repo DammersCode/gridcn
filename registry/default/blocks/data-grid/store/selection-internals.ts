@@ -1,7 +1,7 @@
 import { CompactSelection } from "../selection/compact-selection";
 import { emptySelection, extendSelection, isSelectionEmpty, type ExtendDirection } from "../selection";
 import { clampIndex, selectCellOf } from "./compute";
-import { stepColumn, stepRangeEdge } from "./group-positions";
+import { selectableColumnNear, stepColumn, stepRangeEdge } from "./group-positions";
 import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { rowGestureAt } from "./row-gestures";
 import type { StoreKit } from "./store-kit";
@@ -29,7 +29,10 @@ function moveActiveCell({ set, get }: StoreKit, d: Parameters<DataGridInternalAc
     });
     return;
   }
-  const next = { col: stepColumn(s, active.row, active.col, d.dx), row: clampIndex(active.row + d.dy, lastCursorRow(s)) };
+  const stepped = stepColumn(s, active.row, active.col, d.dx);
+  const col = s.visibleColumns.length === 0 ? stepped : selectableColumnNear(s.visibleColumns, stepped, active.col);
+  if (col === -1) return;
+  const next = { col, row: clampIndex(active.row + d.dy, lastCursorRow(s)) };
   if (opts?.retain) set({ activeCell: next, lastHighlightedRow: next.row, lastHighlightedCol: next.col });
   else set({ activeCell: next, selection: selectCellOf(s, next), lastHighlightedRow: next.row, lastHighlightedCol: next.col });
 }

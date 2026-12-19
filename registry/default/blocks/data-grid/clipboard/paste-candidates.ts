@@ -97,7 +97,8 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
   const candidates: BulkCandidate[] = [];
   let pending = 0;
   const rowCount = s.viewIndex.length;
-  const colCount = s.visibleColumns.length;
+  // copy leaves action columns out, so the pasted columns land on the selectable columns only
+  const targetCols = s.visibleColumns.flatMap((column, col) => (col >= target.col && column.selectable !== false ? [col] : []));
 
   for (let r = 0; r < cells.length; r++) {
     const viewRow = target.row + r;
@@ -110,8 +111,8 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
 
     const sourceRow = at(cells, r);
     for (let c = 0; c < sourceRow.length; c++) {
-      const col = target.col + c;
-      if (col >= colCount) break;
+      const col = targetCols[c];
+      if (col === undefined) break;
       const column = s.visibleColumns[col];
       if (!column) continue;
       if (isColumnReadOnly(column, row, s)) continue;

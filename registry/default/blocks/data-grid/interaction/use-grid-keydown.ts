@@ -20,6 +20,7 @@ import { callOnce, reportOnce } from "../store/write-ack";
 import { isThenable } from "../store/async-gate";
 import { getCellValue } from "../columns/column-helpers";
 import { createWarnOnce } from "../is-dev";
+import { closestGridRoot } from "./closest-grid-root";
 import { getInternalActions } from "../store/internal-actions";
 import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
 
@@ -31,6 +32,15 @@ function leavesGridOnTab(action: keyof Keymap, key: string, state: DataGridStore
   const dx = action === "moveRight" || action === "moveRightKeepSelection" ? 1 : action === "moveLeft" || action === "moveLeftKeepSelection" ? -1 : 0;
   const { col, row } = state.activeCell;
   return dx !== 0 && stepColumn(state, row, col, dx) === col;
+}
+
+/** The active cell, when `cell` sits in an action column (`selectable: false`): Escape from its control returns there, as the cell itself never takes the cursor. */
+function actionCellHome(state: DataGridStoreState, cell: HTMLElement | null | undefined): HTMLElement | null {
+  const columnId = cell?.dataset["columnId"];
+  if (!cell || state.visibleColumns.find((column) => column.id === columnId)?.selectable !== false) return null;
+  const root = closestGridRoot(cell);
+  // a detail row can hold a nested grid with its own active cell
+  return Array.from(root?.querySelectorAll<HTMLElement>('[role="gridcell"][data-active]') ?? []).find((active) => closestGridRoot(active) === root) ?? null;
 }
 
 /** Focuses the first of `candidates` that takes the focus, with no scroll; false when none does. */
@@ -182,7 +192,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
 
       if (escapeToCell) {
         event.preventDefault();
-        cell?.focus({ preventScroll: true });
+        (actionCellHome(state, cell) ?? cell)?.focus({ preventScroll: true });
         return;
       }
       if (focusFirst(tabTargets.length > 0 ? tabTargets : enterTargets)) {

@@ -62,6 +62,16 @@ export type DataGridSortListProps = {
   allColumns?: boolean | undefined;
   /** Overrides the strings of the sort list. A key set to `undefined` keeps its default. */
   labels?: DeepPartialLabels<DataGridSortLabels> | undefined;
+  /** Classes merged into the parts of every sort row. */
+  classNames?: DataGridSortListClassNames | undefined;
+};
+
+/** Class slots of {@link DataGridSortList}, merged with `cn` after the built-in classes. */
+export type DataGridSortListClassNames = {
+  /** The column select trigger of a row. */
+  columnTrigger?: string | undefined;
+  /** The direction select trigger of a row. */
+  directionTrigger?: string | undefined;
 };
 
 /** Drag payload of a sort row. */
@@ -98,7 +108,7 @@ function keyRows(previous: readonly KeyedRow[], columnIds: readonly string[]): r
  * reorder round-trips through `setSortState` in the new order.
  */
 export function DataGridSortList(props: DataGridSortListProps): ReactNode {
-  const { className, allColumns = false, labels: localLabels } = props;
+  const { className, allColumns = false, labels: localLabels, classNames } = props;
   const actions = useDataGridActions();
   const sorts = useDataGridSortState();
   const visibleColumns = useDataGridVisibleColumns();
@@ -284,6 +294,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
                           total={sorts.length}
                           availableColumns={availableColumns}
                           labels={labels}
+                          classNames={classNames}
                           sortable={sortable}
                           dropEdge={dropEdgeAt(index, slot)}
                           onUpdate={updateSort}
@@ -326,6 +337,7 @@ type SortRowProps = {
   total: number;
   availableColumns: { id: string; header: string | ReactNode; headerText?: string | undefined }[];
   labels: DataGridLabels;
+  classNames: DataGridSortListClassNames | undefined;
   sortable: SortableRow;
   dropEdge: DropEdge | undefined;
   onUpdate: (index: number, next: Partial<SortSpec>) => void;
@@ -336,7 +348,7 @@ type SortRowProps = {
 
 /** One sort row: `sortable` wires pointer-drag reorder via `@dnd-kit/react`; the drag handle's `onKeyDown` implements the ArrowUp/ArrowDown fallback, which always takes precedence over dnd-kit's own keyboard sensor (checked first, `stopPropagation`'d). */
 function SortRow(props: SortRowProps): ReactNode {
-  const { sort, index, total, availableColumns, labels, sortable, dropEdge, onUpdate, onRemove, onArrowReorder, gripRef } = props;
+  const { sort, index, total, availableColumns, labels, classNames, sortable, dropEdge, onUpdate, onRemove, onArrowReorder, gripRef } = props;
   const { ref, handleRef, isDragSource } = sortable;
   const sorted = availableColumns.find((c) => c.id === sort.columnId);
   const columnText = sorted ? columnLabelText(sorted) : sort.columnId;
@@ -380,7 +392,7 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { columnId: value });
         }}
       >
-        <SelectTrigger className="h-8 min-w-0 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.columnAriaLabel} title={columnText}>
+        <SelectTrigger className={cn("h-8 min-w-32 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80", classNames?.columnTrigger)} aria-label={labels.sort.columnAriaLabel} title={columnText}>
           {/* explicit label lookup: SelectValue only resolves a mounted SelectItem's label, which
               the popup content isn't until first opened — this control's own trigger text must be
               correct on first render (no open required), same rationale as the filter menu's group select. */}
@@ -401,7 +413,7 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { direction: value });
         }}
       >
-        <SelectTrigger className="h-8 min-w-0 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>
+        <SelectTrigger className={cn("h-8 min-w-24 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80", classNames?.directionTrigger)} aria-label={labels.sort.directionAriaLabel}>
           {/* explicit label lookup, same rationale as the column select above. */}
           {/* every row reserves the wider direction, so the rows line up */}
           <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">

@@ -200,8 +200,9 @@ function mousePressCell(env: PressEnv, coord: ViewCoord, event: ReactPointerEven
   env.markSelectionPointer(event.pointerType === "pen" ? "pen" : "mouse");
   // A capture would retarget the click to the cell, so a control in the cell only selects it.
   const ownsClick = fromInteractiveContent(event);
-  if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
   const state = storeApi.getState();
+  const actionColumn = state.visibleColumns[coord.col]?.selectable === false;
+  if (!ownsClick && !actionColumn) getInternalActions(storeApi)._setSelectionPress(true);
   const isMultiKey = isMultiKeyOf(env, event);
   linkPressRef.current = !ownsClick && isMultiKey && event.target instanceof Element && event.target.closest("a") ? coord : null;
   // Excel activation model: a click NEVER starts editing — it only
@@ -218,6 +219,7 @@ function mousePressCell(env: PressEnv, coord: ViewCoord, event: ReactPointerEven
     // Resolved on the cell's native `click` — pointerdown can't yet tell a click from a drag.
     pendingActiveClickRef.current = coord;
   }
+  if (actionColumn) return;
   safeSetPointerCapture(event.currentTarget, event.pointerId);
   env.beginDrag({ mode: "range", pointerId: event.pointerId, captureElement: event.currentTarget });
 }

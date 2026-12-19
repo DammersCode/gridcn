@@ -177,7 +177,8 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
         (!isPivotColumn(s.visibleColumns[resolved.col]) ||
           (getHeaderMenuItems?.({ columnId: resolved.columnId, scrollRoot: event.target instanceof Element ? event.target.closest<HTMLElement>(GRID_ROLE_SELECTOR) : null, actions }, []).length ?? 0) > 0);
       let next: MenuTarget | null = resolved?.kind === "header" && headerMenu ? resolved : null;
-      if (resolved?.kind === "cell") {
+      // an action column (`selectable: false`) keeps the browser's own menu, like a text field
+      if (resolved?.kind === "cell" && s.visibleColumns[resolved.col]?.selectable !== false) {
         const entry = viewEntryAt(s, resolved.row);
         const row = entry.kind === "data" ? s.data[entry.dataIndex] : undefined;
         const groupRowId = entry.kind === "group" ? rowIdAtViewRow(s, resolved.row) : undefined;

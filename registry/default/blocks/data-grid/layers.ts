@@ -31,6 +31,8 @@ export const GRID_LAYER = {
   activePinnedCell: 12,
   /** Row-marker body cell — first in DOM order, so it needs to outrank every data cell. */
   markerCell: 16,
+  /** The ring of an active spare row: around the whole row, over its marker and pinned cells. */
+  spareRowRing: 17,
   /** Pin-edge shadows — above the cells they mark, below the header and pinned bands so their 1px tuck hides under the band border. */
   pinShadow: 18,
   /** Pinned top/bottom row band — spans the full width above the scrolling body. */

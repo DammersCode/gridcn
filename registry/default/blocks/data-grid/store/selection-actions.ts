@@ -1,6 +1,7 @@
 import type { GridSelection, ViewCoord } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { getCellValue } from "../columns/column-helpers";
+import { at } from "../lib/typed";
 import {
   emptySelection,
   extendTo,
@@ -16,7 +17,7 @@ import { resolveRefOrWarn } from "./data-write";
 import { checkedRowIdsPatch } from "./checked-row-ids";
 import { onlyRowChecked } from "./check-actions";
 import { treeChecksOf } from "./checked-rows";
-import { stepRangeEdge } from "./group-positions";
+import { isColumnSelectable, stepRangeEdge } from "./group-positions";
 import { NO_REMEMBERED_ROWS, keepsCheckedRows } from "./hidden-checked-rows";
 import { isPivotColumn, pivotCellAt } from "./pivot-view";
 import { rowGestureAt } from "./row-gestures";
@@ -25,6 +26,12 @@ import { resolveSelectionState } from "./selection-state";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt } from "./view-rows";
+
+/** Whether the cursor and ranges may land on `coord`: a press on an action column changes nothing. */
+const reachable = (s: DataGridStoreState, coord: ViewCoord): boolean => {
+  const column = s.visibleColumns[coord.col];
+  return column === undefined || isColumnSelectable(column);
+};
 
 type CursorActions = Pick<DataGridActions, "setActiveCell" | "setActiveCellAt" | "selectCell" | "selectCellAt" | "extendTo" | "extendToAt" | "extendSelection" | "pushRange" | "pushRangeAt">;
 
@@ -37,19 +44,25 @@ export function createCursorActions({ set, get, dataWrite }: StoreKit): CursorAc
         return;
       }
       const coord = resolveRefOrWarn(dataWrite, get(), ref);
-      if (coord) set({ activeCell: coord });
+      if (coord && reachable(get(), coord)) set({ activeCell: coord });
     },
-    setActiveCellAt: (coord) => set({ activeCell: coord }),
+    setActiveCellAt(coord) {
+      if (coord === null || reachable(get(), coord)) set({ activeCell: coord });
+    },
     selectCell(ref) {
       const coord = resolveRefOrWarn(dataWrite, get(), ref);
-      if (coord) set({ activeCell: coord, selection: selectCellOf(get(), coord) });
+      if (coord && reachable(get(), coord)) set({ activeCell: coord, selection: selectCellOf(get(), coord) });
     },
-    selectCellAt: (coord) => set({ activeCell: coord, selection: selectCellOf(get(), coord) }),
+    selectCellAt(coord) {
+      const s = get();
+      if (reachable(s, coord)) set({ activeCell: coord, selection: selectCellOf(s, coord) });
+    },
     extendTo(ref) {
       const coord = resolveRefOrWarn(dataWrite, get(), ref);
       if (coord) get().actions.extendToAt(coord);
     },
     extendToAt(coord) {
+      if (!reachable(get(), coord)) return;
       set((s) => {
         // enableRangeSelection: false collapses any drag/shift-extend gesture to single-cell active only.
         if (!s.enableRangeSelection) return { selection: selectCellOf(s, coord), activeCell: coord };
@@ -77,6 +90,7 @@ export function createCursorActions({ set, get, dataWrite }: StoreKit): CursorAc
       if (coord) get().actions.pushRangeAt(coord);
     },
     pushRangeAt(coord) {
+      if (!reachable(get(), coord)) return;
       set((s) => {
         // enableMultiRange: false makes ctrl-click behave as a plain click (no stack push).
         if (!s.enableMultiRange) return { selection: selectCellOf(s, coord), activeCell: coord };
@@ -152,6 +166,16 @@ function isEmptyCellAt(s: DataGridStoreState, coord: ViewCoord): boolean {
   return cellType.isEmpty(getCellValue<unknown, typeof column>(row, column));
 }
 
+/** `result` with its range cut to the columns `[first, last]`: select all never reaches an action column at an edge. */
+function withinColumns<R extends { selection: GridSelection }>(result: R, first: number, last: number): R {
+  const current = result.selection.current;
+  if (current === null) return result;
+  const x = Math.max(current.range.x, first);
+  const right = Math.min(current.range.x + current.range.width - 1, last);
+  if (x === current.range.x && right === current.range.x + current.range.width - 1) return result;
+  return { ...result, selection: { ...result.selection, current: { ...current, range: { ...current.range, x, width: Math.max(1, right - x + 1) } } } };
+}
+
 function selectAllImpl({ set, get, announceChecked }: StoreKit): void {
   const s = get();
   if (!s.enableRangeSelection || s.viewIndex.length === 0 || s.visibleColumns.length === 0) return;
@@ -159,7 +183,12 @@ function selectAllImpl({ set, get, announceChecked }: StoreKit): void {
   // The stage carries over only while the last selectAll's selection and activeCell are still in the store.
   const last = s.selectAllStage;
   const priorStage = last && last.selection === s.selection && last.activeCell === s.activeCell ? last.stage : null;
-  const result = selectAllProgression(s.selection, s.viewIndex.length, s.visibleColumns.length, active, (coord) => isEmptyCellAt(s, coord), priorStage);
+  const firstCol = s.visibleColumns.findIndex(isColumnSelectable);
+  if (firstCol === -1) return;
+  const lastCol = s.visibleColumns.findLastIndex(isColumnSelectable);
+  // an action column counts as empty, so the data region stops at it
+  const isEmptyAt = (coord: ViewCoord) => !isColumnSelectable(at(s.visibleColumns, coord.col)) || isEmptyCellAt(s, coord);
+  const result = withinColumns(selectAllProgression(s.selection, s.viewIndex.length, s.visibleColumns.length, active, isEmptyAt, priorStage), firstCol, lastCol);
   set({
     selection: result.selection,
     ...announceChecked(s, { selection: result.selection, ...NO_REMEMBERED_ROWS }),
@@ -198,7 +227,8 @@ export function createSelectionActions(kit: StoreKit): SelectionActions {
     selectColumnAt(index, opts = {}) {
       const s = get();
       const { lastHighlightedCol, selection } = s;
-      if (!s.enableColumnSelection) return;
+      const column = s.visibleColumns[index];
+      if (!s.enableColumnSelection || (column !== undefined && !isColumnSelectable(column))) return;
       const additive = opts.additive && s.enableMultiRange;
       const extendFromLast = opts.extendFromLast && s.enableRangeSelection;
       const picked = selectColumnPure(selection, index, { additive, extendFromLast, from: lastHighlightedCol ?? undefined });

@@ -63,6 +63,12 @@ function Host({ rows, onRowRender, headerEnd = renderHeaderEnd, grouped = false 
 const spare = () => document.querySelector<HTMLElement>("[data-spare-row]");
 const spareCell = (col: number) => spare()?.querySelectorAll<HTMLElement>('[role="gridcell"][aria-colindex]')[col] ?? null;
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+// a click on the spare row adds a row, so the cursor reaches it by keyboard: the last row, then one step down
+async function toSpare() {
+  await userEvent.click(document.querySelector<HTMLElement>('[role="row"][aria-rowindex="2"] [role="gridcell"][data-column-id="name"]')!);
+  await userEvent.keyboard("{Control>}{End}{/Control}{Home}{ArrowDown}");
+  await vi.waitFor(() => expect(spareCell(0)?.hasAttribute("data-active")).toBe(true));
+}
 
 async function mount(rows = 3, extra: Pick<HostProps, "headerEnd" | "grouped"> = {}) {
   const renders = { count: 0 };
@@ -105,7 +111,7 @@ describe("spare row and header end slot accessibility", () => {
 
   it("has zero axe violations with the spare row editor open", async () => {
     await mount();
-    await userEvent.click(spareCell(0)!);
+    await toSpare();
     await userEvent.keyboard("x");
     await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
     expect(await violations()).toBe("");
@@ -121,7 +127,7 @@ describe("spare row and header end slot accessibility", () => {
 
   it("marks the active spare cell as selected", async () => {
     await mount();
-    await userEvent.click(spareCell(0)!);
+    await toSpare();
     await vi.waitFor(() => expect(spareCell(0)?.getAttribute("aria-selected")).toBe("true"));
     expect(spareCell(1)!.hasAttribute("aria-selected")).toBe(false);
   });
@@ -140,7 +146,7 @@ describe("spare row and header end slot accessibility", () => {
 describe("rows re-rendered on the spare row", () => {
   it("moving along it and typing into it re-render no data row, also under StrictMode", async () => {
     const renders = await mount(50);
-    await userEvent.click(spareCell(0)!);
+    await toSpare();
     // the first key scrolls the rows above it to the end, which mounts them once
     await userEvent.keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(spareCell(1)?.hasAttribute("data-active")).toBe(true));

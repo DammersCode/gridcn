@@ -11,7 +11,7 @@ import { deleteRowsImpl, deleteRowsAtImpl } from "./row-deletes";
 import { duplicateRowsImpl, duplicateRowsAtImpl } from "./row-duplicates";
 import { moveRowsAtImpl, moveRowsByImpl, moveRowsImpl } from "./row-moves";
 import { commitCellEditImpl, commitValueAt } from "./cell-commits";
-import { commitSpareActivation } from "./spare-row";
+import { addSpareRow, commitSpareActivation } from "./spare-row";
 import { isSpareRow } from "./spare-row-view";
 import { commitChangeCore } from "./commit-change";
 import { replaceRowIdsImpl } from "./row-id-swap";
@@ -59,7 +59,7 @@ export type DataWriteActions = Pick<
   | "clearSaveStatus"
   | "replaceRowId"
   | "replaceRowIds"
-> & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction"> & {
+> & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction" | "_addSpareRow"> & {
   applyCellUpdates: ApplyCellUpdatesAnyForm;
   /** Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch (the cut-capture seam). */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
@@ -116,6 +116,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       skippedBy(env, action, reason);
     },
     _deleteCellsById: (rowIds, columnIds) => deleteCellsById(env, rowIds, columnIds),
+    _addSpareRow: () => addSpareRow(env),
     applyCellUpdates,
     updateCells: (patches, options) => updateCellsCore(env, patches, options),
     updateRows(updates, options) {

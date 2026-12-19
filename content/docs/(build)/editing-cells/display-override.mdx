@@ -94,6 +94,41 @@ From the keyboard:
 - <kbd>Space</kbd> on a focused link does what a browser does on a page: the grid scrolls one page, and the focus stays on the link.
 - An input, a select, a text area, and an editable element take every key except <kbd>Escape</kbd> and <kbd>Tab</kbd>. On any other control, the arrow keys move the active cell, so a `role="slider"` element gets only its press, <kbd>Enter</kbd>, and <kbd>Space</kbd>.
 
+### Action column [#action-column]
+
+A column that holds only buttons sets `selectable: false`. Then its cells never become the active cell:
+
+- A press on a button runs the button. The active cell and the selection stay as they are.
+- The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Ctrl</kbd>+<kbd>Arrow</kbd> skip the column.
+- Ranges, select all, and column selection stop before the column. A range that spans the column paints over it, but its cells are not selected.
+- Copy, cut, paste, <kbd>Delete</kbd>, fill, quick search, and find and replace leave the column out. A paste writes its columns onto the selectable columns only.
+- <kbd>Tab</kbd> from the active cell reaches the buttons in the browser's order. <kbd>Escape</kbd> in a button returns the focus to the active cell.
+- A right-click on the column opens the browser menu.
+- The header menu, sort, and filter of the column work as usual.
+
+This column holds the row actions:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Order = { id: string; symbol: string };
+
+export const columns = defineColumns<Order>()([
+  { id: "symbol", header: "Symbol", accessorKey: "symbol" },
+  {
+    id: "actions",
+    header: "Actions",
+    accessorFn: () => "",
+    selectable: false,
+    renderCell: ({ rowId }) => (
+      <button type="button" onClick={() => console.log(rowId)}>
+        Open
+      </button>
+    ),
+  },
+] as const);
+```
+
 The [row actions example](/docs/row-examples/row-actions-example) puts a row of buttons in each cell.
 
 ## Arguments [#render-arguments]

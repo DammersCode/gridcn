@@ -7,6 +7,14 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Added `classNames` to `DataGridFilterMenu` (`columnTrigger`, `operatorTrigger`, `valueInput`, `joinLabel`) and to `DataGridSortList` (`columnTrigger`, `directionTrigger`). The column select is at least 8rem wide in both, and 7rem inside a filter group. In the filter menu it fits the widest column the picker offers, up to 14rem. The operator and direction selects are at least 6rem wide. In the filter menu these widths apply from the `sm` breakpoint (640px); below it they wrap to fit a narrow screen. (#136)
+- Added `selectable: false` to `ColumnDef` for an action column. Its cells never take the cursor: a press runs the button inside and keeps the active cell, and the arrow keys, Home, End, and Ctrl+Arrow skip the column. Ranges, select all, column selection, copy, cut, paste, Delete, fill, quick search, find and replace, the status bar, and the cell menu leave it out. Escape in a button returns the focus to the active cell. (#138)
+- Changed the actions demo to use `selectable: false` on its actions column. (#138)
+- **Breaking:** A click on the spare row, or on its "+" button, adds one empty row at the end through `createRow` with `ctx.source: "spare"`. One undo step removes it, and the cursor goes to the first editable cell of the new row. Enter, Space, and F2 on the active spare row do the same. On a writable checkbox cell, these keys add the row with the box checked; a double-click no longer checks it. The active spare row shows one ring around the whole row. In server mode, each click sends an insert to `onSave`. (#137) <!-- row: spare-row-click-adds -->
+- **Breaking:** The default `labels.spareRow.placeholder` is "Add row" ("Zeile hinzufügen" in the German pack). It also names the "+" button. (#137) <!-- row: spare-row-placeholder -->
+
 ## 2.3.2 - 2026-12-18
 
 - Added `reason` to a `cancel` of `onEditEnd`, of type `GridEditCancelReason`: `escape`, `error`, `api`, `replaced`, `readonly`, `unmount`, `empty`, `row-gone`, `column-gone`, or `out-of-view`. On `row-gone`, the event also carries the editor's `draft`, so an app can offer to restore the text when another user deleted the row. An editor that throws while it renders now ends the edit with `error`. (#122)

@@ -530,11 +530,11 @@ export const OPTION_GROUPS = [
     rows: [
       { names: ["allColumns"], owners: ["DataGridSortList","DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/sort-list-options#allcolumns" },
       { names: ["debounceMs","placeholder","className","byWord"], owners: ["DataGridSearch"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridsearch" },
-      { names: ["className","onError"], owners: ["DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options" },
+      { names: ["className","classNames","onError"], owners: ["DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options" },
       { names: ["aria-label"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },
       { names: ["className","children","labels"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },
       { names: ["className"], owners: ["DataGridColumnsMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu" },
-      { names: ["className","labels"], owners: ["DataGridSortList"], page: "/docs/add-options/sort-filter-search/sort-list-options" },
+      { names: ["className","classNames","labels"], owners: ["DataGridSortList"], page: "/docs/add-options/sort-filter-search/sort-list-options" },
       { names: ["column","index","className","setFilterOperator","onError","labels"], owners: ["DataGridHeaderFilter"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter" },
       { names: ["scope","replaceAllLimit","processReplace","findScope","className","labels"], owners: ["useDataGridFindReplace"], page: "/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace" },
       { names: ["matchCase","wholeCell","ignoreDiacritics","only","skip","scope","replaceAllLimit"], owners: ["planReplace"], page: "/docs/add-options/sort-filter-search/find-replace-options#planreplace" },

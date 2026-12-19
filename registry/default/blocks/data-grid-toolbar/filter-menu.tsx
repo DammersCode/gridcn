@@ -101,6 +101,20 @@ export type DataGridFilterMenuProps = {
   allColumns?: boolean | undefined;
   /** Receives a failed `fetchFilterValues` request of a value list as a `filter-values-load-failed` event, in place of the grid's `onError`. */
   onError?: ((event: GridErrorEvent) => void) | undefined;
+  /** Classes merged into the parts of every filter row. */
+  classNames?: DataGridFilterMenuClassNames | undefined;
+};
+
+/** Class slots of {@link DataGridFilterMenu}, merged with `cn` after the built-in classes. */
+export type DataGridFilterMenuClassNames = {
+  /** The column select trigger of a row. */
+  columnTrigger?: string | undefined;
+  /** The operator select trigger of a row. */
+  operatorTrigger?: string | undefined;
+  /** The wrapper around the value input of a row. */
+  valueInput?: string | undefined;
+  /** The cell before a row or group that holds "Where" or its list's join. */
+  joinLabel?: string | undefined;
 };
 
 /** Drag payload of a filter row or group. */
@@ -113,8 +127,9 @@ type FilterMenuContext = {
   filterableColumns: readonly AnyColumnDef[];
   operatorsFor: (column: AnyColumnDef | undefined) => readonly FilterOperator[];
   customFor: (column: AnyColumnDef | undefined) => CustomOperators;
-  /** The column and operator labels the rows use: each trigger reserves the widest, so the rows line up. */
+  /** The column labels the picker offers or a row uses, and the operator labels the rows use: each trigger reserves the widest, so the rows line up. */
   usedLabels: UsedLabels;
+  classNames: DataGridFilterMenuClassNames;
   labels: DataGridLabels;
   onUpdate: (filterId: string, next: Partial<FilterSpec>) => void;
   /** The join of the top-level list. */
@@ -151,7 +166,7 @@ const ADD_BUTTON_FOCUS = "add-button";
 
 /** The filter menu of the toolbar: it adds, edits, and removes the filters of the grid. */
 export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
-  const { className, allColumns = false, onError } = props;
+  const { className, allColumns = false, onError, classNames = {} } = props;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
   const filters = useDataGridFilterState();
@@ -290,7 +305,8 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     filterableColumns,
     operatorsFor,
     customFor,
-    usedLabels: usedLabels(filters, gridColumns, labels.filterOperators, customFor),
+    usedLabels: usedLabels(filters, filterableColumns, gridColumns, labels.filterOperators, customFor),
+    classNames,
     labels,
     onUpdate: (filterId, next) => actions.setFilterState(updateNode(latest(), filterId, (node) => (isFilterGroup(node) ? node : { ...node, ...next }))),
     rootJoin,
@@ -503,7 +519,7 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
     ) : undefined;
   const text = index === 0 ? labels.toolbar.filterWhere : join === "or" ? labels.toolbar.filterConnectorOr : labels.toolbar.filterConnectorAnd;
   return (
-    <div data-grid-filter-connector="" className={cn("grid h-8 w-auto min-w-18 shrink-0 items-center justify-items-start *:col-start-1 *:row-start-1", parentId !== undefined && "max-sm:w-full")}>
+    <div data-grid-filter-connector="" className={cn("grid h-8 w-auto min-w-18 shrink-0 items-center justify-items-start *:col-start-1 *:row-start-1", parentId !== undefined && "max-sm:w-full", ctx.classNames.joinLabel)}>
       {/* every cell reserves the widest of the three words, so the rows line up in any language */}
       {[labels.toolbar.filterWhere, labels.toolbar.filterConnectorAnd, labels.toolbar.filterConnectorOr].map((word, key) => (
         <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 pr-8 pl-2.5 text-sm whitespace-nowrap before:content-[attr(data-word)]" />
@@ -620,8 +636,8 @@ const SEGMENT_TRIGGER = "h-8 flex-[0_1_auto] max-sm:min-w-0 bg-muted dark:bg-mut
 
 type UsedLabels = { columns: readonly string[]; operators: readonly string[] };
 
-function usedLabels(filters: readonly FilterNode[], columns: readonly AnyColumnDef[], names: Parameters<typeof operatorLabel>[1], customFor: (column: AnyColumnDef | undefined) => CustomOperators): UsedLabels {
-  const columnLabels = new Set<string>();
+function usedLabels(filters: readonly FilterNode[], offered: readonly AnyColumnDef[], columns: readonly AnyColumnDef[], names: Parameters<typeof operatorLabel>[1], customFor: (column: AnyColumnDef | undefined) => CustomOperators): UsedLabels {
+  const columnLabels = new Set(offered.map(columnLabelText));
   const operatorLabels = new Set<string>();
   forEachFilterSpec(filters, (spec) => {
     const column = columns.find((c) => c.id === spec.columnId);
@@ -632,9 +648,9 @@ function usedLabels(filters: readonly FilterNode[], columns: readonly AnyColumnD
 }
 
 /** The selected label over invisible copies of `words`: the trigger is as wide as the widest word. */
-function WidestValue(props: { words: readonly string[] }): ReactNode {
+function WidestValue(props: { words: readonly string[]; className?: string | undefined }): ReactNode {
   return (
-    <span className="grid grid-cols-[minmax(0,max-content)] justify-items-start max-sm:min-w-0 sm:grid-cols-[max-content] *:col-start-1 *:row-start-1">
+    <span className={cn("grid grid-cols-[minmax(0,max-content)] justify-items-start max-sm:min-w-0 sm:grid-cols-[max-content] *:col-start-1 *:row-start-1", props.className)}>
       {props.words.map((word, key) => (
         <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 whitespace-nowrap before:content-[attr(data-word)]" />
       ))}
@@ -688,8 +704,9 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ctx.onUpdate(filterId, { columnId: value, operator: nextOperator, value: emptyValueFor(nextOperator, customFor(nextColumn)) });
         }}
       >
-        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
-          <WidestValue words={ctx.usedLabels.columns} />
+        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none sm:max-w-56 sm:shrink-0", parentId === undefined ? "sm:min-w-32" : "sm:min-w-28", ctx.classNames.columnTrigger)} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
+          {/* a long label truncates at the trigger's max width */}
+          <WidestValue words={ctx.usedLabels.columns} className="min-w-0 sm:grid-cols-[minmax(0,max-content)]" />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel} className="w-max max-w-(--available-width) min-w-(--anchor-width)">
           {rowColumns.map((c) => (
@@ -709,7 +726,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ctx.onUpdate(filterId, { operator: nextOperator, value: emptyValueFor(nextOperator, custom) });
         }}
       >
-        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
+        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md! sm:min-w-24", ctx.classNames.operatorTrigger)} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
           <WidestValue words={ctx.usedLabels.operators} />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-max max-w-(--available-width) min-w-(--anchor-width)">
@@ -720,7 +737,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ))}
         </SelectContent>
       </Select>
-      <div data-grid-filter-value="" className={VALUE_SEGMENT}>
+      <div data-grid-filter-value="" className={cn(VALUE_SEGMENT, ctx.classNames.valueInput)}>
         {operatorHasValue(filter.operator, custom) ? (
           <DataGridFilterValueInput column={column} operator={filter.operator} value={filter.value} onValueChange={(value) => ctx.onUpdate(filterId, { value })} onError={ctx.onError} />
         ) : (

@@ -21,7 +21,7 @@ export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visib
 export type ReplaceOptions = SearchOptions & {
   /** Ignores the accent marks U+0300 to U+036F, as the grid's `ignoreDiacritics` does. */
   ignoreDiacritics?: boolean | undefined;
-  /** `"view"` (default) covers every visible column that is not `searchable: false`, in the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
+  /** `"view"` (default) covers the rows the sort and filter leave, every page of a paged grid. It skips hidden columns and `searchable: false` or `selectable: false` columns. `"selection"` covers the selected cells. */
   scope?: "view" | "selection" | undefined;
   /** Most cells one plan targets; default 10,000, clamped to 1..100,000. */
   replaceAllLimit?: number | undefined;
@@ -139,7 +139,7 @@ function replaceOccurrences(text: string, needle: string, replacement: string, f
 /**
  * Plans a replace over the grid: the cells whose search text matches `find`, each with the value
  * its type parses from the replaced text. Pure — the caller writes the patches. Hole rows, pinned
- * rows, hidden columns, `searchable: false` columns, and filtered-out rows never appear; read-only
+ * rows, hidden columns, `searchable: false` and `selectable: false` columns, and filtered-out rows never appear; read-only
  * cells and results the type cannot parse are reported in `skipped`.
  */
 export function planReplace(
@@ -161,7 +161,7 @@ export function planReplace(
 
   const visit = (colIndex: number, rowId: string, row: unknown): boolean => {
     const entry = columns[colIndex];
-    if (!entry || entry.column.searchable === false) return true;
+    if (!entry || entry.column.searchable === false || entry.column.selectable === false) return true;
     const text = entry.readText(entry.readValue(row));
     if (!isMatch(text)) return true;
     const ref = { rowId, columnId: entry.column.id };

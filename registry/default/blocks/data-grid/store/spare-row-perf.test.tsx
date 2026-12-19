@@ -4,6 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import { spareRowShown } from "./spare-row-view";
+import { getInternalActions } from "./internal-actions";
 import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string };
@@ -51,6 +52,14 @@ describe("the spare row at scale", () => {
     const large = mount(100_000);
     // The fixed cost of a commit hides most of the data copy: 12 runs measured 6-16, 4 runs with coverage 10-30. A scan per row grows 10,000 times.
     expect(pairedMedian(typeIntoSpareRow(small), typeIntoSpareRow(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(60);
+    expect(large.getState().data.length).toBe(100_007);
+  });
+
+  it("adds a row by a click in at most linear time: 100 times the rows take less than 60 times as long", () => {
+    const small = mount(1_000);
+    const large = mount(100_000);
+    const add = (store: StoreApi<DataGridStoreState>) => () => act(() => getInternalActions(store)._addSpareRow());
+    expect(pairedMedian(add(small), add(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(60);
     expect(large.getState().data.length).toBe(100_007);
   });
 });
