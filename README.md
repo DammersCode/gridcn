@@ -12,7 +12,7 @@
   <a href="./LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue.svg"></a>
   <img alt="React 19+" src="https://img.shields.io/badge/React-19%2B-blue?logo=react">
   <img alt="Tailwind CSS 4+" src="https://img.shields.io/badge/Tailwind%20CSS-4%2B-blue?logo=tailwindcss">
-  <a href="https://skills.sh"><img alt="Agent skill" src="https://skills.sh/b/DammersCode/gridcn"></a>
+  <a href="https://www.skills.sh/dammerscode/gridcn"><img alt="Agent skill" src="https://skills.sh/b/DammersCode/gridcn"></a>
   <a href="https://github.com/DammersCode/gridcn/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/DammersCode/gridcn.svg?style=social"></a>
 </p>
 
