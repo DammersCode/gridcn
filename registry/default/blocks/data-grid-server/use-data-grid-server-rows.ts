@@ -23,11 +23,14 @@ export type { DataSourceState } from "./server-state";
 export type { FetchReason, ServerRowsAnswer, ServerRowsPageRequest, ServerRowsRequest } from "./read-answer";
 export type { UseDataGridServerRowsScrollOptions, UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-blocks";
 
+/** Where the row ids of {@link useDataGridServerRows} come from: `getRowId`, or answers whose rows have a string or number `id` field. */
+export type UseDataGridServerRowsIdOptions<TData> = { getRowId: (row: TData, index: number) => string } | { fetchRows: (request: never) => Promise<{ rows: readonly (TData & { id: string | number })[] } | ServerGroupsAnswer> };
+
 /** Options of {@link useDataGridServerRows} in pages mode. */
 export type UseDataGridServerRowsOptions<TData, TCursor = never> = {
   /** `"pages"` fetches one page per state and drives `pager`. Fixed for the life of the hook. Default `"pages"`. */
   mode?: "pages" | undefined;
-  /** Identifies a row. Default: the row's `id` field (a string or number), the same default as `DataGridProvider`; a row without one throws. */
+  /** Identifies a row. Default: the row's `id` field (a string or number), the same default as `DataGridProvider`; a row without one throws. Required for a row type without an `id`, or with an optional one. */
   getRowId?: ((row: TData, index: number) => string) | undefined;
   fetchRows: (request: ServerRowsPageRequest<TCursor>) => Promise<ServerFetchAnswer<TData, TCursor>>;
   /** Rows per page while `pageSize` is not controlled. Default: the first of `pageSizeOptions`. */
@@ -198,8 +201,8 @@ export type UseDataGridServerRowsRootProps = {
  * an answer with `nextCursor`, or with neither, makes it sequential: the loaded rows plus one block of skeletons.
  * The mode is fixed for the life of the hook.
  */
-export function useDataGridServerRows<TData, TCursor = never>(options: UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions<TData>): UseDataGridServerRowsScrollResult<TData>;
-export function useDataGridServerRows<TData, TCursor = never>(options: UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions<TData>): UseDataGridServerRowsResult<TData>;
+export function useDataGridServerRows<TData, TCursor = never>(options: UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions<TData> & UseDataGridServerRowsIdOptions<TData>): UseDataGridServerRowsScrollResult<TData>;
+export function useDataGridServerRows<TData, TCursor = never>(options: UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions<TData> & UseDataGridServerRowsIdOptions<TData>): UseDataGridServerRowsResult<TData>;
 export function useDataGridServerRows<TData, TCursor = never>(options: (UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions<TData>) | (UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions<TData>)) {
   const firstMode = useRef({ mode: options.mode ?? "pages", warned: false });
   if (process.env.NODE_ENV !== "production" && !firstMode.current.warned && (options.mode ?? "pages") !== firstMode.current.mode) {

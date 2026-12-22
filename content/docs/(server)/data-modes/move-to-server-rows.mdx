@@ -16,7 +16,7 @@ Before you start, pick pages mode or scroll mode on [Compare data modes](/docs/s
 
 1. Put the rows behind an API that takes the spec and a page or a row range. [Server rows contract](/docs/contracts/server-rows-contract) has the request and the answer.
 2. Remove `data`, `defaultData`, and `onDataChange` from the grid.
-3. Pass `fetchRows` to `useDataGridServerRows`. Move `getRowId` into the hook options too, unless the row id is in the `id` field.
+3. Pass `fetchRows` to `useDataGridServerRows`. Move `getRowId` into the hook options too, unless the row type has a required `id` field that holds the row id.
 4. Move `onSave` into the hook options. Move your own `onDataChange` there too.
 5. Spread `server.gridProps` onto `DataGrid`. Keep `columns` and your other props.
 6. In pages mode, spread `server.pager` onto `DataGridPaginationBar`.

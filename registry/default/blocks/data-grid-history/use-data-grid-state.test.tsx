@@ -73,9 +73,9 @@ describe("useDataGridState", () => {
     expect(result.current.history.canUndo).toBe(false);
   });
 
-  it("works without options: getRowId stays unset so the grid default applies, and rollback is exposed", () => {
+  it("works without options: getRowId reads the row's id field, and rollback is exposed", () => {
     const { result } = renderHook(() => useDataGridState(defaultRows));
-    expect(result.current.getRowId).toBeUndefined();
+    expect(result.current.getRowId(defaultRows[0]!, 0)).toBe("a");
     expect(typeof result.current.history.rollback).toBe("function");
   });
 
@@ -198,7 +198,7 @@ describe("useDataGridState", () => {
     prefix = "y";
     rerender();
     expect(result.current.getRowId).toBe(first);
-    expect(result.current.getRowId!(defaultRows[0]!, 0)).toBe("ya");
+    expect(result.current.getRowId(defaultRows[0]!, 0)).toBe("ya");
   });
 
   it("history.historySize tracks the undo stack", () => {

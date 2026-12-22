@@ -16,7 +16,7 @@ Before you start, [compare the data modes](/docs/server-path/compare-data-modes)
 
 ## Fetch a page [#fetch-a-page]
 
-1. Pass `fetchRows` to `useDataGridServerRows`. If the row id is not in the `id` field, pass `getRowId` too.
+1. Pass `fetchRows` to `useDataGridServerRows`. Pass `getRowId` too, unless the row type has a required `id` field that holds the row id.
 2. In `fetchRows`, send `page`, `pageSize`, and `spec` to your API.
 3. Resolve with `rows` and `totalRowCount`.
 4. Spread `server.gridProps` onto `DataGrid` and `server.pager` onto the pager.

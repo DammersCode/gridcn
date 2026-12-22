@@ -25,6 +25,31 @@ The row type, `TData`, flows from your rows through the columns, the grid, and t
 | `useDataGridServerRows<TData, TCursor>` | You pass `TData`. `TCursor` is the cursor type of a sequential source and defaults to `never`. See [Load without row count](/docs/scroll-mode/load-without-row-count#a-source-with-no-total). |
 | `useDataGridAggregate<TData>(specs)` | Inferred from the aggregate specs, or passed. See [Pinned rows](/docs/rows-pages-menus/pinned-rows). |
 
+A row type without a required string or number `id` field needs `getRowId`. A generic wrapper states the field in its type parameter:
+
+```tsx
+import {
+  DataGrid,
+  type DataGridProps,
+} from "@/components/data-grid/data-grid";
+
+type AppGridProps<TRow> = DataGridProps<TRow> & { title: string };
+
+export function AppGrid<TRow extends { id: string | number }>({
+  title,
+  ...props
+}: AppGridProps<TRow>) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      <DataGrid aria-label={title} {...props} />
+    </section>
+  );
+}
+```
+
+For a wrapper that takes any row type, drop the `extends` and use `DataGridProps<TRow> & RowIdProps<TRow>` as the props. Its callers then pass `getRowId` when their rows have no `id`.
+
 ## Store hooks [#store-hooks]
 
 A hook that reads the store cannot see the row type of its provider. Pass the type argument yourself:

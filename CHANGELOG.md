@@ -9,6 +9,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- **Breaking:** `getRowId` is required for a row type without a string or number `id` field, also for an optional one such as `id?: string`. This covers `DataGrid`, `DataGridProvider`, `useDataGridStoreProps`, `useDataGridState`, `useDataGridServerRows` in both modes, and `applyChange`. Before, such a grid compiled and threw at the first read of a row id. Pass `getRowId`, or make `id` required in the row type. A wrapper that passes on `DataGridProps<TRow>` needs `TRow extends { id: string | number }`, or `DataGridProps<TRow> & RowIdProps<TRow>` as its props. <!-- row: required-get-row-id -->
+- **Breaking:** `getRowId` in the result of `useDataGridState` is always a function. Without the option, it is the default that reads the `id` field. Code that builds a `UseDataGridStateResult` by hand, such as a test, needs a `getRowId`. Code that spreads the result into a grid needs no change. <!-- row: state-result-get-row-id -->
+- Added the type `RowIdProps<TRow>`: `getRowId`, or rows with an `id`. Add it to the props of a wrapper whose row type can lack an `id`. `UseDataGridServerRowsIdOptions<TRow>` does the same for the options of `useDataGridServerRows`.
 - Raised `papaparse` in `data-grid-io` to `^5.7.1`. Older versions parse a crafted quoted CSV file in quadratic time (GHSA-2m3w-6mh6-8j3w). In an app that has the add-on, run `npm install papaparse@^5.7.1`.
 
 ## 2.3.4 - 2026-12-19

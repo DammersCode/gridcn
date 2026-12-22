@@ -15,6 +15,7 @@ import {
   type DataGridProviderProps,
   type ExternalStoreProps,
   type OwnedStoreProps,
+  type RowIdProps,
 } from "./store";
 import { apiHandleOf } from "./store/api";
 import { DataGridRoot } from "./root";
@@ -115,6 +116,7 @@ export {
   useDataGridPendingSaveCount,
   useDataGridGatePending,
   type DataGridSyncProps,
+  type RowIdProps,
   type DataGridColumnActions,
   type ColumnActionRecord,
   type ColumnInsertAt,
@@ -361,15 +363,15 @@ const ROOT_PROP_KEYS: ReadonlySet<string> = new Set(DATA_GRID_ROOT_PROP_KEYS);
  * parts directly (`DataGridProvider`/`DataGridRoot`/`DataGridHeader`/`DataGridBody`)
  * for custom layouts (toolbar, overlays, context menu).
  */
-export function DataGrid<TData>(props: DataGridProps<TData>): ReactNode {
+export function DataGrid<TData>(props: DataGridProps<TData> & (ExternalStoreProps | RowIdProps<TData>)): ReactNode {
   const { renderHeaderCell, toolbar, children, ...rest } = props;
   const rootProps: Record<string, unknown> = {};
   const providerProps: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rest)) (ROOT_PROP_KEYS.has(key) ? rootProps : providerProps)[key] = value;
   return (
     <DataGridProvider
-      // the loop above split the props by key, so this record holds the provider's props
-      {...(providerProps as DataGridProviderProps<TData>)}
+      // the loop above split the props by key, so this record holds the provider's props; the signature checked the row ids
+      {...(providerProps as DataGridProviderProps<never>)}
     >
       {toolbar}
       <DataGridRoot

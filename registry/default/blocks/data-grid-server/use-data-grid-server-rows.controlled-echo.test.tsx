@@ -92,7 +92,7 @@ async function mount(kind: Kind, { save = false } = {}) {
     const [locale, setLocale] = useState("en-US");
     probe.setLocale = setLocale;
     const hook = useDataGridServerRows<AnyRow>({ ...options, ...(save ? { onSave: (change: DataChange<AnyRow>) => void probe.saves.push(change), refreshAfterSave: false } : null), onDataChange: (next: readonly AnyRow[]) => void probe.emitted.push(next as AnyRow[]) } as never) as unknown as {
-      gridProps: { data: (AnyRow | undefined)[]; plugins: DataGridPlugin[]; onRenderedRowsChange?: (range: { start: number; end: number }) => void } & Record<string, unknown>;
+      gridProps: { data: (AnyRow | undefined)[]; getRowId: (row: unknown, index: number) => string; plugins: DataGridPlugin[]; onRenderedRowsChange?: (range: { start: number; end: number }) => void } & Record<string, unknown>;
       refresh: () => void;
     };
     const history = useDataGridHistory<AnyRow>();
