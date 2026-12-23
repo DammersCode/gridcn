@@ -72,7 +72,7 @@ Set `mode: "scroll"` to fetch fixed-size blocks as the rendered rows move. The f
 
 Set `source: "random"` or `source: "sequential"` to fix the order. A random source that answers without `totalRowCount` warns in development.
 
-`getRowId` is optional in both modes. It defaults to the `id` field of the row, the same default as `DataGridProvider`. A row without a string or number `id` throws.
+In both modes, `getRowId` defaults to the `id` field of the row, the same default as `DataGridProvider`. A row type without a string or number `id`, or with an optional one, needs `getRowId`. `UseDataGridServerRowsIdOptions<TData>` is the type of this rule.
 
 ### Scroll options [#usedatagridserverrowsscrolloptions]
 

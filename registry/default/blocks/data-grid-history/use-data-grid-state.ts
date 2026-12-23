@@ -2,12 +2,12 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { DataChange, DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
-import { objectIdOf, registerServerWiring, useStableByKey, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { defaultGetRowId, objectIdOf, registerServerWiring, useStableByKey, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
 
 /** Options for {@link useDataGridState}: every `useDataGridHistory` option, plus `getRowId` and `plugins`. */
 export type UseDataGridStateOptions<TData> = UseDataGridHistoryOptions<TData> & {
-  /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. An inline function is fine: the returned `getRowId` keeps one identity and calls the latest function. */
+  /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. Required for a row type without an `id`, or with an optional one. An inline function is fine: the returned `getRowId` keeps one identity and calls the latest function. */
   getRowId?: ((row: TData, index: number) => string) | undefined;
   /** Other plugins of the grid. The returned `plugins` holds them, then the history plugin, so the spread stays complete. An inline array is fine: equal entries keep the identity. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. */
   plugins?: readonly DataGridPlugin<TData>[] | undefined;
@@ -16,7 +16,7 @@ export type UseDataGridStateOptions<TData> = UseDataGridHistoryOptions<TData> & 
 /** Return value of {@link useDataGridState}, spreadable straight onto `<DataGrid {...grid} />`. */
 export type UseDataGridStateResult<TData> = {
   data: readonly TData[];
-  getRowId?: ((row: TData, index: number) => string) | undefined;
+  getRowId: (row: TData, index: number) => string;
   /** Writes the grid's next array back into the hook-owned state — the controlled-data echo the undo/redo flow relies on. */
   onDataChange: (next: readonly TData[], change: DataChange<TData>) => void;
   /** The grid's `plugins` prop: the `plugins` option, then the history plugin (observer + `undo`/`redo` commands + api stash). */
@@ -76,6 +76,8 @@ function useStableEntries<T extends object>(entries: readonly T[]): readonly T[]
  * <DataGrid {...grid} columns={columns} />
  * ```
  */
+export function useDataGridState<TData extends { id: string | number }>(defaultRows: readonly TData[], opts?: UseDataGridStateOptions<TData>): UseDataGridStateResult<TData>;
+export function useDataGridState<TData>(defaultRows: readonly TData[], opts: UseDataGridStateOptions<TData> & { getRowId: (row: TData, index: number) => string }): UseDataGridStateResult<TData>;
 export function useDataGridState<TData>(
   defaultRows: readonly TData[],
   opts: UseDataGridStateOptions<TData> = {},
@@ -94,7 +96,7 @@ export function useDataGridState<TData>(
     if (current === undefined) throw new Error("[data-grid-history] getRowId was removed while the grid still reads row ids");
     return current(row, index);
   }, []);
-  const gridGetRowId = getRowId ? wrappedGetRowId : undefined;
+  const gridGetRowId = getRowId ? wrappedGetRowId : defaultGetRowId;
 
   const onDataChange = useCallback((next: readonly TData[]) => {
     setData(next);

@@ -3,6 +3,7 @@ export type {
   ColumnInsertAt,
   DataGridColumnActions,
   DataGridSyncProps,
+  RowIdProps,
   ExternalStoreProps,
   OwnedStoreProps,
   SelectionChangeDetails,

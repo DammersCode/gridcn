@@ -9,6 +9,9 @@ import type { GridErrorEvent } from "./grid-error";
 import type { SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveResolution } from "./write-ack";
 import type { AnyCellType, ClipboardCopyCtx, ClipboardPasteCtx, ColumnDefOf, RowActionName, RowActionSkipReason } from "./types";
 
+/** Where the row ids come from: `getRowId`, or rows with a string or number `id` field. An optional `id` is not enough, because the default id throws for a row without one. */
+export type RowIdProps<TData> = { getRowId: (row: ReadonlyRow<TData>, dataRowIndex: number) => string } | { data?: readonly (TData & { id: string | number })[] | undefined; defaultData?: readonly (TData & { id: string | number })[] | undefined };
+
 /** Live props synced from the consumer's render into the store on every change, typed over the consumer's row shape. */
 export type DataGridSyncProps<TData = unknown> = {
   /**
@@ -37,7 +40,7 @@ export type DataGridSyncProps<TData = unknown> = {
   defaultColumn?: Partial<Omit<ColumnDefOf<TData>, "id" | "header" | "headerText" | "accessorKey" | "accessorFn" | "setValue">> | undefined;
   /**
    * Stable, unique id of a row. Defaults to the row's `id` field (string or number) and throws
-   * for a row without one. Pass it when rows have no `id` or the id lives elsewhere.
+   * for a row without one. Required for a row type without an `id`, or with an optional one.
    */
   getRowId?: ((row: ReadonlyRow<TData>, dataRowIndex: number) => string) | undefined;
   /**

@@ -120,6 +120,7 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 | `DataGridStoreWrapper` | `{ getState, getInitialState, subscribe }` | The `store` member of `DataGridApi`. |
 | `DataGridStore` | The state of one grid | The full state of one grid, callbacks included, as the store of `useDataGridStoreProps` holds it. Its `data` is `readonly unknown[]`. |
 | `ExternalStoreProps`, `OwnedStoreProps<TData>` | The two forms of the provider props | `{ store }` from `useDataGridStoreProps`, or the sync props without `store`. |
+| `RowIdProps<TData>` | `getRowId`, or rows with `id` | For [wrapper props](/docs/types-hooks/typescript-generics). |
 | `DataGridStoreStateOf<TData>` | `DataGridStore` without its engine fields, with `data: readonly TData[]` | The state view that a selector reads, with `data` typed to your row type. |
 | `DataGridReadState` | The state that `store.getState()` returns | The argument of `exportGrid` and `printGrid`. |
 | `DataGridTreeFeature` | The type of `treeData` | The value of the `tree` prop. |

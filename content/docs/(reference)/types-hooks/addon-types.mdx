@@ -67,6 +67,7 @@ The add-ons export these types next to their hooks and options. Import each type
 | `ServerGroupRow` | `{ key, label?, childCount, totalRowCount, aggregates?, pivotCells? }` | One group row of a `ServerGroupsAnswer`. |
 | `ServerGroupsAnswer` | `{ groups, groupCount, totalRowCount?, pivotColumns?, pivotOmitted? }` | What `fetchRows` resolves with for a request with `childKind: "groups"`. |
 | `ServerFetchAnswer` | `ServerRowsAnswer \| ServerGroupsAnswer` | What `fetchRows` of a grouped scroll source resolves with: groups for `childKind: "groups"`, and rows for `"rows"`. |
+| `UseDataGridServerRowsIdOptions<TData>` | `getRowId`, or answers whose rows have an `id` | Where the row ids come from. Add it to the options of a hook that wraps `useDataGridServerRows` and whose row type can lack an `id`. |
 | `ServerPivotOptions` | `{ pivot?, defaultPivot?, onPivotChange? }` | The pivot of a grouped server source. The three follow the rules of the `pivot` props of the grid. |
 
 ## Fill, history, and shortcuts [#editing]

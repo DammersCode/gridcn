@@ -28,7 +28,7 @@ Record which strategy was picked and why (one sentence) before writing code — 
 - Plain data: pass `data`/`onDataChange` as usual. No further steps here.
 - `data-grid-server` in pages mode: `useDataGridServerRows({ fetchRows })`, where `fetchRows({ spec, page, pageSize, start, end, signal })` resolves `{ rows, totalRowCount }` or `{ rows, hasMore }`.
   - The hook owns the spec, the page, and the page size unless you control them with `spec`/`onSpecChange`, `page`/`onPageChange`, or `pageSize`/`onPageSizeChange`. A `useDataGridUrlPagination()` result spreads in.
-  - Put your `onDataChange` in its options. Add `getRowId` only when the row id is not the `id` field.
+  - Put your `onDataChange` in its options. Add `getRowId` unless the row type has a required string or number `id` field that holds the row id.
   - Spread `server.gridProps` onto `DataGrid` and `server.pager` onto `DataGridPaginationBar`.
   - The hook aborts stale requests, goes to page 1 on a spec change, and keeps the last rows on error. It returns `status`, `loading`, `error`, `retry()`, and `refresh()`.
   - It sets `headerClickBehavior="sort"`. Override it after the spread. `DataGridRoot` shows the error state (`error`, `onRetry`, `errorState`).

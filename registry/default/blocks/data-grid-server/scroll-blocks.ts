@@ -22,7 +22,7 @@ import { applyUnloaded, followRowOperations, mergeDataChange, refreshRows, start
 export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
   /** `"scroll"` fetches fixed-size blocks as the rendered rows move. Fixed for the life of the hook. */
   mode: "scroll";
-  /** Identifies a row. Default: the row's `id` field (a string or number), the same default as `DataGridProvider`. */
+  /** Identifies a row. Default: the row's `id` field (a string or number), the same default as `DataGridProvider`; a row without one throws. Required for a row type without an `id`, or with an optional one. */
   getRowId?: ((row: TData, index: number) => string) | undefined;
   /**
    * How the source is fetched. `"random"` fetches any block by position and needs a `totalRowCount` in every answer (a development

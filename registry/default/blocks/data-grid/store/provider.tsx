@@ -20,7 +20,7 @@ import { toInternalSyncProps } from "./types";
 import { withDefaultColumn } from "./default-column";
 import { useCheckedRowIds } from "./checked-row-ids";
 import { applyFunctionSeeds } from "./function-seed";
-import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, InternalSyncProps } from "./types";
+import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, ExternalStoreProps, InternalSyncProps, RowIdProps } from "./types";
 import type { ViewCellRef, ViewCoord } from "../types";
 import { dataIndexAt } from "./view-rows";
 import { fieldOf } from "../lib/typed";
@@ -93,7 +93,7 @@ export function useDataGridInstanceId(): string {
  * Generic over the consumer's row type `TData` — pass real `ColumnDef<TData, TValue>[]`
  * and a real `getRowId` without an unsafe cast; the internal store stays row-agnostic.
  */
-export function useDataGridStoreProps<TData>(props: DataGridSyncProps<TData>): {
+export function useDataGridStoreProps<TData>(props: DataGridSyncProps<TData> & RowIdProps<TData>): {
   store: StoreApi<DataGridStoreState>;
   actions: DataGridActions<TData>;
 } {
@@ -326,7 +326,7 @@ function useGridStoreCore<TData>(
  * consumer-created store instead — then this component is a pure context shell and the sync
  * loop lives on the consumer's `useDataGridStoreProps` call. `ref` receives the grid's imperative handle.
  */
-export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): ReactNode {
+export function DataGridProvider<TData>(props: DataGridProviderProps<TData> & (ExternalStoreProps | RowIdProps<TData>)): ReactNode {
   const { store: externalStore, children, ref, ...syncProps } = props;
   const [shellWarnings] = useState<GuardrailWarnings>(() => new Set());
   // The prop union makes a sync prop next to `store` a compile error; this catches a cast/untyped caller.

@@ -11,6 +11,7 @@ export {
   type ServerRowsAnswer,
   type DataSourceState,
   type UseDataGridServerRowsScrollOptions,
+  type UseDataGridServerRowsIdOptions,
   type UseDataGridServerRowsScrollResult,
   type UseDataGridServerRowsProviderProps,
   type UseDataGridServerRowsRootProps,

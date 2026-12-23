@@ -39,7 +39,7 @@ export function undoOnCache(cache: Row[], change: DataChange<Row>) {
 }
 ```
 
-`getRowId` defaults to the `id` field of each row, as in the grid. Pass it when your rows use another key.
+`getRowId` defaults to the `id` field of each row, as in the grid. Pass it when your rows use another key, or when `id` is optional in the row type.
 
 These rules apply:
 
