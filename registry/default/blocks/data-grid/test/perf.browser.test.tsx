@@ -3,19 +3,16 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid } from "../data-grid";
 import { budget, plainLoopMs } from "./perf-budget.test-helper";
-import { columns, JUMP_FRACTIONS, longTasksObservable, makeRows, measureJumpSequence, measureScrollFps, measureScrollLongTasks } from "./perf-probe.test-helper";
+import { columns, JUMP_FRACTIONS, longTasksObservable, makeRows, measureJumpSequence, measureScrollFps, measureScrollLongTasks, pairedMedianRatio, plainWindowSwapMs } from "./perf-probe.test-helper";
 // real stylesheet — layout/scroll must be real for a frame-timing probe to mean anything
 import "@/app/global.css";
 import { chromiumBudgets } from "./engine.test-helper";
 
 const IDLE_LOOP_MS = 3;
 
-// the budget is measured in Chromium
-describe.skipIf(!chromiumBudgets)("full-window-swap vs near-idle scroll FPS ratio", () => {
-  // Velocity-aware overscan trades full-swap FPS for the no-blank guarantee (~22 extra leading-edge rows per commit).
-  // Thresholds sit on the measured band (ratio 0.15-0.19, full-swap 19.5-32.3fps); the absolute fps floor is the real guard, since the ratio alone cannot tell "idle got faster" from "full-swap regressed".
-  // 1700 forced-layout frames overflow the 60s default on the slow CI runner; the FPS assertions guard, not the timeout.
-  it("keeps full-swap (800px/frame) FPS competitive with near-idle (8px/frame)", { timeout: 180_000, retry: 0 }, async () => {
+// the bound is measured in Chromium
+describe.skipIf(!chromiumBudgets)("full-window-swap scroll cost", () => {
+  it("keeps a full-swap scroll step (800px) near the cost of a plain DOM window swap", { timeout: 180_000, retry: 0 }, async ({ annotate }) => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />
@@ -23,39 +20,14 @@ describe.skipIf(!chromiumBudgets)("full-window-swap vs near-idle scroll FPS rati
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const swapMs = async () => 1000 / (await measureScrollFps(grid, 800, 40));
+    const plainMs = () => plainWindowSwapMs(80);
 
-    // Thorough interleaved warm-up (both speeds, several rounds) before the measured samples so
-    // neither is unfairly penalized as "first" by cold JIT/layout caches — an under-warmed run
-    // measures a lower (falsely pessimistic) ratio for full-swap specifically.
-    for (let i = 0; i < 5; i++) {
-      await measureScrollFps(grid, 800, 50);
-      await measureScrollFps(grid, 8, 50);
-    }
-
-    // Best-of-3 by ratio, so the reported idle/full-swap pair stays one consistent sample on a noisy machine.
-    let bestRatio = 0;
-    let bestIdle = 0;
-    let bestSwap = 0;
-    for (let i = 0; i < 3; i++) {
-      const idleFps = await measureScrollFps(grid, 8, 200);
-      const fullSwapFps = await measureScrollFps(grid, 800, 200);
-      const ratio = fullSwapFps / idleFps;
-      if (ratio >= bestRatio) {
-        bestRatio = ratio;
-        bestIdle = idleFps;
-        bestSwap = fullSwapFps;
-      }
-    }
-
-    console.log(`perf ratio: idle=${bestIdle.toFixed(1)}fps full-swap=${bestSwap.toFixed(1)}fps bestRatio=${bestRatio.toFixed(3)}`);
-    // Warn below the measured band (0.15-0.19); the hard ratio floor (0.06) catches a collapse. The absolute 15fps floor is the real guard,
-    // and on a slow runner it relaxes to a fraction of this machine's idle fps, looser than the 0.10 ratio floor so the ratio still binds.
-    if (bestRatio < 0.15) {
-      console.warn(`perf ratio ${bestRatio.toFixed(3)} below the 0.15 band — investigate if reproducible.`);
-    }
-    expect(bestRatio).toBeGreaterThanOrEqual(0.06);
-    const swapFloor = Math.min(15, bestIdle * 0.08);
-    expect(bestSwap).toBeGreaterThanOrEqual(swapFloor);
+    await pairedMedianRatio(swapMs, plainMs, 3); // warm-up
+    const ratio = await pairedMedianRatio(swapMs, plainMs);
+    await annotate(`full swap ${ratio.toFixed(2)}x a plain window swap`);
+    // Idle and next to 16 busy processes: 5.6-6.3; with two swaps per step 11.4-12.3.
+    expect(ratio).toBeLessThan(8.5);
   });
 });
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { budget } from "./perf-budget.test-helper";
-import { columns, makeRows, measureScrollFps, type Row } from "./perf-probe.test-helper";
+import { columns, makeRows, measureScrollFps, pairedMedianRatio, type Row } from "./perf-probe.test-helper";
 import "@/app/global.css";
 import { chromiumBudgets } from "./engine.test-helper";
 
@@ -40,32 +40,17 @@ const nextTask = () =>
     channel.port2.postMessage(null);
   });
 
-/** Best full-swap (800 px) steps per second of three runs after a warm-up; each step waits one task, so the height reads and the store write it queued run inside the timing. */
-async function drainedSwapFps(getRowHeight?: (row: Row, i: number) => number | "auto") {
-  const screen = await render(
-    <div style={{ height: 600, width: 1200 }}>
-      <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} getRowHeight={getRowHeight} className="h-150 w-300" />
-    </div>,
-  );
-  await expect.element(page.getByRole("grid")).toBeInTheDocument();
-  const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
-  let scrollTop = 0;
-  const run = async (steps: number) => {
-    const start = performance.now();
-    for (let i = 0; i < steps; i++) {
-      scrollTop = (scrollTop + 800) % Math.max(1, grid.scrollHeight - grid.clientHeight);
-      grid.scrollTop = scrollTop;
-      grid.dispatchEvent(new Event("scroll"));
-      grid.getBoundingClientRect();
-      await nextTask();
-    }
-    return (steps / (performance.now() - start)) * 1000;
-  };
-  await run(60);
-  let best = 0;
-  for (let i = 0; i < 3; i++) best = Math.max(best, await run(120));
-  await screen.unmount();
-  return best;
+/** Milliseconds per full-swap (800 px) step; each step waits one task, so the height reads and the store write it queued run inside the timing. */
+async function drainedSwapMs(grid: HTMLElement, steps: number): Promise<number> {
+  const maxScrollTop = Math.max(1, grid.scrollHeight - grid.clientHeight);
+  const start = performance.now();
+  for (let i = 0; i < steps; i++) {
+    grid.scrollTop = (grid.scrollTop + 800) % maxScrollTop;
+    grid.dispatchEvent(new Event("scroll"));
+    grid.getBoundingClientRect();
+    await nextTask();
+  }
+  return (performance.now() - start) / steps;
 }
 
 // the budget is measured in Chromium
@@ -80,12 +65,26 @@ describe.skipIf(!chromiumBudgets)("variable row heights scroll FPS", () => {
     expect(variable.swap).toBeGreaterThanOrEqual(uniform.swap * 0.9);
   });
 
-  it('keeps the full-swap FPS of getRowHeight "auto" rows near the uniform grid of the same run, with the height reads of each step drained', { timeout: 240_000, retry: 0 }, async ({ annotate }) => {
-    const uniform = await drainedSwapFps();
-    const auto = await drainedSwapFps(() => "auto");
-    await annotate(`uniform ${uniform.toFixed(1)} fps, auto ${auto.toFixed(1)} fps`);
-    // Idle runs measured 0.87x the uniform full-swap FPS; a height read right after each row writes its styles measured 0.48x.
-    expect(auto, `uniform ${uniform.toFixed(1)} fps, auto ${auto.toFixed(1)} fps`).toBeGreaterThanOrEqual(uniform * 0.7);
+  it('keeps a full-swap step of getRowHeight "auto" rows near one of the uniform grid, with the height reads of each step drained', { timeout: 240_000, retry: 0 }, async ({ annotate }) => {
+    const data = makeRows(100_000);
+    await render(
+      <div style={{ width: 1200 }}>
+        <DataGrid aria-label="Uniform" data={data} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />
+        <DataGrid aria-label="Auto" data={data} columns={columns} getRowId={(r) => r.id} getRowHeight={() => "auto"} className="h-150 w-300" />
+      </div>,
+    );
+    const uniform = page.getByRole("grid", { name: "Uniform" });
+    const auto = page.getByRole("grid", { name: "Auto" });
+    await expect.element(uniform).toBeInTheDocument();
+    await expect.element(auto).toBeInTheDocument();
+    const uniformMs = () => drainedSwapMs(uniform.element() as HTMLElement, 40);
+    const autoMs = () => drainedSwapMs(auto.element() as HTMLElement, 40);
+
+    await pairedMedianRatio(autoMs, uniformMs, 3); // warm-up
+    const ratio = await pairedMedianRatio(autoMs, uniformMs);
+    await annotate(`auto rows ${ratio.toFixed(2)}x the uniform step`);
+    // Idle and next to 16 busy processes: 1.07-1.17; with two swaps per step 1.81-1.92, and a height read right after each row writes its styles about 2.
+    expect(ratio).toBeLessThan(1.43);
   });
 
   it('writes the store at most once per frame while auto rows are measured during a scroll', { timeout: 60_000 }, async () => {
