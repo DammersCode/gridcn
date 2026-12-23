@@ -176,9 +176,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, project: browser, part: heavy }
+          # A runner's other test files skew a timing, so the Chromium timing files run alone, one at a time.
+          - { engine: chromium, project: browser, part: perf }
           - { engine: chromium, project: browser, part: rest }
-          - { engine: chromium, project: browser-compiled, part: heavy }
+          - { engine: chromium, project: browser-compiled, part: perf }
           - { engine: chromium, project: browser-compiled, part: rest }
           - { engine: firefox, project: browser, part: heavy-a }
           - { engine: firefox, project: browser, part: heavy-b }
@@ -221,13 +222,16 @@ jobs:
           case "$PART" in
             heavy-a) set -- $HEAVY_A ;;
             heavy-b) set -- $HEAVY_B ;;
-            heavy) set -- $HEAVY_A $HEAVY_B ;;
-            rest) export BROWSER_EXCLUDE="$(for f in $HEAVY_A $HEAVY_B; do printf '**/%s ' "$f"; done)"; set -- ${SHARD:+--shard=$SHARD} ;;
+            perf) set -- --no-file-parallelism perf.browser.test.tsx ;;
+            rest)
+              if [ "$BROWSER_ENGINE" = chromium ]; then export BROWSER_EXCLUDE='**/*perf.browser.test.tsx'
+              else export BROWSER_EXCLUDE="$(for f in $HEAVY_A $HEAVY_B; do printf '**/%s ' "$f"; done)"; fi
+              set -- ${SHARD:+--shard=$SHARD} ;;
             *) echo "unknown part $PART"; exit 1 ;;
           esac
           npx vitest run --project "$PROJECT" "$@"
-          # Touch emulation needs CDP, so the coarse-pointer file (its own pages) runs in the Chromium heavy legs only.
-          if [ "$BROWSER_ENGINE" = chromium ] && [ "$PART" = heavy ]; then npx vitest run --project "${PROJECT/browser/browser-coarse-pointer}"; fi
+          # Touch emulation needs CDP, so the coarse-pointer file (its own pages) runs in the Chromium perf legs only.
+          if [ "$BROWSER_ENGINE" = chromium ] && [ "$PART" = perf ]; then npx vitest run --project "${PROJECT/browser/browser-coarse-pointer}"; fi
 
       - name: Upload failure screenshots
         if: failure()

@@ -7,6 +7,10 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Raised `papaparse` in `data-grid-io` to `^5.7.1`. Older versions parse a crafted quoted CSV file in quadratic time (GHSA-2m3w-6mh6-8j3w). In an app that has the add-on, run `npm install papaparse@^5.7.1`.
+
 ## 2.3.4 - 2026-12-19
 
 - Fixed the select triggers of the filter menu, the sort list, and the page size select. They stay 32px high, like the inputs and buttons beside them, with a select primitive whose default size sets another height, such as the 36px of the new-york-v4 style. This covers the column, operator, join, checkbox value, choice value, and direction selects. (#140)

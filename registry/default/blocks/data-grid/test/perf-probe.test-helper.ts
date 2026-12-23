@@ -55,6 +55,41 @@ export async function measureScrollFps(grid: HTMLElement, deltaPerFrame: number,
   return (frames / elapsedMs) * 1000;
 }
 
+/** Median ratio of `subjectMs` to `referenceMs` over rounds that time both in turn, so a slow or busy machine slows both sides of a ratio. */
+export async function pairedMedianRatio(subjectMs: () => number | Promise<number>, referenceMs: () => number | Promise<number>, rounds = 7): Promise<number> {
+  const ratios: number[] = [];
+  for (let round = 0; round < rounds; round++) {
+    const subject = await subjectMs();
+    ratios.push(subject / (await referenceMs()));
+  }
+  return ratios.sort((a, b) => a - b)[Math.floor(rounds / 2)]!;
+}
+
+/** Same-run reference for a full-window swap: milliseconds per step that replaces a window of 40 plain rows with 9 text cells and flushes the layout. */
+export function plainWindowSwapMs(steps: number): number {
+  const host = document.body.appendChild(document.createElement("div"));
+  host.style.cssText = "height:600px;width:1200px;overflow:auto";
+  let text = 0;
+  const start = performance.now();
+  for (let step = 0; step < steps; step++) {
+    const rows = Array.from({ length: 40 }, () => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;height:36px";
+      for (let i = 0; i < 9; i++) {
+        const cell = row.appendChild(document.createElement("div"));
+        cell.style.cssText = "width:120px;padding:0 8px;overflow:hidden;white-space:nowrap";
+        cell.textContent = `cell ${text++}`;
+      }
+      return row;
+    });
+    host.replaceChildren(...rows);
+    host.getBoundingClientRect();
+  }
+  const elapsedMs = performance.now() - start;
+  host.remove();
+  return elapsedMs / steps;
+}
+
 /** Whether the engine reports `longtask` entries; WebKit and Firefox do not, so a long-task total there is always 0. */
 export const longTasksObservable = PerformanceObserver.supportedEntryTypes.includes("longtask");
 
