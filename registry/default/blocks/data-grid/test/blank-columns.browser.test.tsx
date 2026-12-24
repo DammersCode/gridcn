@@ -1,0 +1,221 @@
+import { userEvent } from "vitest/browser";
+import { describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-react";
+import { StrictMode, useState } from "react";
+import { DataGrid, type ColumnDef, type ColumnInsertAt, type DataChange, type DataGridProviderProps } from "@/registry/default/blocks/data-grid/data-grid";
+import "@/app/global.css";
+
+type Row = { id: string } & Record<string, string>;
+type Col = ColumnDef<Row, unknown>;
+const col = (id: string, extra: Partial<Col> = {}): Col => ({ id, header: id, accessorKey: id, width: 120, ...extra });
+
+type Options = {
+  rows?: number;
+  extra?: Partial<Pick<DataGridProviderProps<Row>, "spareColumn" | "spareRow" | "rowMarkers" | "readOnly">>;
+  /** Runs before the app adds the columns; a rejection refuses them. */
+  before?: () => void | Promise<void>;
+  define?: (id: string) => Col;
+  first?: Col[];
+};
+
+async function mount({ rows = 3, extra = {}, before, define = col, first = [col("a"), col("b")] }: Options = {}) {
+  const inserts: ColumnInsertAt<Row>[] = [];
+  const changes: DataChange<Row>[] = [];
+  let next = 0;
+  let made = 0;
+  function Host() {
+    const [columns, setColumns] = useState<Col[]>(first);
+    const [data, setData] = useState<readonly Row[]>(() => Array.from({ length: rows }, (_, i) => ({ id: `r${i}`, a: `a${i}`, b: `b${i}` })));
+    return (
+      <>
+        <DataGrid
+          className="h-75 w-[600px]"
+          aria-label="Sheet"
+          data={data}
+          columns={columns}
+          spareColumn="grow"
+          spareRow="grow"
+          createRow={() => ({ id: `new${made++}` })}
+          columnActions={{
+            insert: async (at) => {
+              inserts.push(at);
+              await before?.();
+              const added = Array.from({ length: at.count }, () => define(`n${next++}`));
+              setColumns((prev) => prev.toSpliced(at.index, 0, ...added));
+            },
+          }}
+          onDataChange={(rowsNow, change) => {
+            changes.push(change);
+            setData(rowsNow);
+          }}
+          {...extra}
+        />
+        <button type="button" data-after="">
+          After
+        </button>
+      </>
+    );
+  }
+  await render(
+    <StrictMode>
+      <Host />
+    </StrictMode>,
+  );
+  await vi.waitFor(() => expect(layer()).toBeTruthy());
+  return { inserts, changes };
+}
+
+const grid = () => document.querySelector<HTMLElement>('[role="grid"]')!;
+const layer = () => document.querySelector<HTMLElement>("[data-grid-blank-columns]")!;
+const cellOf = (row: number, column: number) => document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${row + 2}"] [role="gridcell"][aria-colindex="${column + 1}"]`);
+const blankCount = (columns: number) => Number(grid().getAttribute("aria-colcount")) - columns;
+const rowHeight = () => cellOf(0, 0)!.getBoundingClientRect().height;
+const rest = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Clicks the middle of blank column `offset` in view row `row`. */
+const clickBlank = (row: number, offset: number) => userEvent.click(layer(), { position: { x: 150 * offset + 75, y: Math.round((row + 0.5) * rowHeight()) } });
+const focused = (row: number, column: number) => vi.waitFor(() => expect(document.activeElement).toBe(cellOf(row, column)));
+
+describe("the blank columns on screen", () => {
+  it("start right of the last column, count in aria-colcount, and end with the header", async () => {
+    await mount({ extra: { spareColumn: 2 } });
+    const box = layer().getBoundingClientRect();
+    expect(Math.abs(box.left - cellOf(0, 1)!.getBoundingClientRect().right)).toBeLessThan(1);
+    expect([Math.round(box.width), blankCount(2)]).toEqual([300, 2]);
+    const header = document.querySelector("[data-grid-blank-column-header]")!.getBoundingClientRect();
+    expect([Math.round(header.left - box.left), Math.round(header.width)]).toEqual([0, 300]);
+  });
+
+  it.each([
+    ["Arrow Right", "{ArrowRight}"],
+    ["Tab", "{Tab}"],
+  ])("%s from the last column lands on the blank column", async (_name, key) => {
+    const { inserts } = await mount();
+    await userEvent.click(cellOf(0, 1)!);
+    await userEvent.keyboard(key);
+    await focused(0, 2);
+    expect(inserts).toEqual([]);
+  });
+
+  it("Shift+Tab goes back, and Escape then Tab leaves the grid", async () => {
+    await mount();
+    await userEvent.click(cellOf(0, 1)!);
+    await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
+    await focused(0, 1);
+    await userEvent.keyboard("{Escape}{Tab}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector("[data-after]")));
+  });
+
+  it("Tab leaves a grid without blank columns, as before", async () => {
+    await render(
+      <>
+        <DataGrid aria-label="Plain" defaultData={[{ id: "1", a: "x" }]} columns={[col("a"), col("b")]} />
+        <button type="button" data-after="" />
+      </>,
+    );
+    await userEvent.click(cellOf(0, 0)!);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(document.querySelector("[data-after]"));
+  });
+
+  it("a click on a blank cell selects it and never writes the last column", async () => {
+    const { changes, inserts } = await mount();
+    await clickBlank(1, 1);
+    await focused(1, 3);
+    expect([changes, inserts, cellOf(1, 1)?.textContent]).toEqual([[], [], "b1"]);
+  });
+
+  it("a scroll to the end adds columns once, up to 50, and a scroll back gives them back", async () => {
+    await mount();
+    expect(blankCount(2)).toBe(10);
+    grid().scrollLeft = grid().scrollWidth;
+    await vi.waitFor(() => expect(blankCount(2)).toBe(20));
+    await rest();
+    expect(blankCount(2)).toBe(20);
+    for (let i = 0; i < 6; i++) {
+      grid().scrollLeft = grid().scrollWidth;
+      await rest(120);
+    }
+    expect(blankCount(2)).toBe(50);
+    grid().scrollLeft = 0;
+    await vi.waitFor(() => expect(blankCount(2)).toBe(10));
+  });
+
+  it.each([
+    ["a read-only grid", { extra: { readOnly: true } }],
+    ["a column pinned to the end", { first: [col("a"), col("b", { pin: "end" })] }],
+  ])("%s shows none", async (_name, options) => {
+    await mount({ extra: { spareColumn: 2 } });
+    document.body.replaceChildren();
+    await mount(options as Options).catch(() => {});
+    expect(layer()).toBeNull();
+  });
+});
+
+describe("a write into a blank column", () => {
+  it('"x" asks the app for one column, writes once, and Enter moves down', async () => {
+    const { inserts, changes } = await mount();
+    await userEvent.click(cellOf(0, 1)!);
+    await userEvent.keyboard("{ArrowRight}x{Enter}");
+    await vi.waitFor(() => expect(cellOf(0, 2)?.textContent).toBe("x"));
+    expect(inserts.map(({ index, count }) => [index, count])).toEqual([[2, 1]]);
+    expect(changes.map(({ source, ops }) => [source, ops.length])).toEqual([["edit", 1]]);
+    await focused(1, 2);
+  });
+
+  it("in the third blank column and the second blank row creates three columns and two rows as one change", async () => {
+    const { inserts, changes } = await mount({ rows: 1 });
+    await clickBlank(2, 1);
+    await focused(2, 3);
+    await userEvent.keyboard("{ArrowRight}x{Enter}");
+    await vi.waitFor(() => expect(cellOf(2, 4)?.textContent).toBe("x"));
+    expect(inserts.map(({ count }) => count)).toEqual([3]);
+    expect(changes.map(({ ops }) => ops.map((op) => op.type))).toEqual([["insert", "insert"]]);
+  });
+
+  it("types across: Tab after a text goes on to the next blank column, and no value is lost while the app answers", async () => {
+    const { inserts } = await mount({ before: () => rest(80) as Promise<void> });
+    await userEvent.click(cellOf(0, 1)!);
+    await userEvent.keyboard("{ArrowRight}one{Tab}two{Tab}three{Enter}");
+    await vi.waitFor(() => expect([2, 3, 4].map((column) => cellOf(0, column)?.textContent)).toEqual(["one", "two", "three"]), { timeout: 4000 });
+    expect(inserts.reduce((sum, { count }) => sum + count, 0)).toBe(3);
+  });
+
+  it("Escape and an empty text ask for nothing", async () => {
+    const { inserts, changes } = await mount();
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("x{Escape}{F2}{Enter}");
+    await rest(100);
+    expect([inserts, changes]).toEqual([[], []]);
+  });
+
+  it("a refused column gives the text back in an open editor and changes nothing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { changes } = await mount({ before: () => Promise.reject(new Error("no")) });
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("x{Enter}");
+    await vi.waitFor(() => expect(cellOf(0, 2)?.querySelector("input")?.value).toBe("x"));
+    expect([changes, blankCount(2) > 0]).toEqual([[], true]);
+  });
+
+  it("a value that the new column refuses comes back in its editor with the message", async () => {
+    const { changes } = await mount({ define: (id) => col(id, { validate: () => "Not allowed" }) });
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("x{Enter}");
+    await vi.waitFor(() => expect(cellOf(0, 2)?.querySelector("input")?.value).toBe("x"));
+    expect(cellOf(0, 2)?.textContent).toContain("Not allowed");
+    expect(changes).toEqual([]);
+  });
+
+  it("a click on another cell commits the text and keeps the cursor there", async () => {
+    await mount();
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("x");
+    await userEvent.click(cellOf(2, 0)!);
+    await vi.waitFor(() => expect(cellOf(0, 2)?.textContent).toBe("x"));
+    await focused(2, 0);
+  });
+});

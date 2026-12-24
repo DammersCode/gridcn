@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import type { Keymap, ViewCoord } from "../types";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState, SelectionPointer } from "../store/types";
@@ -9,7 +9,6 @@ import { useDataGridActions, useDataGridRawStore } from "../store";
 import { visualArrowKey } from "../virtualization/direction";
 import { isForeignEvent } from "./portaled-events";
 import { gridAttrSelector } from "../data-attributes";
-import { stepColumn } from "../store/group-positions";
 import { findLastIndex } from "../lib/typed";
 import { isComposingKey } from "./is-composing-key";
 import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
@@ -22,6 +21,8 @@ import { getCellValue } from "../columns/column-helpers";
 import { createWarnOnce } from "../is-dev";
 import { closestGridRoot } from "./closest-grid-root";
 import { getInternalActions } from "../store/internal-actions";
+import { blankColumnCount } from "../store/blank-columns";
+import { columnAfterStep } from "../store/selection-internals";
 import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
@@ -31,7 +32,16 @@ function leavesGridOnTab(action: keyof Keymap, key: string, state: DataGridStore
   if (key !== "Tab" || !state.activeCell) return false;
   const dx = action === "moveRight" || action === "moveRightKeepSelection" ? 1 : action === "moveLeft" || action === "moveLeftKeepSelection" ? -1 : 0;
   const { col, row } = state.activeCell;
-  return dx !== 0 && stepColumn(state, row, col, dx) === col;
+  return dx !== 0 && columnAfterStep(state, { row, col }, dx) === col;
+}
+
+/**
+ * The move of an unbound Tab: with blank columns the grid is a sheet, so Tab steps through its cells, out of an inline editor too.
+ * It leaves the grid at the last blank column and after Escape, and never moves in a popup, whose cell is not its ancestor.
+ */
+function tabMove(event: ReactKeyboardEvent<HTMLElement>, state: DataGridStoreState, cell: HTMLElement | null | undefined): "moveRight" | "moveLeft" | null {
+  if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || !cell || blankColumnCount(state) === 0) return null;
+  return event.shiftKey ? "moveLeft" : "moveRight";
 }
 
 /** The active cell, when `cell` sits in an action column (`selectable: false`): Escape from its control returns there, as the cell itself never takes the cursor. */
@@ -104,6 +114,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
   // weak, so the last key event and its removed editor input are not kept alive
   const [handledKeyEvents] = useState(() => new WeakSet<Event>());
   const [warnOnce] = useState(createWarnOnce);
+  // Escape, then Tab leaves a grid whose Tab moves the cell
+  const escaped = useRef(false);
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
       // A key from a nested grid or this grid's detail is theirs; portaled editor keys go on to the edit checks below.
@@ -118,6 +130,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
 
       const state = storeApi.getState();
       const editing = state.editing;
+      const afterEscape = escaped.current;
+      if (!MODIFIER_KEYS.has(event.key)) escaped.current = event.key === "Escape" && editing === null;
 
       // Arrow keys move on screen: under RTL, ArrowRight is the previous column index. Swapping the key here, where a key
       // becomes an action, keeps every navigation helper and custom keymap logical. Tab and Home/End are logical already.
@@ -200,7 +214,9 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         if (state.activeCell) scrollActiveCellIntoView(state.activeCell);
         return;
       }
-      if (action) dispatch(action);
+      const tab = action === null && !inControl && !afterEscape ? tabMove(event, state, cell) : null;
+      const run = action ?? tab;
+      if (run) dispatch(run);
     },
     [actions, handledKeyEvents, isMacRef, keymap, layoutRef, markSelectionPointer, pendingActionFrameRef, scrollActiveCellIntoView, scrollRef, storeApi, warnOnce],
   );

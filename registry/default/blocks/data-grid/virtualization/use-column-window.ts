@@ -93,7 +93,8 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindow
 
   // dir="rtl" scroll containers report scrollLeft <= 0 growing negative as the user scrolls;
   // normalize to the same rightward-positive axis the cumulative widths are built on.
-  const scrollLeft = Math.abs(snapshot.scrollLeft);
+  // Blank columns follow the content, so the scroll can pass it: the window then stays at the last columns.
+  const scrollLeft = Math.min(Math.abs(snapshot.scrollLeft), contentWidth > 0 && snapshot.clientWidth > 0 ? Math.max(0, contentWidth - snapshot.clientWidth) : Infinity);
 
   // When content is narrower than the viewport, the trailing edge is the content's own edge, not the viewport's.
   const effectiveClientWidth = contentWidth > 0 ? Math.min(snapshot.clientWidth, contentWidth) : snapshot.clientWidth;

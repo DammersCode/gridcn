@@ -23,6 +23,8 @@ import { DropLine } from "./drop-line";
 import { COLUMN_BORDER } from "./columns/column-border";
 import { useDataGridInternalActions, useDataGridLabels } from "./store/hooks";
 import { useDataGridStore } from "./store/provider";
+import { blankColumnCount } from "./store/blank-columns";
+import { DataGridBlankColumnHeader } from "./rows/blank-columns";
 import { cn } from "@/lib/utils";
 import type { HeaderEndRenderer } from "./root-props";
 
@@ -200,7 +202,8 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     />
   );
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
-  const headerEnd = renderHeaderEnd && <DataGridHeaderEnd render={renderHeaderEnd} lastColumnId={columns.at(-1)?.pin === "end" ? null : columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
+  const blankColumns = useDataGridStore(blankColumnCount) > 0;
+  const headerEnd = blankColumns ? <DataGridBlankColumnHeader /> : renderHeaderEnd && <DataGridHeaderEnd render={renderHeaderEnd} lastColumnId={columns.at(-1)?.pin === "end" ? null : columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
   const indicator = dragState && dropIndicator && (
     <div style={dropIndicator.style}>
       <DropLine edge={dragState.position} orientation="vertical" place={dropIndicator.place} />

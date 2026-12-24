@@ -648,6 +648,11 @@
           "target": "components/data-grid/rows/marker-cell.tsx"
         },
         {
+          "path": "registry/default/blocks/data-grid/rows/blank-columns.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/blank-columns.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid/rows/blank-rows.tsx",
           "type": "registry:component",
           "target": "components/data-grid/rows/blank-rows.tsx"
@@ -998,9 +1003,19 @@
           "target": "components/data-grid/store/column-actions.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/blank-writes.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/blank-writes.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/spare-row.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/spare-row.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/blank-columns.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/blank-columns.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/store/spare-row-view.ts",

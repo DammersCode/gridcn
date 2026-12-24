@@ -1,4 +1,5 @@
 import { selectCell as selectCellPure } from "../selection";
+import { isBlankColumn } from "./blank-columns";
 import { clampCursor, fullViewOf, pageStartOf, selectCellOf } from "./compute";
 import { exceedsBrowserCap, withBlankRows, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataGridStoreState } from "./types";
@@ -93,7 +94,7 @@ export function followSpareRow(
   if (editing && stays && editCol !== -1) Object.assign(kept, { editing: { ...editing, coord: { row: editing.coord.row + rowsAdded, col: editCol } }, editingError: s.editingError });
   // a draft without an editor waits for the verdict of an activation, and that verdict still writes it
   else if (editing || !stays) Object.assign(kept, { spareDraft: null, ...(editing && { editing: null, editingError: null }) });
-  const col = active ? colOf(s.visibleColumns[active.col]?.id) : -1;
+  const col = active ? (isBlankColumn(s, active.col) ? active.col : colOf(s.visibleColumns[active.col]?.id)) : -1;
   if (onSpare && stays && col !== -1) {
     const cell = { row: active.row + rowsAdded, col };
     const selection = followed.selection ?? s.selection;

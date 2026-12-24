@@ -155,6 +155,7 @@ const CONFIG_KEYS = [
   "labels",
   "createRow",
   "spareRow",
+  "spareColumn",
   "columnActions",
   "onBeforeDeleteColumns",
   "duplicateRow",

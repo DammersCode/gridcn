@@ -170,6 +170,12 @@ export type DataGridSyncProps<TData = unknown> = {
    * `useDataGridServerRows` shows it after the last row once that row is loaded. If you fetch the pages yourself, pass it only on the last page.
    */
   spareRow?: boolean | "inline" | number | "grow" | undefined;
+  /**
+   * Blank columns after the last column, at most 50; `"grow"` adds more as the user scrolls or moves the cursor to their end. Default none.
+   * A click selects a blank cell. Typing there calls `columnActions.insert` for every column up to it, then writes the text as one change.
+   * It needs `columnActions.insert`. A read-only, grouped, tree, or pivot grid and one with a column pinned to the end show none, and `renderHeaderEnd` draws no track beside them.
+   */
+  spareColumn?: number | "grow" | undefined;
   /** The column gestures the grid offers; each callback adds its header menu items. The app keeps owning `columns` and applies each change. */
   columnActions?: DataGridColumnActions<TData> | undefined;
   /** Confirms a column delete before `columnActions.remove` runs; `false`, or a promise of `false`, cancels it. Undo and redo skip it. */

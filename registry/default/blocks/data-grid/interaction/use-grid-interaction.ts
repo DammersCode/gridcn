@@ -21,6 +21,7 @@ import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent } from "./event-ownershi
 import { useDataGridActions, useDataGridRawStore } from "../store";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./portaled-events";
+import { isBlankColumn } from "../store/blank-columns";
 import { isSpareRow, lastCursorRow, layoutGeometryOf } from "../store/spare-row-view";
 import { getInternalActions } from "../store/internal-actions";
 import { dispatchGridAction, hasActivateCell } from "./dispatch-grid-action";
@@ -272,7 +273,7 @@ function blankCellAt(env: PressEnv, layout: InteractionLayout, event: ReactMouse
   if (event.target instanceof Element && event.target.closest("[data-grid-blank-marker]")) return null;
   const state = storeApi.getState();
   const coord = pointerToCell(event.clientX, event.clientY, scrollRef.current, layout, lastCursorRow(state) + 1);
-  return coord !== null && isSpareRow(state, coord.row) ? coord : null;
+  return coord !== null && (isSpareRow(state, coord.row) || (isBlankColumn(state, coord.col) && coord.row < state.viewIndex.length)) ? coord : null;
 }
 
 function headerPointerDown(env: PressEnv, columnIndex: number, event: ReactPointerEvent<HTMLElement>): void {
@@ -467,8 +468,9 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     if (!pressed) return;
     // the default action moves the focus to the grid root, or leaves it in a text field outside
     event.preventDefault();
-    const { editing, focusImpl } = storeApi.getState();
-    if (editing?.coord.row !== pressed.row || editing.coord.col !== pressed.col) focusImpl?.();
+    const { editing, blankEdit, focusImpl } = storeApi.getState();
+    const edited = (editing ?? blankEdit)?.coord;
+    if (edited?.row !== pressed.row || edited.col !== pressed.col) focusImpl?.();
   }, [storeApi]);
   const onBlankClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     const coord = blankTapRef.current ? blankCellAt(env, layoutRef.current, event) : null;

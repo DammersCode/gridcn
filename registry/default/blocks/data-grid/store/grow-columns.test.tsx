@@ -18,7 +18,7 @@ function mount(insert: Insert, extra: Partial<DataGridSyncProps<Row>> = {}) {
   const calls: ColumnInsertAt<Row>[] = [];
   const records: ColumnActionRecord[] = [];
   const onError = vi.fn();
-  const plugin: DataGridPlugin<Row> = { name: "watch", onColumnAction: (record) => void records.push(record as ColumnActionRecord) };
+  const plugin: DataGridPlugin<Row> = { name: "watch", onColumnAction: (record) => void records.push(record) };
   const plugins = [plugin];
   let store!: StoreApi<DataGridStoreState>;
   let next = 0;
@@ -39,7 +39,7 @@ function mount(insert: Insert, extra: Partial<DataGridSyncProps<Row>> = {}) {
       },
     };
     return (
-      <DataGridProvider columns={columns} getRowId={(r: Row) => r.id} defaultData={[{ id: "1", a: "x" } as Row]} columnActions={columnActions} plugins={plugins} onError={onError} readOnly={readOnly} {...extra}>
+      <DataGridProvider columns={columns} getRowId={(r: Row) => r.id} defaultData={[{ id: "1", a: "x" }]} columnActions={columnActions} plugins={plugins} onError={onError} readOnly={readOnly} {...extra}>
         <Probe />
       </DataGridProvider>
     );

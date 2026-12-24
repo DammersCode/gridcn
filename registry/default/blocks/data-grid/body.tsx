@@ -35,7 +35,9 @@ import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
 import { FLASH_KEYFRAMES } from "./cell";
 import { DataGridSpareRow, useSpareRowMode } from "./rows/spare-row";
+import { DataGridBlankColumns } from "./rows/blank-columns";
 import { DataGridBlankRows } from "./rows/blank-rows";
+import { blankColumnCount } from "./store/blank-columns";
 import { blankRowCount, layoutGeometryOf } from "./store/spare-row-view";
 import { COLUMN_BORDER } from "./columns/column-border";
 import { createRowElementRegistry } from "./row-element-registry";
@@ -435,6 +437,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
   const blankCount = useDataGridStore(blankRowCount);
   const layoutGeometry = useDataGridStore(layoutGeometryOf);
+  const hasBlankColumns = useDataGridStore((s) => blankColumnCount(s) > 0);
   const rowWindow = useRowWindow(scrollRef, { rowCount: rowCount + blankCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry: layoutGeometry, overscan: virtualized ? undefined : Infinity });
   const { measured, element: scrollElement } = rowWindow;
   // The window counts the blank rows after the data rows; the rows below are the data rows in it.
@@ -528,6 +531,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         {/* an absolute overlay finds no grid line below the data rows unless an item in the flow makes the tracks */}
         {rowWindow.end > rowCount && <div aria-hidden="true" style={{ gridColumnStart: 1, gridRowStart: rowWindow.end - gridOrigin }} />}
         {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}
+        {hasBlankColumns && <DataGridBlankColumns start={rowWindow.start} end={rowWindow.end} geometry={layoutGeometry} top={effectiveHeaderHeight - canvasBaseOffset} ariaRowIndexOf={(row) => rowGeometry.ariaIndexOf(row) + 1 + ariaRowIndexOffset} />}
         {spareMode === "inline" && blankCount === 0 && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>
       {/* after the last row while the rows are short, else stuck above the pinned-bottom band */}

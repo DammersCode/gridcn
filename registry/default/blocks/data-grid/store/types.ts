@@ -366,6 +366,12 @@ export type DataGridStoreState = Omit<
   serverPageSize: number | null;
   /** The row `createRow` made for an edit on the spare row, until the edit commits or cancels. */
   spareDraft: { row: unknown; rowId: string; gap: readonly unknown[] } | null;
+  /** How many blank columns `spareColumn="grow"` holds after the last column. */
+  blankColumns: number;
+  /** The open text editor on a blank column, which has no column definition yet. */
+  blankEdit: { coord: ViewCoord; initialText: string; error: string | null; session: number } | null;
+  /** The texts that wait for their column or row, oldest first; their cells show them. */
+  blankWrites: readonly { coord: ViewCoord; text: string; blankRow: boolean }[];
   /** How many blank rows `spareRow="grow"` holds after the last row. */
   blankRows: number;
   /**
@@ -398,7 +404,7 @@ export type ReadonlyStateArrays = { columnOrder: readonly string[] | null; sortS
 /** {@link DataGridStoreState} as readers see it: the {@link ReadonlyStateArrays} fields are `readonly`. A helper that only reads picks from this type. */
 export type ReadableStoreState = Omit<DataGridStoreState, keyof ReadonlyStateArrays> & ReadonlyStateArrays;
 
-export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail" | "spareDraft" | "blankRows";
+export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail" | "spareDraft" | "blankRows" | "blankColumns" | "blankEdit" | "blankWrites";
 
 export type { ApplyCellUpdatesOptions, CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, MoveRowsTarget, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions } from "./action-types";

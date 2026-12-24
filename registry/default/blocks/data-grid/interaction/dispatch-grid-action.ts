@@ -29,6 +29,7 @@ import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
+import { isBlankColumn } from "../store/blank-columns";
 import { hasBlankRows, isSpareRow, layoutGeometryOf } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -312,7 +313,7 @@ const EDITING_HANDLERS: { [A in GridAction]?: Handler<A> } = {
     if (state.readOnly || !state.activeCell) return;
     const spare = isSpareRow(state, state.activeCell.row);
     if (hasActivateCell(state, state.activeCell) && (!spare || mayWriteSpareCell(state, state.activeCell))) getInternalActions(d.storeApi)._activateCellAt(state.activeCell);
-    else if (spare && !hasBlankRows(state)) getInternalActions(d.storeApi)._addSpareRow();
+    else if (spare && !hasBlankRows(state) && !isBlankColumn(state, state.activeCell.col)) getInternalActions(d.storeApi)._addSpareRow();
     else d.actions.startEditingAt(state.activeCell);
   },
   typeToReplace: (d) => {
@@ -520,7 +521,9 @@ export function dispatchGridAction(args: GridActionDispatch): void {
   };
   if (runCommand(d) || !hasHandler(args.action)) return;
   // the spare row holds no data, so a row or range action has nothing to act on
-  if (isSpareRow(state, state.activeCell?.row ?? 0) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
+  const inBlankColumn = isBlankColumn(state, state.activeCell?.col ?? 0);
+  if (inBlankColumn && args.action === "selectColumn") return;
+  if ((inBlankColumn || isSpareRow(state, state.activeCell?.row ?? 0)) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
   if (d.rowCount === 0 && !isSpareRow(state, 0) && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);
@@ -557,6 +560,12 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   const colCount = state.visibleColumns.length;
   const dx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
   const dy = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+  if (isBlankColumn(state, active.col)) {
+    if (dy !== 0) return { row: dy < 0 ? 0 : Math.max(0, rowCount - 1), col: active.col };
+    if (dx > 0) return active;
+    // the blank columns between the cursor and the last column hold nothing to stop at
+    active = { row: active.row, col: colCount };
+  }
   if (hasBlankRows(state) && isSpareRow(state, active.row)) {
     if (dx !== 0) return { row: active.row, col: dx < 0 ? 0 : Math.max(0, colCount - 1) };
     // the blank rows between the cursor and the last row hold nothing to stop at

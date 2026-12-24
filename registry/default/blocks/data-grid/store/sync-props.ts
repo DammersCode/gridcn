@@ -225,6 +225,7 @@ function configCallbacks(props: InternalSyncProps) {
     enableMultiSort: props.enableMultiSort,
     createRow: props.createRow,
     spareRow: props.spareRow,
+    spareColumn: props.spareColumn,
     columnActions: props.columnActions,
     onBeforeDeleteColumns: props.onBeforeDeleteColumns,
     duplicateRow: props.duplicateRow,
@@ -290,6 +291,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         warnAsyncSlots(props, deps.warnStoreOnce);
         warnMouseHandlerArity(props, deps.warnStoreOnce);
         warnCellTypeValidateArity(props, deps.warnStoreOnce);
+        if (props.spareColumn && !props.columnActions?.insert) deps.warnStoreOnce("spareColumn insert", "spareColumn needs columnActions.insert: pass it so a write into a blank column can add the column; no blank column renders until then");
         if (props.spareRow && !props.createRow) deps.warnStoreOnce("spareRow createRow", "spareRow needs createRow: pass createRow so the spare row can make a row; no spare row renders until then");
       }
       warnShadowedCommands(memory, props);

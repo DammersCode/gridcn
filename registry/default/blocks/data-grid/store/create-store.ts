@@ -36,6 +36,7 @@ import { createColumnLayoutActions, createColumnWidthActions } from "./column-la
 import { createSpecActions } from "./spec-actions";
 import { createLifecycleInternals } from "./lifecycle-internals";
 import { createRegistrations } from "./registrations";
+import { createBlankWrites } from "./blank-writes";
 import { createSelectionInternals } from "./selection-internals";
 import { resolveInitLayout, resolveInitSpec, resolveInitView, seedSyncMemory } from "./init-seed";
 import { initialStoreState } from "./initial-state";
@@ -43,6 +44,7 @@ import { createUnknownColumnDrops } from "./known-columns";
 import { restartRowGesture, rowGestureAt } from "./row-gestures";
 import { watchStore } from "./store-watch";
 import type { StoreKit, StoreScope } from "./store-kit";
+import { settleBlankColumns } from "./blank-columns";
 import { settleSpareRow } from "./spare-row-view";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -155,7 +157,7 @@ function initialPlugins({ init, pluginWarnOnce }: StoreScope, api: StoreApi<Data
 /** The first state of one store with its actions, and the internal seams registered for the provider and the mounted grid. */
 function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>["setState"], get: StoreApi<DataGridStoreState>["getState"], api: StoreApi<DataGridStoreState>): DataGridStoreState {
   const { rowHeights, dataWrite } = scope;
-  const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, settleSpareRow(s, withClientPivot(scope, s, keepTreeChecks(s, withGroupLayout(s, patch))))));
+  const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, settleBlankColumns(s, settleSpareRow(s, withClientPivot(scope, s, keepTreeChecks(s, withGroupLayout(s, patch)))))));
   const kit: StoreKit = { ...scope, set, get, api };
   const firstPlugins = initialPlugins(scope, api);
   const flashes = createFlashCells(kit);
@@ -184,6 +186,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
     ...createEditInternals(kit, writes),
     ...createColumnActionInternals(kit),
     ...createSelectionInternals(kit),
+    ...createBlankWrites(kit),
     ...createLifecycleInternals(kit, syncPhase, flashes),
     ...createSelectionEventActions(kit),
     ...createRegistrations(kit),

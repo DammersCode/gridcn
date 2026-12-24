@@ -57,6 +57,7 @@ import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 import { hasActiveFilters } from "./sort-filter/filter-tree";
 import { useSpareRowMode } from "./rows/spare-row";
+import { BLANK_COLUMN_WIDTH, blankColumnCount } from "./store/blank-columns";
 import { layoutGeometryOf, spareRowCount as countSpareRows } from "./store/spare-row-view";
 
 const HEADER_END_WIDTH = 36;
@@ -390,11 +391,12 @@ function useRootShape<TData>(props: DataGridRootProps<TData>) {
   const pinnedTopHeight = topBandRowCount * rowHeight + errorSlot;
   const spareMode = useSpareRowMode();
   const spareRowCount = useDataGridStore(countSpareRows);
+  const blankColumns = useDataGridStore(blankColumnCount);
   // The stuck spare row reserves its height like a pinned-bottom band.
   const pinnedBottomHeight = (bottomBandRowCount + (spareMode === "sticky" ? 1 : 0)) * rowHeight;
   // Where data row 0 starts: the header track plus the pinned-top band and the error bar.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
-  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, layoutGeometry, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, spareMode, spareRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
+  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, layoutGeometry, blankColumns, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, spareMode, spareRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
 }
 
 type RootShape = ReturnType<typeof useRootShape>;
@@ -402,7 +404,7 @@ type RootShape = ReturnType<typeof useRootShape>;
 /** The column layout, the interaction over it, and the root's registrations, warnings, and scroll-driven writers. */
 function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootShape) {
   const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, rowHeight: rowHeightProp, markerWidth: markerWidthProp, density, renderHeaderMenu, renderHeaderFilter, renderHeaderEnd, headerEndWidth = HEADER_END_WIDTH } = props;
-  const { scrollRef, viewportRef, rowHeight, rowGeometry, layoutGeometry, effectiveHeaderHeight, pinnedBottomHeight, direction, visibleColumns } = shape;
+  const { scrollRef, viewportRef, rowHeight, rowGeometry, layoutGeometry, blankColumns, effectiveHeaderHeight, pinnedBottomHeight, direction, visibleColumns } = shape;
   // a boolean, not the full activeCell: a ViewCoord subscription would re-render the root on every cell move
   const hasActiveCell = useDataGridHasActiveCell();
   const storeApi = useDataGridRawStore();
@@ -417,14 +419,14 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
   // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
-  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd ? Math.max(0, headerEndWidth) || 0 : 0);
+  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd && blankColumns === 0 ? Math.max(0, headerEndWidth) || 0 : 0);
   const { trackLefts: lefts, trackRights: rights, widths, pins } = layout;
 
   const keymap = useDataGridKeymap();
   const readOnly = useDataGridReadOnly();
   const interactionLayout: InteractionLayout = useMemo(
-    () => ({ trackLefts: lefts, trackRights: rights, rowGeometry: layoutGeometry, dataRowTop: effectiveHeaderHeight, pinnedBottomHeight, ...pinnedBandWidths(layout.markerWidth, widths, pins), pins, direction }),
-    [lefts, rights, layoutGeometry, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction],
+    () => ({ trackLefts: lefts, trackRights: rights, rowGeometry: layoutGeometry, blankColumnCount: blankColumns, dataRowTop: effectiveHeaderHeight, pinnedBottomHeight, ...pinnedBandWidths(layout.markerWidth, widths, pins), pins, direction }),
+    [lefts, rights, layoutGeometry, blankColumns, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction],
   );
   const hasPinnedLeft = interactionLayout.pinnedLeftWidth > 0;
   const hasPinnedRight = interactionLayout.pinnedRightWidth > 0;
@@ -464,7 +466,7 @@ const usableOverscan = (overscan: number | undefined): number | undefined => (ov
 
 /** The rendered columns, the content height, and the styles of the scroll box and the viewport. */
 function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
-  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction, spareMode, spareRowCount } = shape;
+  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction, spareMode, spareRowCount, blankColumns } = shape;
   const { widths, pins, totalWidth } = layout;
   const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: enableVirtualization ? usableOverscan(columnOverscan) : Infinity }, visibleColumns.length);
 
@@ -485,7 +487,7 @@ function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loa
 
   // Unmeasured (server HTML, hydration): `100cqi` of the content box stands in for clientWidth; the intrinsic size and the track keep the width and the scroll range.
   const unmeasured = !mounted && !dimensions.clientWidth;
-  const { rootStyle, contentStyle, stickyTrackStyle } = scrollBoxStyles({ unbounded, unmeasured, contentHeight, totalWidth, dimensions });
+  const { rootStyle, contentStyle, stickyTrackStyle } = scrollBoxStyles({ unbounded, unmeasured, contentHeight, totalWidth: totalWidth + blankColumns * BLANK_COLUMN_WIDTH, dimensions });
   const viewportStyle = viewportStyleOf({ dimensions, unmeasured, rowHeight, layout, direction, columnCount: visibleColumns.length });
   // Every row is in the DOM, so find in page scrolls to one; `clip` hands that scroll to the grid instead of the viewport.
   if (!enableVirtualization) viewportStyle.overflow = "clip";
@@ -673,7 +675,7 @@ export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData
   const props = useDataPropPending() && !rootProps.loading ? { ...rootProps, loading: true } : rootProps;
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
   const shape = useRootShape(props);
-  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowCount, spareRowCount, visibleColumns, gatesPending } = shape;
+  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowCount, spareRowCount, blankColumns, visibleColumns, gatesPending } = shape;
   const interaction = useRootInteraction(props, shape);
   const { storeApi, actions, ariaMultiselectable, readOnly } = interaction;
   const handlers = interaction.interaction;
@@ -698,7 +700,7 @@ export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData
         // Roving tabindex (APG grid): with no active cell every cell is -1, so the root is the one tab stop until a cell is active.
         tabIndex={rootIsTabStop ? 0 : -1}
         aria-rowcount={dataAndBandRowCount(shape) + shape.errorRowCount}
-        aria-colcount={visibleColumns.length}
+        aria-colcount={visibleColumns.length + blankColumns}
         aria-multiselectable={ariaMultiselectable || undefined}
         aria-readonly={readOnly || undefined}
         aria-busy={loading || undefined}
