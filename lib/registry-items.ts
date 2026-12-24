@@ -122,6 +122,8 @@ export type RegistryItemName =
   | "data-grid-sort-list-demo"
   | "data-grid-sorting-filtering-demo"
   | "data-grid-spreadsheet-demo"
+  | "data-grid-sheet-demo"
+  | "data-grid-sheet-server-demo"
   | "data-grid-spreadsheet-server-demo"
   | "data-grid-status-bar-demo"
   | "data-grid-streaming-demo"
