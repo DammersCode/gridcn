@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SaveRejection } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_WRITE_REJECTIONS } from "@/registry/default/blocks/data-grid/store/write-ack";
 import { type ColumnMap, type ColumnSpec, defineColumnMap, type WriteRefusal } from "./data-grid-server-query";
@@ -80,6 +80,16 @@ describe("validateChange", () => {
     expect(run("nope").rejected).toEqual([]);
     const insert = (key: string) => validate([{ type: "insert", rowId: "tmp", row: { name: "Bo", [key]: "x".repeat(5000) }, index: 0 }]);
     expect(insert("secret")).toEqual(insert("nope"));
+  });
+
+  it("warns once on the server about a cell of an unmapped column, and never names a serverOnly one", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const save = (key: string) => validate([{ type: "update", rowId: "1", row: {}, prev: {}, cells: [cell(key, "typed")] }]);
+    save("addedColumn");
+    save("addedColumn");
+    save("secret");
+    expect(warn.mock.calls.map(([text]) => String(text).includes('column "addedColumn"'))).toEqual([true]);
+    warn.mockRestore();
   });
 
   it("writes the keys of a whole-row update that differ from prev, and skips the row's key", () => {

@@ -133,6 +133,19 @@ function operandValue(column: PlanColumn, operand: Operand): unknown {
   return operand.v;
 }
 
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const MAX_WARNED_COLUMNS = 100;
+const warnedColumns = new Set<string>();
+
+/** Names the column on the server only: the answer must not tell a client which columns the map holds. */
+function warnUnmappedCell(columnId: string): void {
+  if (process.env.NODE_ENV === "production" || warnedColumns.has(columnId) || warnedColumns.size >= MAX_WARNED_COLUMNS) return;
+  warnedColumns.add(columnId);
+  console.warn(`gridcn query layer: validateChange skipped a cell of column ${JSON.stringify(columnId.slice(0, 100))}: the column map does not hold it, so its value is not saved. Add the column to the map before the grid can edit it.`);
+}
+
 /** The `exact` tests of a `rowScope` predicate, each with the value an insert writes. */
 export function scopeWrites(scope: Predicate | undefined): { column: PlanColumn; value: unknown }[] {
   if (!scope) return [];
@@ -255,7 +268,10 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       const refused: WriteRefusal[] = [];
       for (const [columnId, value] of changes) {
         const column = writable(columnId);
-        if (!column) continue;
+        if (!column) {
+          if (!wholeRow && !byId.has(columnId)) warnUnmappedCell(columnId);
+          continue;
+        }
         if (fixed(column)) {
           refused.push(refusal(rowId, "not-writable", columnId));
           continue;
