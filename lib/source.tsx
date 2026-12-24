@@ -3,7 +3,6 @@ import { loader } from 'fumadocs-core/source';
 import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { toAgentMarkdown, type LlmsMarkdownResolvers } from './llms-markdown';
 import { groupDefaultKeymap } from './default-keymap-groups';
-import { getTypeGenerator } from './type-generator';
 import { defaultIconFor } from './docs-icons';
 import { docsContentRoute, docsImageRoute, docsRoute } from './shared';
 
@@ -49,6 +48,8 @@ export function getPageMarkdownUrl(page: (typeof source)['$inferPage']) {
 
 const resolvers: LlmsMarkdownResolvers = {
   async typeTable(path, name) {
+    // The generator loads the TypeScript compiler, and the search function imports this file on every cold start.
+    const { getTypeGenerator } = await import('./type-generator');
     const docs = await getTypeGenerator().generateTypeTable({ path, name });
     return docs.flatMap((doc) =>
       doc.entries.map((entry) => ({

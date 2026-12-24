@@ -24,6 +24,12 @@ describe("first load of the docs site", () => {
     expect(files).not.toContain("registry/default/blocks/data-grid/data-grid.tsx");
   });
 
+  it("the search function loads the type generator, and with it the TypeScript compiler, only through a dynamic import", async () => {
+    const files = await firstLoadFiles("app/api/search/route.ts");
+    expect(files).toContain("lib/source.tsx");
+    expect(files).not.toContain("lib/type-generator.ts");
+  });
+
   it.each(["mod+c", "shift+arrowdown", "mod+shift+z", "f2"])("the keymap table shows %s with the markup of the add-on's chips", (binding) => {
     expect(renderToString(<BindingChips binding={binding} />)).toBe(renderToString(<AddonBindingChips binding={binding} />));
   });
