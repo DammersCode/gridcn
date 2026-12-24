@@ -3979,6 +3979,28 @@
       ]
     },
     {
+      "name": "data-grid-sheet-demo",
+      "type": "registry:example",
+      "title": "Data Grid Sheet Demo",
+      "description": "A sheet that grows: blank rows and columns follow the data as the user scrolls, a write creates every row and column up to its cell, with A, B, C headers, row numbers, fill and undo.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-fill",
+        "@gridcn/data-grid-history"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-sheet-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-sheet-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-spreadsheet-demo",
       "type": "registry:example",
       "title": "Data Grid Spreadsheet Demo",

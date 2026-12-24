@@ -16,11 +16,11 @@ import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce, warnDevOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
-import { allSync } from "../lib/typed";
+import { allSync, findLastIndex } from "../lib/typed";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
 import { GateRun, withPayloadSignal } from "../store/gate-signal";
-import { gateTrackerOf } from "../store/internal-actions";
+import { gateTrackerOf, growColumnsOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
 import { sourceRefusal } from "../store/write-refusal";
 import { toSafeText } from "../cell-types/safe-text";
@@ -39,6 +39,9 @@ import { startCreatedRows, withAppendedRows } from "../store/commit";
 import { announceClipboardTruncated, cellCap, copyRowCap } from "../store/write-cap";
 import type { StoreApi } from "zustand";
 import { hasBlankRows, isSpareRow, spareRowShown } from "../store/spare-row-view";
+import { blankColumnCount } from "../store/blank-columns";
+import { pasteColumns } from "./paste-target-ids";
+import { rowIdAtViewRow } from "../store/compute";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -260,6 +263,9 @@ function runPaste(
     if (resolving) return holdForTexts(s, actions, cappedCells, target, latch, textsRun, resolving, guard, storeApi, gateToken);
   }
 
+  const missingColumns = appended === undefined && storeApi ? columnsMissingForPaste(s, cappedCells, target) : 0;
+  if (missingColumns > 0 && storeApi) return growColumnsForPaste(s, actions, cappedCells, { target, missing: missingColumns, latch, guard, storeApi, gateToken });
+
   const missing = appended === undefined ? rowsMissingForPaste(s, cappedCells, target) : 0;
   if (missing > 0) return growForPaste(s, actions, cappedCells, target, missing, latch, guard, storeApi, gateToken);
 
@@ -298,6 +304,30 @@ function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: V
   const growable = intoSpareRow || (s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length);
   const addable = s.createRow && growable && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
+}
+
+/** The columns a paste needs past the last one while blank columns show; columns that are empty in every pasted row ask for none. */
+function columnsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord): number {
+  if (s.enablePasteNewColumns === false || blankColumnCount(s) === 0) return 0;
+  const width = cells.reduce((widest, row) => Math.max(widest, findLastIndex(row, (text) => text !== "") + 1), 0);
+  const places = target.col < s.visibleColumns.length ? pasteColumns(s, target.col).length : s.visibleColumns.length - target.col;
+  return Math.max(0, width - places);
+}
+
+type ColumnGrowth = { target: ViewCoord; missing: number; latch: PasteLatch; guard: BulkGeneration | undefined; storeApi: PasteStore; gateToken: number | undefined };
+
+/** Asks the app for the missing columns with one `insert`, then runs the paste; a refused insert changes nothing. */
+function growColumnsForPaste(s: DataGridStoreState, actions: DataGridActions, cells: string[][], { target, missing, latch, guard, storeApi, gateToken }: ColumnGrowth): boolean {
+  const token = gateToken ?? guard?.begin();
+  const rowId = target.row < s.viewIndex.length ? rowIdAtViewRow(s, target.row) : null;
+  void growColumnsOf(storeApi, missing).then((ids) => {
+    const now = storeApi.getState();
+    if (ids.length < missing || pasteRefused(now)) return;
+    // rows can arrive while the app adds the columns
+    const row = rowId === null ? target.row - s.viewIndex.length + now.viewIndex.length : target.row < now.viewIndex.length && rowIdAtViewRow(now, target.row) === rowId ? target.row : -1;
+    if (row !== -1) runPaste(now, actions, cells, { row, col: target.col }, latch, guard, storeApi, token, true);
+  }).catch(pasteThrew);
+  return true;
 }
 
 /** Builds the missing rows with `createRow`, waiting for a promise, then runs the paste so the rows and the pasted values land as one change. */

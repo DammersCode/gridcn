@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-sheet-demo",
+  "title": "Data Grid Sheet Demo",
+  "author": "gridcn",
+  "description": "A sheet that grows: blank rows and columns follow the data as the user scrolls, a write creates every row and column up to its cell, with A, B, C headers, row numbers, fill and undo.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-fill",
+    "@gridcn/data-grid-history"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-sheet-demo.tsx",
+      "content": "\"use client\";\n\nimport { useMemo, useState, type ReactNode } from \"react\";\nimport { DataGrid, type ColumnDefOf, type DataGridColumnActions } from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridFill } from \"@/registry/default/components/data-grid-fill/data-grid-fill\";\nimport { useDataGridHistory } from \"@/registry/default/components/data-grid-history/data-grid-history\";\n\ntype SheetRow = { id: string } & Record<string, string>;\n\nconst initialColumnIds = [\"c1\", \"c2\", \"c3\"];\nconst initialRows: SheetRow[] = [\n  { id: \"r1\", c1: \"Item\", c2: \"Owner\", c3: \"Cost\" },\n  { id: \"r2\", c1: \"Venue\", c2: \"Lee\", c3: \"1200\" },\n  { id: \"r3\", c1: \"Catering\", c2: \"Kim\", c3: \"850\" },\n];\n\n/** The spreadsheet name of a column: A to Z, then AA, AB, and so on. */\nfunction columnLetters(index: number): string {\n  const letter = String.fromCharCode(65 + (index % 26));\n  return index < 26 ? letter : columnLetters(Math.floor(index / 26) - 1) + letter;\n}\n\nfunction createRow(): SheetRow {\n  return { id: crypto.randomUUID() };\n}\n\n/** A sheet that grows: scroll down or right, type into any blank cell, paste a block over the edge, and undo each step with Ctrl+Z. */\nexport default function DataGridSheetDemo(): ReactNode {\n  const [columnIds, setColumnIds] = useState(initialColumnIds);\n  const history = useDataGridHistory<SheetRow>();\n  const fill = useDataGridFill();\n\n  const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => columnIds.map((id, index) => ({ id, header: columnLetters(index), accessorKey: id, type: \"text\", width: 120 })), [columnIds]);\n  const columnActions = useMemo<DataGridColumnActions<SheetRow>>(\n    () => ({\n      insert: ({ index, count, column }) => {\n        const added = column ? [column.id] : Array.from({ length: count }, () => crypto.randomUUID());\n        setColumnIds((prev) => [...prev.slice(0, index), ...added, ...prev.slice(index)]);\n      },\n      remove: (ids) => setColumnIds((prev) => prev.filter((id) => !ids.includes(id))),\n    }),\n    [],\n  );\n\n  return (\n    <DataGrid\n      className=\"h-80 w-full\"\n      aria-label=\"Sheet\"\n      defaultData={initialRows}\n      columns={columns}\n      createRow={createRow}\n      columnActions={columnActions}\n      spareRow=\"grow\"\n      spareColumn=\"grow\"\n      rowMarkers=\"number\"\n      plugins={[history.plugin, fill.plugin]}\n    />\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-sheet-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

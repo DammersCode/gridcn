@@ -60,6 +60,7 @@ Props of DataGrid, DataGridProvider.
 | `enableMultiRange` | Turns on several ranges by Ctrl or Cmd click. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableMultiRowSelection` | Lets the checks hold more than one row. `false` makes a check replace the checked row and removes the select-all checkbox. Default `true`. | [Row markers](/docs/rows-pages-menus/row-markers#single-row) |
 | `enableMultiSort` | Whether the sort holds more than one column. Default `true`. | [Sorting](/docs/sort-filter-search/sorting) |
+| `enablePasteNewColumns` | Whether a paste that runs past the last column adds columns through `columnActions.insert` while `spareColumn` shows blank columns. Default `true`. | [Growing sheet](/docs/editing-cells/sheet-grid) |
 | `enablePasteNewRows` | Whether a paste that runs past the last row adds rows through `createRow`. Default `true`. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `enableRangeSelection` | Turns on range selection by shift-click, drag, and shift+arrow keys. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableRowDelete` | Whether the delete-rows key deletes. Default `false`, as a delete also needs an `onSave` that handles `delete` operations. | [Row operations](/docs/rows-pages-menus/row-operations) |
@@ -108,6 +109,7 @@ Props of DataGrid, DataGridProvider.
 | `sortLocale` | The language tag for text compares in a client sort, text range filters, and the filter value lists. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortlocale) |
 | `sortMode` | Who sorts: `"client"` sorts `data`, `"server"` only tracks the sort. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortmode) |
 | `sortState` | The sort, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortstate) |
+| `spareColumn` | Blank columns after the last column, at most 50. `"grow"` adds more as the user scrolls or moves the cursor to their end. | [Growing sheet](/docs/editing-cells/sheet-grid) |
 | `spareRow` | One empty row after the last row. A click, typing, a paste or a fill on it adds a row through `createRow`. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing) |
 | `totalRowCount` | Declares that `data` is a window of a larger result of this many rows. `null` means the size is unknown. | [Server rows contract](/docs/contracts/server-rows-contract) |
 | `tree` | The tree feature that `getParentId` and `treeToggleColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. | [Tree data](/docs/rows-pages-menus/tree-data) |

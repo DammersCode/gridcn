@@ -1,0 +1,123 @@
+---
+title: Growing sheet
+description: Show blank rows and columns around the data that grow as the user scrolls and become real when the user writes.
+type: feature
+aliases: ["infinite grid", "blank rows", "blank columns", "spare column", "spareColumn", "excel like", "auto grow", "google sheets"]
+icon: Grid3x3
+---
+
+A spreadsheet user expects free space below and beside the data. `spareRow="grow"` and `spareColumn="grow"` add blank rows and columns that are not part of `data` or `columns`. A write into a blank cell creates every row and column up to it.
+
+<ComponentPreview name="data-grid-sheet-demo" />
+
+## Set up [#setup]
+
+The app owns the rows and the columns. `createRow` makes a row, and `columnActions.insert` adds columns. This grid grows in both directions:
+
+```tsx
+import { useState } from "react";
+import {
+  DataGrid,
+  type ColumnDefOf,
+  type DataGridColumnActions,
+} from "@/components/data-grid/data-grid";
+
+type Row = { id: string } & Record<string, string>;
+type Column = ColumnDefOf<Row>;
+
+const newColumn = (): Column => {
+  const id = crypto.randomUUID();
+  return { id, header: "New", accessorKey: id };
+};
+
+type SheetProps = { rows: Row[]; initial: Column[] };
+
+export function Sheet({ rows, initial }: SheetProps) {
+  const [columns, setColumns] = useState(initial);
+  const columnActions: DataGridColumnActions<Row> = {
+    insert: ({ index, count, column }) => {
+      const added = column
+        ? [column]
+        : Array.from({ length: count }, newColumn);
+      setColumns((prev) => [
+        ...prev.slice(0, index),
+        ...added,
+        ...prev.slice(index),
+      ]);
+    },
+    remove: (ids) =>
+      setColumns((prev) => prev.filter((c) => !ids.includes(c.id))),
+  };
+  return (
+    <DataGrid
+      aria-label="Sheet"
+      defaultData={rows}
+      columns={columns}
+      createRow={() => ({ id: crypto.randomUUID() })}
+      columnActions={columnActions}
+      spareRow="grow"
+      spareColumn="grow"
+    />
+  );
+}
+```
+
+The row type needs an open set of keys, such as `Record<string, string>`, because the user adds columns at run time.
+
+## How it grows [#growth]
+
+- The grid starts with 50 blank rows and 10 blank columns. It adds the same number when the user scrolls or moves the cursor near the end.
+- At most 1,000 blank rows and 50 blank columns follow the data. Each write moves both limits.
+- The grid removes the extra blank cells when the user scrolls back to the data.
+- A number, such as `spareRow={3}`, shows a fixed count.
+- <kbd>Ctrl</kbd>+<kbd>End</kbd>, <kbd>End</kbd>, and <kbd>Ctrl</kbd>+<kbd>A</kbd> stop at the last real cell.
+
+## Write into a blank cell [#write]
+
+- A click selects a blank cell. Typing, <kbd>F2</kbd>, <kbd>Enter</kbd>, or a double click opens an editor. <kbd>Escape</kbd> and an empty text create nothing.
+- The commit creates the empty rows and columns up to the cell and writes the value as one change. The empty rows skip `validateRow`.
+- A paste that runs past the edge creates the rows and columns it needs. A fill down creates every row it covers.
+- With [undo and redo](/docs/clipboard-undo/undo-redo), one undo removes the value, the rows, and the columns.
+- While `insert` or `createRow` runs, the user can type on. The grid keeps each text and writes them in order.
+- If the app refuses a column or a value, the text comes back in an open editor. A column that already exists stays.
+
+## Tab [#tab]
+
+With `spareColumn`, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move the cursor, also out of an open editor. To leave the grid with the keyboard, press <kbd>Escape</kbd>, then <kbd>Tab</kbd>.
+
+## Server rows [#server]
+
+With `useDataGridServerRows`, blank rows show after the last row of the result. In page mode, they fill the last page. Blank columns always show.
+
+A write reaches `onSave` after `insert` settles, as one change with one `insert` operation per new row. `saveByRow` sends one request per row.
+
+The server must store the new column before `insert` settles. If you use the [query layer](/docs/data-modes/query-layer), build its column map for each request from the stored columns. `query.validateChange` skips a column that the map does not hold.
+
+1. Store the columns of the sheet in a table with an id, a title, and a position.
+2. In `insert`, send `index` and `count` to a route that adds the columns. Return the promise of that request.
+3. In each data route, read the stored columns and build the column map from them.
+4. Do not mark a sheet column as `required`. An empty row does not pass that check.
+5. Give new rows an id that sorts by creation time, so a reload keeps their order.
+
+## Limits [#limits]
+
+- A selection ends at the last real cell. A fill to the right ends at the last column.
+- A read-only, grouped, tree, or pivot grid shows no blank cells.
+- A grid with a column pinned to the end shows no blank columns.
+- `renderHeaderEnd` draws no track while blank columns show.
+
+## Props [#props]
+
+| Prop | Component | Type | Default |
+| --- | --- | --- | --- |
+| `spareRow` | `DataGridProvider` | `boolean \| "inline" \| number \| "grow"` | `false` |
+| `spareColumn` | `DataGridProvider` | `number \| "grow"` | none |
+| `enablePasteNewColumns` | `DataGridProvider` | `boolean` | `true` |
+
+`spareRow` needs `createRow`, and `spareColumn` needs `columnActions.insert`. For `spareRow` with `true` or `"inline"`, read [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#spare-row).
+
+## Related
+
+- [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing)
+- [Undo and redo](/docs/clipboard-undo/undo-redo)
+- [Fill handle](/docs/clipboard-undo/fill-handle)

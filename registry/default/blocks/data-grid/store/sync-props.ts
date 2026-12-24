@@ -226,6 +226,7 @@ function configCallbacks(props: InternalSyncProps) {
     createRow: props.createRow,
     spareRow: props.spareRow,
     spareColumn: props.spareColumn,
+    enablePasteNewColumns: props.enablePasteNewColumns,
     columnActions: props.columnActions,
     onBeforeDeleteColumns: props.onBeforeDeleteColumns,
     duplicateRow: props.duplicateRow,

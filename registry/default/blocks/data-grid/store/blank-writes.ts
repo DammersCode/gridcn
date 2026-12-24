@@ -2,7 +2,7 @@ import type { ViewCoord } from "../types";
 import { collectPasteCandidates, settleCandidateValues } from "../clipboard/paste-candidates";
 import { resolveBulkWrites } from "../validation/validate-batch";
 import { withAppendedRows } from "./commit";
-import { selectCellOf } from "./compute";
+import { rowIdAtViewRow, selectCellOf } from "./compute";
 import { GateRun } from "./gate-signal";
 import { getInternalActions } from "./internal-actions";
 import { createSpareRows } from "./spare-row";
@@ -29,9 +29,8 @@ export function startBlankEdit({ get, set }: StoreKit, coord: ViewCoord, initial
 /** The view row that a queued write lands on: its row, or the first blank row when a row that this queue did not make took its place. */
 function landingRow(s: DataGridStoreState, write: BlankWrite, madeRows: ReadonlySet<string>): number {
   if (!write.blankRow || write.coord.row >= s.viewIndex.length) return write.coord.row;
-  const dataIndex = s.viewIndex[write.coord.row] ?? -1;
-  const row = s.data[dataIndex];
-  return row !== undefined && madeRows.has(s.getRowId(row, dataIndex)) ? write.coord.row : s.viewIndex.length;
+  const rowId = rowIdAtViewRow(s, write.coord.row);
+  return rowId !== undefined && madeRows.has(rowId) ? write.coord.row : s.viewIndex.length;
 }
 
 /** Resolves when `ready` holds. */

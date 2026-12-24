@@ -237,7 +237,16 @@ async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, dir
       if (!insert) return "unavailable";
       const before = new Set(s.columns.map((c) => c.id));
       const result = await gate(record.at.anchorColumnId ?? undefined, (ctx) => insert(record.at, ctx));
-      if (result === "applied") whenColumnAdded(kit, before, (columnId) => columnId !== null && onInserted?.(record.columnId, columnId));
+      if (result !== "applied") return result;
+      // a change that a redo writes next drops the cells of a column that does not show yet
+      await new Promise<void>((resolve) => {
+        const limit = setTimeout(resolve, COLUMN_SHOW_MS);
+        whenColumnAdded(kit, before, (columnId) => {
+          clearTimeout(limit);
+          if (columnId !== null) onInserted?.(record.columnId, columnId);
+          resolve();
+        });
+      });
       return result;
     }
     case "remove": {

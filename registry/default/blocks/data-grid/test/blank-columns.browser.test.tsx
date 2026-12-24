@@ -9,6 +9,8 @@ type Row = { id: string } & Record<string, string>;
 type Col = ColumnDef<Row, unknown>;
 const col = (id: string, extra: Partial<Col> = {}): Col => ({ id, header: id, accessorKey: id, width: 120, ...extra });
 
+const plainRows: Row[] = [{ id: "1", a: "x" }];
+
 type Options = {
   rows?: number;
   extra?: Partial<Pick<DataGridProviderProps<Row>, "spareColumn" | "spareRow" | "rowMarkers" | "readOnly">>;
@@ -28,7 +30,7 @@ async function mount({ rows = 3, extra = {}, before, define = col, first = [col(
     const [data, setData] = useState<readonly Row[]>(() => Array.from({ length: rows }, (_, i) => ({ id: `r${i}`, a: `a${i}`, b: `b${i}` })));
     return (
       <>
-        <DataGrid
+        <DataGrid<Row>
           className="h-75 w-[600px]"
           aria-label="Sheet"
           data={data}
@@ -108,7 +110,7 @@ describe("the blank columns on screen", () => {
   it("Tab leaves a grid without blank columns, as before", async () => {
     await render(
       <>
-        <DataGrid aria-label="Plain" defaultData={[{ id: "1", a: "x" }]} columns={[col("a"), col("b")]} />
+        <DataGrid aria-label="Plain" defaultData={plainRows} columns={[col("a"), col("b")]} />
         <button type="button" data-after="" />
       </>,
     );

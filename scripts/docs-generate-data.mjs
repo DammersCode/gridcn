@@ -678,6 +678,8 @@ export const PROP_PAGES = {
   enableRangeSelection: "/docs/selection-shortcuts/pointer-selection",
   enablePasteNewRows: "/docs/clipboard-undo/change-copy-paste",
   spareRow: "/docs/editing-cells/spreadsheet-editing",
+  spareColumn: "/docs/editing-cells/sheet-grid",
+  enablePasteNewColumns: "/docs/editing-cells/sheet-grid",
   columnActions: "/docs/editing-cells/spreadsheet-editing",
   copyHeaders: "/docs/clipboard-undo/clipboard",
   enableRowDelete: "/docs/rows-pages-menus/row-operations",

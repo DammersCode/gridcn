@@ -159,6 +159,8 @@ export type DataGridSyncProps<TData = unknown> = {
   enableRowDelete?: boolean | undefined;
   /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste into the spare row adds rows whenever the spare row shows. */
   enablePasteNewRows?: boolean | undefined;
+  /** Whether a paste that runs past the last column adds columns through `columnActions.insert` while `spareColumn` shows blank columns; default `true`. With `false`, and without blank columns, the cells past the last column are dropped. */
+  enablePasteNewColumns?: boolean | undefined;
   /**
    * One empty row after the last row; a click, typing, a paste or a fill on it adds a row through `createRow`. Default `false`.
    * A number shows that many blank rows, at most 1,000, and `"grow"` adds more as the user scrolls or moves the cursor to their end.
