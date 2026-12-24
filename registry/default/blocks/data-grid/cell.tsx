@@ -193,6 +193,18 @@ function cellStyleOf(cell: { pinned: CellColumn["pin"]; viewColumnIndex: number;
  * unless the editor owns focus. errorMessage re-triggers because the tooltip mount remounts the cell div, dropping DOM focus.
  * Returns the editor's focus handler.
  */
+// Grids whose editor loses the focus to an element outside: a commit from that blur can mount another active cell, which must not take the focus back.
+const leftGrids = new WeakSet<Element>();
+
+function noteFocusLeft(cell: Element | null, left: boolean): void {
+  const root = closestGridRoot(cell);
+  if (!root) return;
+  leftGrids.delete(root);
+  if (!left) return;
+  leftGrids.add(root);
+  setTimeout(() => leftGrids.delete(root), 0);
+}
+
 export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActive: boolean; isEditing: boolean; errorMessage: string | null }) {
   const { isActive, isEditing, errorMessage } = cell;
   const focusLeftGridRef = useRef(false);
@@ -204,6 +216,7 @@ export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { 
     const outsideGrid = (target: EventTarget | null) => target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
     const onFocusOut = (event: FocusEvent) => {
       focusLeftGridRef.current = outsideGrid(event.relatedTarget ?? pressed.current);
+      noteFocusLeft(cellRef.current, focusLeftGridRef.current);
     };
     document.addEventListener("focusout", onFocusOut, true);
     return () => {
@@ -212,15 +225,18 @@ export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { 
   }, [isEditing, cellRef, pressed]);
   // React delivers a guard's focus late; a stale event must not undo a Tab out
   const onEditorFocus = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
-    if (isPortaledEvent(event) && event.target === event.target.ownerDocument.activeElement) focusLeftGridRef.current = false;
-  }, []);
+    if (!isPortaledEvent(event) || event.target !== event.target.ownerDocument.activeElement) return;
+    focusLeftGridRef.current = false;
+    noteFocusLeft(cellRef.current, false);
+  }, [cellRef]);
   // A commit caused by focus moving to a control outside the grid (Tab) must not pull focus back.
   useLayoutEffect(() => {
     const focusLeftGrid = focusLeftGridRef.current;
     focusLeftGridRef.current = false;
     if (!isActive || isEditing || focusLeftGrid || !cellRef.current) return;
     // a seeded active cell must not steal focus on page load, so Tab starts at the page start
-    if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
+    const root = cellRef.current.closest(GRID_ROLE_SELECTOR);
+    if (root?.hasAttribute(GRID_ATTR.settled) === false || (root && leftGrids.has(root))) return;
     if (!cellRef.current.contains(cellRef.current.ownerDocument.activeElement) && !keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
   }, [isActive, isEditing, errorMessage, cellRef]);
   return onEditorFocus;

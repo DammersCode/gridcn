@@ -57,8 +57,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
   /** @internal A press on the spare row: adds one row after the last row through `createRow` (source `"spare"`), the cursor on its first editable cell. */
   _addSpareRow(): void;
-  /** @internal Fits the blank rows of `spareRow="grow"` to the lowest visible one, counted from the last row; only `settled` drops rows. */
-  _fitBlankRows(offset: number, settled: boolean): void;
+  /** @internal Fits the blank rows of `spareRow="grow"` to the lowest visible one, counted from the last row. */
+  _fitBlankRows(offset: number, allowed: { grow: boolean; shrink: boolean }): void;
   /** @internal Reports a refused key or menu row action through `onRowActionSkipped`. */
   _skipRowAction(action: RowActionName, reason: RowActionSkipReason): void;
   /** @internal Lets `announceResults` speak; view changes made before the provider's mount effects stay quiet. */

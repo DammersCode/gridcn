@@ -21,6 +21,8 @@ function Host({ start, changes, extra, className = "h-75" }: { start: Row[]; cha
   const [data, setData] = useState<readonly Row[]>(start);
   pushRow = (row) => setData((prev) => [...prev, row]);
   return (
+    <>
+    <input aria-label="Outside" />
     <DataGridProvider
       data={data}
       columns={columns}
@@ -38,6 +40,8 @@ function Host({ start, changes, extra, className = "h-75" }: { start: Row[]; cha
         <DataGridBody />
       </DataGridRoot>
     </DataGridProvider>
+    <button type="button" data-after-grid="">After</button>
+    </>
   );
 }
 
@@ -224,4 +228,58 @@ it("reports the last data row as rendered while only blank rows are in view, so 
   await mount(5, { onRenderedRowsChange });
   grid().scrollTop = 30 * rowHeight();
   await vi.waitFor(() => expect(onRenderedRowsChange).toHaveBeenLastCalledWith({ start: 4, end: 5 }));
+});
+
+describe("the focus around the blank rows", () => {
+  const outside = () => document.querySelector<HTMLInputElement>('input[aria-label="Outside"]')!;
+  const after = () => document.querySelector<HTMLElement>("[data-after-grid]")!;
+
+  it("a click on a blank cell takes the focus from a text field outside the grid", async () => {
+    await mount(2);
+    await userEvent.click(outside());
+    await clickBlank(1, 0);
+    await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(3, 0)));
+  });
+
+  it("a click on the blank cell that is already active takes the focus back", async () => {
+    await mount(2);
+    await clickBlank(1, 0);
+    await userEvent.click(outside());
+    await clickBlank(1, 0);
+    await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(3, 0)));
+  });
+
+  it("Tab out of a blank editor leaves the grid, with and without a typed value", async () => {
+    const changes = await mount(2);
+    for (const keys of ["{F2}{Tab}", "x{Tab}"]) {
+      await clickBlank(1, 0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(3, 0)));
+      await userEvent.keyboard(keys);
+      await rest();
+      expect(document.activeElement).toBe(after());
+    }
+    expect(changes).toHaveLength(1);
+  });
+
+  it("a press on a blank row number commits the open editor of a data cell", async () => {
+    await mount(2, { rowMarkers: "number" });
+    await userEvent.dblClick(cellOf(0, 0)!);
+    await vi.waitFor(() => expect(cellOf(0, 0)?.querySelector("input")).toBeTruthy());
+    await userEvent.keyboard("!");
+    await userEvent.click(document.querySelector<HTMLElement>("[data-grid-blank-marker]")!, { position: { x: 5, y: 50 } });
+    await vi.waitFor(() => expect(cellOf(0, 0)?.querySelector("input")).toBeNull());
+    expect(cellOf(0, 0)?.textContent).toBe("Name 0!");
+  });
+});
+
+it.each([
+  ["an empty grid", 0, "h-75"],
+  ["a grid taller than the window", 5, "h-[1200px]"],
+])("%s gives the blank rows back after a scroll to the top", async (_name, rows, className) => {
+  await mount(rows, {}, className);
+  grid().scrollTop = grid().scrollHeight;
+  await vi.waitFor(() => expect(blankCount(rows)).toBeGreaterThan(50));
+  await rest();
+  grid().scrollTop = 0;
+  await vi.waitFor(() => expect(blankCount(rows)).toBe(50));
 });

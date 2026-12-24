@@ -61,6 +61,7 @@ export type GridInteractionHandlers = {
   onCellDoubleClick: (coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => void;
   /** Attach to the blank area after the last row: a press or a tap selects the blank cell under the pointer, and a double click edits it. */
   onBlankPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onBlankMouseDown: (event: ReactMouseEvent<HTMLElement>) => void;
   onBlankClick: (event: ReactMouseEvent<HTMLElement>) => void;
   onBlankDoubleClick: (event: ReactMouseEvent<HTMLElement>) => void;
   /**
@@ -452,12 +453,23 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     if (!isCellEditorEvent(event)) editCellAt(env, coord);
   }, [env]);
   const blankTapRef = useRef(false);
+  const blankPressRef = useRef<ViewCoord | null>(null);
   const onBlankPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     // a touch can start a scroll, so it selects on the click; the mouse selects before the blur of an open editor adds rows under the pointer
     blankTapRef.current = event.pointerType === "touch";
     const coord = event.button !== 0 || blankTapRef.current ? null : blankCellAt(env, layoutRef.current, event);
+    blankPressRef.current = coord;
     if (coord) actions.selectCellAt(coord);
   }, [env, actions]);
+  const onBlankMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    const pressed = blankPressRef.current;
+    blankPressRef.current = null;
+    if (!pressed) return;
+    // the default action moves the focus to the grid root, or leaves it in a text field outside
+    event.preventDefault();
+    const { editing, focusImpl } = storeApi.getState();
+    if (editing?.coord.row !== pressed.row || editing.coord.col !== pressed.col) focusImpl?.();
+  }, [storeApi]);
   const onBlankClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     const coord = blankTapRef.current ? blankCellAt(env, layoutRef.current, event) : null;
     if (coord) actions.selectCellAt(coord);
@@ -477,7 +489,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   useEffect(() => stopAutoScrollLoop, [stopAutoScrollLoop]);
   useClickOutsideClear(scrollRef);
   return useMemo(
-    () => ({ onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onBlankPointerDown, onBlankClick, onBlankDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, onRootPointerDownCapture: markPortaledPointerDown, cancelColumnSelectDrag, scrollCellIntoView: scrollActiveCellIntoView }),
-    [onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onBlankPointerDown, onBlankClick, onBlankDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, cancelColumnSelectDrag, scrollActiveCellIntoView],
+    () => ({ onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onBlankPointerDown, onBlankMouseDown, onBlankClick, onBlankDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, onRootPointerDownCapture: markPortaledPointerDown, cancelColumnSelectDrag, scrollCellIntoView: scrollActiveCellIntoView }),
+    [onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onBlankPointerDown, onBlankMouseDown, onBlankClick, onBlankDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, cancelColumnSelectDrag, scrollActiveCellIntoView],
   );
 }

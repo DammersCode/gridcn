@@ -220,10 +220,26 @@ describe("an open edit in a blank row", () => {
     let written: readonly Task[] = [];
     const { rerender } = render(tree([{ id: "a", done: false }]));
     const store = api!;
+    act(() => store.getState().actions.selectCellAt({ row: 3, col: 0 }));
     act(() => getInternalActions(store)._activateCellAt({ row: 3, col: 0 }));
     rerender(tree([{ id: "a", done: false }, { id: "b", done: false }]));
     await act(async () => settle({ value: true }));
     expect(written.map((row) => row.done)).toEqual([false, false, false, false, true]);
+  });
+});
+
+describe("an open edit in a blank row while the store writes rows", () => {
+  it.each([
+    ["a pushed insert", 1, (s: DataGridStoreState) => s.actions.commitChange({ source: "stream", ops: [{ type: "insert", index: 2, rowId: "push", row: { id: "push", name: "push", n: 0 } }] })],
+    ["insertRows", 1, (s: DataGridStoreState) => s.actions.insertRowsAt(0, 1, "above")],
+    ["deleteRowsAt", -1, (s: DataGridStoreState) => s.actions.deleteRowsAt([0])],
+  ] as const)("%s keeps it open on its own row", (_name, shift, write) => {
+    const { store } = mount();
+    act(() => store.getState().actions.startEditingAt({ row: 5, col: 0 }, "x"));
+    act(() => void write(store.getState()));
+    expect([store.getState().editing?.coord, store.getState().activeCell]).toEqual([{ row: 5 + shift, col: 0 }, { row: 5 + shift, col: 0 }]);
+    act(() => store.getState().actions.commitEditing("x"));
+    expect([store.getState().data.length, (store.getState().data.at(-1) as Row).name]).toEqual([6 + shift, "x"]);
   });
 });
 
@@ -236,7 +252,7 @@ describe("the blank rows while a write waits", () => {
     select(62);
     act(() => void pasteText(store.getState(), store.getState().actions, "x", undefined, store));
     select(0);
-    act(() => getInternalActions(store)._fitBlankRows(0, true));
+    act(() => getInternalActions(store)._fitBlankRows(0, { grow: true, shrink: true }));
     await act(async () => release());
     expect([names().length, names().at(-1)]).toEqual([63, "x"]);
   });

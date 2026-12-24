@@ -30,9 +30,11 @@ function setup(refreshAfterSave?: SaveRefreshPolicy) {
     store = raw;
     return null;
   }
+  let refresh!: () => void;
   let show!: (range: { start: number; end: number }) => void;
   function Harness() {
     const server = useDataGridServerRows<Row>({ mode: "scroll", loadDelayMs: 0, fetchRows, onSave, blockSize: 10, overscan: 0, refreshAfterSave });
+    refresh = server.refresh;
     show = (range) => server.gridProps.onRenderedRowsChange?.(range);
     return (
       <DataGridProvider {...server.providerProps} columns={columns} spareRow createRow={() => ({ id: `new${created++}`, name: "" })}>
@@ -48,6 +50,7 @@ function setup(refreshAfterSave?: SaveRefreshPolicy) {
     table,
     saves,
     fetchRows,
+    refresh: () => refresh(),
     names,
     state: () => store.getState(),
     toEnd: async () => {
@@ -123,5 +126,27 @@ describe("an insert whose save is pending in a counted scroll source", () => {
     await waitFor(() => expect(grid.state().totalRowCount).toBe(TOTAL + 2), { timeout: 3000 });
     await settleFrames();
     expect([...grid.names()].sort()).toEqual(["a", "other"]);
+  });
+
+  it("shows once while the blocks of the new count land one after the other", async () => {
+    const grid = setup();
+    await grid.toEnd();
+    await grid.type("a");
+    await settleFrames();
+    grid.table.push({ id: "other", name: "other" });
+    const release: (() => void)[] = [];
+    const answer = grid.fetchRows.getMockImplementation()!;
+    grid.fetchRows.mockImplementation(async (request) => {
+      await new Promise<void>((resolve) => release.push(resolve));
+      return answer(request);
+    });
+    await act(async () => grid.refresh());
+    await waitFor(() => expect(release.length).toBeGreaterThan(0));
+    for (let i = 0; i < 6; i++) {
+      await act(async () => release.shift()?.());
+      await settleFrames();
+      const ids = grid.state().data.flatMap((row) => (row === undefined ? [] : [(row as Row).id]));
+      expect(ids.filter((id) => id === "new0")).toEqual(["new0"]);
+    }
   });
 });

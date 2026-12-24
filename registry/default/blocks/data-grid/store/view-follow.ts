@@ -7,7 +7,7 @@ import { followRange } from "./follow-range";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
-import { followSpareRow } from "./spare-row-view";
+import { editsSpareDraft, followSpareRow } from "./spare-row-view";
 import { isDataRowSelectable } from "./selectable-rows";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { treeChecksOf } from "./checked-rows";
@@ -44,8 +44,10 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
   ): Partial<DataGridStoreState> => {
     const editing = s.editing;
     if (!editing) return {};
-    const dataRowIndex = rowIndexCache.resolveOne(data, getRowId, editing.rowId);
-    const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(viewIndex, dataRowIndex);
+    const onDraft = editsSpareDraft(s, editing);
+    const dataRowIndex = onDraft ? undefined : rowIndexCache.resolveOne(data, getRowId, editing.rowId);
+    // a draft is no data row yet: it keeps its distance to the last row
+    const viewRow = onDraft ? editing.coord.row + viewIndex.length - s.viewIndex.length : dataRowIndex === undefined ? -1 : viewRowOfDataIndex(viewIndex, dataRowIndex);
     const viewCol = visibleColumns.findIndex((column) => column.id === editing.columnId);
     const onEditCell =
       s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
@@ -55,6 +57,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       return {
         editing: null,
         editingError: null,
+        ...(onDraft ? { spareDraft: null } : {}),
         ...(onEditCell ? { activeCell: null } : {}),
         ...(anchoredOnEditCell ? { selection: { ...s.selection, current: null } } : {}),
       };

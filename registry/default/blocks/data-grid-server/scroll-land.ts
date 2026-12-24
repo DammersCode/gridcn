@@ -247,6 +247,8 @@ function pendingTail<TData, TCursor>(env: ScrollEnv<TData, TCursor>, { read, ran
   return (prev) => {
     const tail = prev.slice(known).filter((row, index) => row !== undefined && saving.has(idOf(row, known + index)));
     if (tail.length === 0) return tail;
+    // a row that stays last must not also return to the slot it had
+    tail.forEach((row, index) => row !== undefined && coreOf(env).orphans.delete(idOf(row, known + index)));
     const answered = new Set(read.rows.map((row, index) => (row === undefined ? undefined : idOf(row, range.start + index))));
     return tail.filter((row, index) => row !== undefined && !answered.has(idOf(row, known + index)));
   };

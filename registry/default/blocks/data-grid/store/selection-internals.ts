@@ -62,14 +62,13 @@ export function createSelectionInternals(kit: StoreKit): SelectionInternals {
       });
     },
     _moveActiveCell: (d, opts) => moveActiveCell(kit, d, opts),
-    _fitBlankRows(offset, settled) {
+    _fitBlankRows(offset, { grow, shrink }) {
       const s = get();
       if (s.spareRow !== "grow") return;
       const cursor = s.activeCell === null ? 0 : s.activeCell.row - s.viewIndex.length;
       const wanted = blankRowsFor(Math.max(offset, cursor));
       const waits = s.spareDraft !== null || s.gatesPending.size > 0;
-      const blankRows = settled && !waits ? wanted : Math.max(wanted, s.blankRows);
-      if (blankRows !== s.blankRows) set({ blankRows });
+      if (wanted > s.blankRows ? grow : wanted < s.blankRows && shrink && !waits) set({ blankRows: wanted });
     },
   };
 }
