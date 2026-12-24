@@ -10,7 +10,7 @@ export type InteractionLayout = {
   trackLefts: readonly number[];
   /** Cumulative right edge (px) of each visible column's track, data-space index. */
   trackRights: readonly number[];
-  /** Vertical layout of the data rows and their open detail rows: the store's `rowGeometry`. */
+  /** Vertical layout of the data rows and their open detail rows, then the blank rows: the store's `rowGeometry` while no blank row shows. */
   rowGeometry: RowGeometry;
   /** Offset (px) from the scroll element's top to where data row 0 starts: the sticky header track PLUS any pinned-top row band. NOT the header track alone (that's the root context's `headerHeight`). */
   dataRowTop: number;

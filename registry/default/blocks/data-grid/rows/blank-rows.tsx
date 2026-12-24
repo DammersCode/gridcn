@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { DataGridCell, useCellFocus } from "../cell";
 import { COLUMN_BORDER } from "../columns/column-border";
 import { pinnedInsetStyle } from "../columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "../layers";
+import { isCellEditorEvent } from "../interaction/portaled-events";
 import { useDataGridRootContext } from "../layout-context";
 import { useDataGridLabels, useDataGridRowMarkers } from "../store/hooks";
 import { getInternalActions } from "../store/internal-actions";
 import { useDataGridRawStore, useDataGridStore } from "../store/provider";
-import { draftRowOf, layoutGeometryOf } from "../store/spare-row-view";
+import { canGrowBlankRows, editsSpareDraft, layoutGeometryOf } from "../store/spare-row-view";
 import type { AnyColumnDef } from "../store/types";
-import { exceedsBrowserCap } from "../virtualization/row-geometry";
 import { getElementStore } from "../virtualization/use-scroll-snapshot";
 import { markerContent } from "./marker-width";
 
-/** Asks the store for more blank rows while the user scrolls to their end, and gives them back once the scroll rests above. */
+/** Asks the store for more blank rows while the user scrolls to their end, and gives them back once the scroll rests with data rows in view. */
 function useBlankRowGrowth(scrollRef: RefObject<HTMLElement | null>, { dataRowTop, bottomInset }: { dataRowTop: number; bottomInset: number }): void {
   const storeApi = useDataGridRawStore();
   useEffect(() => {
@@ -25,17 +25,23 @@ function useBlankRowGrowth(scrollRef: RefObject<HTMLElement | null>, { dataRowTo
     const elementStore = getElementStore(element);
     const fit = () => {
       const state = storeApi.getState();
-      if (state.spareRow !== "grow") return;
-      const geometry = layoutGeometryOf(state);
-      // a scaled scroll range answers its end for every new height, so growth there would never stop
-      if (exceedsBrowserCap(geometry.total)) return;
+      if (!canGrowBlankRows(state)) return;
       const { scrollTop, clientHeight, isScrolling } = elementStore.getSnapshot();
+      // a grid without a bounded height is as tall as its rows, so filling it never ends
+      if (!isScrolling && clientHeight > window.innerHeight) return;
+      const geometry = layoutGeometryOf(state);
       const bottomRow = geometry.indexAt(scrollTop + clientHeight - dataRowTop - bottomInset);
-      getInternalActions(storeApi)._fitBlankRows(bottomRow - state.viewIndex.length, !isScrolling);
+      const dataInView = geometry.indexAt(scrollTop) < state.viewIndex.length;
+      getInternalActions(storeApi)._fitBlankRows(bottomRow - state.viewIndex.length, !isScrolling && dataInView);
     };
     fit();
     return elementStore.subscribe(fit);
   }, [scrollRef, storeApi, dataRowTop, bottomInset]);
+}
+
+/** The press already focused the blank cell; the default action moves the focus on to the grid root. */
+function keepCellFocus(event: MouseEvent<HTMLElement>): void {
+  if (!isCellEditorEvent(event)) event.preventDefault();
 }
 
 type RowLinesProps = { rows: readonly number[]; firstRow: number; rowHeight: number; numberOf?: ((row: number) => string) | undefined };
@@ -49,34 +55,38 @@ function RowLines({ rows, firstRow, rowHeight, numberOf }: RowLinesProps): React
   ));
 }
 
-type ActiveBlankCellProps = { row: number; column: AnyColumnDef; index: number; colOffset: number };
+type BlankCellProps = { column: AnyColumnDef; index: number; colOffset: number };
 
-/** The one blank cell that is an element: it holds the focus and the editor. */
-function ActiveBlankCell({ row, column, index, colOffset }: ActiveBlankCellProps): ReactNode {
-  const cellRef = useRef<HTMLDivElement | null>(null);
-  const editing = useDataGridStore((s) => (s.editing !== null && s.spareDraft !== null && s.editing.rowId === s.spareDraft.rowId && draftRowOf(s) === row ? s.editing : null));
-  useCellFocus(cellRef, { isActive: true, isEditing: editing !== null, errorMessage: null });
+/** The editor of the open draft; it stays mounted while the cursor is elsewhere, so its blur can commit. */
+function BlankCellEditor({ column, index, colOffset }: BlankCellProps): ReactNode {
+  const editing = useDataGridStore((s) => s.editing);
   const draft = useDataGridStore((s) => s.spareDraft);
+  const isActive = useDataGridStore((s) => s.activeCell !== null && s.activeCell.row === s.editing?.coord.row && s.activeCell.col === index);
   const editingError = useDataGridStore((s) => s.editingError);
   const editingRejectionCount = useDataGridStore((s) => s.editingRejectionCount);
-  if (editing !== null && draft !== null && editing.columnId === column.id) {
-    return (
-      <DataGridCell
-        row={draft.row}
-        rowId={draft.rowId}
-        viewRowIndex={row}
-        column={column}
-        viewColumnIndex={index}
-        gridColOffset={colOffset}
-        isActive
-        isEditing
-        initialText={editing.initialText}
-        editSession={editing.session}
-        editingError={editingError}
-        editingRejectionCount={editingRejectionCount}
-      />
-    );
-  }
+  if (editing === null || draft === null) return null;
+  return (
+    <DataGridCell
+      row={draft.row}
+      rowId={draft.rowId}
+      viewRowIndex={editing.coord.row}
+      column={column}
+      viewColumnIndex={index}
+      gridColOffset={colOffset}
+      isActive={isActive}
+      isEditing
+      initialText={editing.initialText}
+      editSession={editing.session}
+      editingError={editingError}
+      editingRejectionCount={editingRejectionCount}
+    />
+  );
+}
+
+/** The active blank cell: it holds the focus and the ring. */
+function ActiveBlankCell({ column, index, colOffset }: BlankCellProps): ReactNode {
+  const cellRef = useRef<HTMLDivElement | null>(null);
+  useCellFocus(cellRef, { isActive: true, isEditing: false, errorMessage: null });
   return (
     <div
       ref={cellRef}
@@ -112,15 +122,28 @@ export function DataGridBlankRows({ firstRow, start, end, count, top, ariaRowInd
   const { scrollRef, renderedColumns, layout, template, rowHeight, headerHeight, pinnedTopHeight, pinnedBottomHeight, interaction } = useDataGridRootContext();
   const labels = useDataGridLabels();
   const content = markerContent(useDataGridRowMarkers());
+  const edited = useDataGridStore((s) => (s.editing !== null && editsSpareDraft(s, s.editing) ? s.editing : null));
   const active = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.row >= s.viewIndex.length ? s.activeCell : null));
   useBlankRowGrowth(scrollRef, { dataRowTop: headerHeight + pinnedTopHeight, bottomInset: pinnedBottomHeight });
   const colOffset = layout.markerWidth > 0 ? 2 : 1;
   const rows = Array.from({ length: Math.max(0, end - start) }, (_, i) => start + i);
   const lines = { rows, firstRow, rowHeight };
-  const activeColumn = active === null ? undefined : renderedColumns.find(({ index }) => index === active.col);
+  const rowOf = (row: number, children: ReactNode) => (
+    <div
+      role="row"
+      aria-rowindex={ariaRowIndex + row - firstRow}
+      data-blank-row=""
+      style={{ position: "absolute", top: (row - firstRow) * rowHeight, insetInlineStart: 0, display: "grid", gridTemplateColumns: template, gridTemplateRows: `${rowHeight}px` }}
+    >
+      {children}
+    </div>
+  );
+  const cellAt = (col: number | undefined) => renderedColumns.find(({ index }) => index === col);
+  const editedCell = cellAt(edited?.coord.col);
+  const activeCell = active !== null && active.row === edited?.coord.row && active.col === edited.coord.col ? undefined : cellAt(active?.col);
   const layer: CSSProperties = { position: "absolute", top, insetInlineStart: 0, display: "grid", gridTemplateColumns: template, gridTemplateRows: `${count * rowHeight}px` };
   return (
-    <div data-grid-blank-rows="" style={layer} className="cursor-cell" onClick={interaction.onBlankClick} onDoubleClick={interaction.onBlankDoubleClick}>
+    <div data-grid-blank-rows="" style={layer} className="cursor-cell" onPointerDown={interaction.onBlankPointerDown} onMouseDown={keepCellFocus} onClick={interaction.onBlankClick} onDoubleClick={interaction.onBlankDoubleClick}>
       <div aria-hidden="true" className="relative" style={{ gridColumn: "1 / -1", gridRow: 1 }}>
         <RowLines {...lines} />
       </div>
@@ -145,16 +168,8 @@ export function DataGridBlankRows({ firstRow, start, end, count, top, ariaRowInd
           {column.pin && <RowLines {...lines} />}
         </div>
       ))}
-      {active !== null && activeColumn !== undefined && (
-        <div
-          role="row"
-          aria-rowindex={ariaRowIndex + active.row - firstRow}
-          data-blank-row=""
-          style={{ position: "absolute", top: (active.row - firstRow) * rowHeight, insetInlineStart: 0, display: "grid", gridTemplateColumns: template, gridTemplateRows: `${rowHeight}px` }}
-        >
-          <ActiveBlankCell key={`${active.row}-${activeColumn.column.id}`} row={active.row} column={activeColumn.column} index={activeColumn.index} colOffset={colOffset} />
-        </div>
-      )}
+      {active !== null && activeCell && <Fragment key={`${active.row}-${activeCell.column.id}`}>{rowOf(active.row, <ActiveBlankCell {...activeCell} colOffset={colOffset} />)}</Fragment>}
+      {edited !== null && editedCell && <Fragment key={edited.session}>{rowOf(edited.coord.row, <BlankCellEditor {...editedCell} colOffset={colOffset} />)}</Fragment>}
     </div>
   );
 }

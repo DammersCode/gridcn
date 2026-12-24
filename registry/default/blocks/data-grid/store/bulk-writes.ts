@@ -9,7 +9,7 @@ import { writtenRowsAt } from "./row-index";
 import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
-import type { DataChange, GridBulkValidationError } from "../types";
+import type { DataChange, DataOp, GridBulkValidationError } from "../types";
 import type { ApplyCellUpdatesOptions } from "./action-types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
@@ -20,6 +20,7 @@ import { emitAfterWrites, reconcileAfterWrite, rebuildRowOpView, rowsToValidate,
 import type { DataGridStoreState } from "./types";
 import { viewReordersRows } from "./follow-active-row";
 import { turnedPage, viewWithNewLastRows } from "./spare-row";
+import { hasBlankRows } from "./spare-row-view";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */
@@ -164,6 +165,13 @@ function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended
   return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown, touchedRows: edits?.touchedRows ?? [], taken };
 }
 
+/** `ops` without the inserts above the first written row: a write into a blank row creates those empty, and an empty row skips `validateRow`. */
+function withoutGapRows(s: DataGridStoreState, ops: readonly DataOp<unknown>[], touchedRows: readonly number[]): readonly DataOp<unknown>[] {
+  if (!hasBlankRows(s)) return ops;
+  const firstWritten = touchedRows.reduce((first, row) => Math.min(first, row), Infinity);
+  return ops.filter((op) => op.type !== "insert" || op.index >= firstWritten);
+}
+
 export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions): void {
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
@@ -179,7 +187,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
   const renames = renamesOfWrite(env, s, batch.nextData, touchedRows);
-  const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
+  const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(withoutGapRows(s, batch.ops, touchedRows)) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
   const rect = updatedRect(s, updates);
   const turned = grown && source === "paste" ? turnedPage(s, rect.activeCell?.row ?? 0) : null;

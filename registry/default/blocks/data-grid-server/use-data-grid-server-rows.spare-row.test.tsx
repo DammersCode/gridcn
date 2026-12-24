@@ -5,7 +5,7 @@ import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "
 import { useDataGridRawStore } from "@/registry/default/blocks/data-grid/store";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
-import { spareRowMode, spareRowShown } from "@/registry/default/blocks/data-grid/store/spare-row-view";
+import { lastCursorRow, spareRowMode, spareRowShown } from "@/registry/default/blocks/data-grid/store/spare-row-view";
 import { getInternalActions } from "@/registry/default/blocks/data-grid/store/internal-actions";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type UseDataGridServerRowsResult, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
 
@@ -278,5 +278,12 @@ describe("the blank rows of a server source", () => {
     grid.type(2, "x");
     await waitFor(() => expect(grid.saved).toHaveLength(1));
     await waitFor(() => expect([grid.state().viewIndex.length, spareRowShown(grid.state())]).toEqual([before, true]));
+  });
+
+  it("the blank rows of a page fill it up to the page size", async () => {
+    const grid = setup("pages");
+    await grid.toEnd();
+    await waitFor(() => expect(grid.state().viewIndex.length).toBe(TOTAL % SIZE));
+    expect(lastCursorRow(grid.state())).toBe(SIZE - 1);
   });
 });

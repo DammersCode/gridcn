@@ -189,3 +189,71 @@ describe("a paste that meets blank rows", () => {
     expect(names()).toEqual(["a", "x", "y", "z"]);
   });
 });
+
+describe("an open edit in a blank row", () => {
+  it("moves up when the last client page has less room, and keeps its text", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, name: `${i}`, n: i }));
+    const { store, setProps, names } = mount({ defaultData: undefined, data: eight, pageSize: 10 });
+    act(() => store.getState().actions.startEditingAt({ row: 9, col: 0 }, "x"));
+    setProps({ data: [...eight, { id: "late", name: "late", n: 9 }] });
+    expect(store.getState().editing?.coord).toEqual({ row: 9, col: 0 });
+    act(() => store.getState().actions.commitEditing("x"));
+    expect(store.getState().editing).toBeNull();
+    expect(names().slice(-2)).toEqual(["late", "x"]);
+  });
+
+  it("an async checkbox verdict lands on its own row when a row arrives meanwhile", async () => {
+    type Task = { id: string; done: boolean };
+    let settle!: (value: { value: boolean }) => void;
+    const validate = { "~standard": { version: 1 as const, vendor: "test", validate: () => new Promise<{ value: boolean }>((resolve) => (settle = resolve)) } };
+    let api: StoreApi<DataGridStoreState> | null = null;
+    let id = 0;
+    function Probe() {
+      api = useDataGridRawStore();
+      return null;
+    }
+    const tree = (data: Task[]) => (
+      <DataGridProvider columns={[{ id: "done", header: "Done", accessorKey: "done" as const, type: "checkbox" as const, validate }]} data={data} getRowId={(r: Task) => r.id} spareRow="grow" createRow={() => ({ id: `t${id++}`, done: false })} onDataChange={(next) => (written = next)}>
+        <Probe />
+      </DataGridProvider>
+    );
+    let written: readonly Task[] = [];
+    const { rerender } = render(tree([{ id: "a", done: false }]));
+    const store = api!;
+    act(() => getInternalActions(store)._activateCellAt({ row: 3, col: 0 }));
+    rerender(tree([{ id: "a", done: false }, { id: "b", done: false }]));
+    await act(async () => settle({ value: true }));
+    expect(written.map((row) => row.done)).toEqual([false, false, false, false, true]);
+  });
+});
+
+describe("the blank rows while a write waits", () => {
+  it("a paste that waits for createRow lands although the cursor went back to the top", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let id = 0;
+    const { store, select, names } = mount({ createRow: () => gate.then(() => ({ id: `late${id++}`, name: "", n: 0 })) });
+    select(62);
+    act(() => void pasteText(store.getState(), store.getState().actions, "x", undefined, store));
+    select(0);
+    act(() => getInternalActions(store)._fitBlankRows(0, true));
+    await act(async () => release());
+    expect([names().length, names().at(-1)]).toEqual([63, "x"]);
+  });
+
+  it("a paste does not run validateRow on the empty rows above it", () => {
+    const { store, select } = mount({ validateRow: (row: Row) => (row.name === "" ? { name: "Name is empty" } : null) });
+    select(4);
+    act(() => void pasteText(store.getState(), store.getState().actions, "x", undefined, store));
+    expect([store.getState().data.length, store.getState().cellErrors.size]).toEqual([5, 0]);
+  });
+});
+
+it("a scaled scroll range keeps 50 blank rows, whatever the cursor does", () => {
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, name: `${i}`, n: i }));
+  const { store, move } = mount({ defaultData: many, getRowHeight: () => 10_000 });
+  act(() => getInternalActions(store)._setRowHeight(10_000));
+  act(() => store.setState({ rowGeometry: { ...store.getState().rowGeometry, total: 15_000_001 } }));
+  move(65);
+  expect(blanks(store.getState())).toBe(50);
+});

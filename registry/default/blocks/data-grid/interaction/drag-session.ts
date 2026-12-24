@@ -5,7 +5,7 @@ import type { DataGridStoreState } from "../store/types";
 import type { DataGridActions } from "../store/action-types";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import { AUTO_SCROLL_STEP, AUTO_SCROLL_ZONE, applyInlineScrollDelta, inlineAutoScrollStep } from "../virtualization/direction";
-import { scrollContentBy } from "../virtualization/use-scroll-snapshot";
+import { getElementStore, scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { getInternalActions } from "../store/internal-actions";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
 import { hasActivateCell } from "./dispatch-grid-action";
@@ -76,12 +76,20 @@ const scheduleDragFrame = (session: DragSession): void => {
   session.rafRef.current = requestAnimationFrame(() => session.dragFrameRef.current?.());
 };
 
+/** Whether the last data row is fully in view: a range ends there, so a drag does not scroll on into blank rows. */
+function lastDataRowInView({ storeApi, layoutRef }: DragSession, scrollElement: HTMLElement): boolean {
+  const { rowGeometry, viewIndex } = storeApi.getState();
+  const { dataRowTop, pinnedBottomHeight, rowGeometry: shown } = layoutRef.current;
+  if (shown.count === viewIndex.length) return false;
+  return getElementStore(scrollElement).readVirtualTop() + scrollElement.clientHeight - pinnedBottomHeight >= dataRowTop + rowGeometry.total;
+}
+
 /** Scrolls by a fixed step while the pointer sits beyond an edge; true when it scrolled. */
 function autoScrollAtEdges(session: DragSession, scrollElement: HTMLElement, pointer: { clientX: number; clientY: number }): boolean {
   const rect = scrollElement.getBoundingClientRect();
   let scrolled = false;
   const verticalStep = pointer.clientY < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
-  if (verticalStep !== 0) {
+  if (verticalStep < 0 || (verticalStep > 0 && !lastDataRowInView(session, scrollElement))) {
     scrollContentBy(scrollElement, verticalStep);
     scrolled = true;
   }

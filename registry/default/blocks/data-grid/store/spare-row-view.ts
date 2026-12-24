@@ -1,6 +1,6 @@
 import { selectCell as selectCellPure } from "../selection";
 import { clampCursor, fullViewOf, pageStartOf, selectCellOf } from "./compute";
-import { withBlankRows, type RowGeometry } from "../virtualization/row-geometry";
+import { exceedsBrowserCap, withBlankRows, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataGridStoreState } from "./types";
 import { viewShapeOf } from "./view-shape";
 import { gestureRefusal } from "./write-refusal";
@@ -34,7 +34,8 @@ export function spareRowCount(s: Omit<DataGridStoreState, "viewIndex"> & { viewI
   if (!spareRowShown(s)) return 0;
   if (!hasBlankRows(s)) return 1;
   const wanted = typeof s.spareRow === "number" ? Math.min(MAX_BLANK_ROWS, Math.floor(s.spareRow)) : s.blankRows;
-  return s.pageSize === null ? wanted : Math.max(1, Math.min(wanted, s.pageSize - s.viewIndex.length));
+  const pageSize = s.pageSize ?? s.serverPageSize;
+  return pageSize === null ? wanted : Math.max(1, Math.min(wanted, pageSize - s.viewIndex.length));
 }
 
 /** The blank rows of a sheet area; 0 for the classic spare row. */
@@ -52,6 +53,9 @@ export function layoutGeometryOf(s: DataGridStoreState): RowGeometry {
   layoutGeometries.set(s.rowGeometry, { count, geometry });
   return geometry;
 }
+
+/** Whether more blank rows can follow. A scaled scroll range answers its end for every new height, so growth there never stops. */
+export const canGrowBlankRows = (s: DataGridStoreState): boolean => s.spareRow === "grow" && !exceedsBrowserCap(layoutGeometryOf(s).total);
 
 /** How the spare row draws while it shows; a scroll source (`totalRowCount`) draws it after the last row only. */
 export function spareRowMode(s: DataGridStoreState): "sticky" | "inline" | null {
@@ -113,7 +117,7 @@ export function settleSpareRow(s: DataGridStoreState, patch: Partial<DataGridSto
     next = { ...next, ...settled };
   }
   const active = next.activeCell;
-  if (next.spareRow === "grow" && active !== null && active.row >= n) {
+  if (active !== null && active.row >= n && canGrowBlankRows(next)) {
     const blankRows = blankRowsFor(active.row - n);
     if (blankRows > next.blankRows) {
       settled = { ...settled, blankRows };
@@ -125,7 +129,13 @@ export function settleSpareRow(s: DataGridStoreState, patch: Partial<DataGridSto
   if (active !== null && active.row >= rows) settled = { ...settled, ...clampCursor(next, rows, next.visibleColumns.length) };
   const draft = next.spareDraft;
   if (draft === null) return settled;
-  if (shown) return settled;
+  if (shown) {
+    // the edit keeps its text when the blank rows no longer reach down to it: it moves up to the last one
+    const excess = draftRowOf(next) - (rows - 1);
+    if (excess <= 0 || next.editing === null) return settled;
+    const coord = { row: rows - 1, col: next.editing.coord.col };
+    return { ...settled, spareDraft: { ...draft, gap: draft.gap.slice(excess) }, editing: { ...next.editing, coord } };
+  }
   const editingDraft = next.editing !== null && next.editing.rowId === draft.rowId;
   return { ...settled, spareDraft: null, ...(editingDraft ? { editing: null, editingError: null } : {}) };
 }

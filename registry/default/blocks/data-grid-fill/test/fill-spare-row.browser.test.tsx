@@ -189,3 +189,13 @@ describe("a fill into the blank rows of spareRow=\"grow\"", () => {
     expect(changes[0]!.ops.map((op) => (op.type === "insert" ? op.row.value : null))).toEqual([6, 8]);
   });
 });
+
+it("an active blank cell shows no fill handle", async () => {
+  await render(<Harness changes={[]} created={[]} blank />);
+  await vi.waitFor(() => expect(cellOf(1, 1)).toBeTruthy());
+  await userEvent.click(cellOf(1, 1));
+  await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("fillHandle"))).toBeTruthy());
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+  await vi.waitFor(() => expect(document.querySelector("[data-blank-row]")).toBeTruthy());
+  expect(document.querySelector(gridAttrSelector("fillHandle"))).toBeNull();
+});

@@ -13,10 +13,13 @@ const columns = [
 ];
 const makeRows = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `Name ${i}`, city: "Oslo" }));
 
-type Extra = Partial<Pick<DataGridProviderProps<Row>, "spareRow" | "rowMarkers" | "getRowHeight">>;
+type Extra = Partial<Pick<DataGridProviderProps<Row>, "spareRow" | "rowMarkers" | "getRowHeight" | "onRenderedRowsChange">>;
 
-function Host({ start, changes, extra }: { start: Row[]; changes: DataChange<Row>[]; extra: Extra }) {
+let pushRow: (row: Row) => void = () => {};
+
+function Host({ start, changes, extra, className = "h-75" }: { start: Row[]; changes: DataChange<Row>[]; extra: Extra; className?: string }) {
   const [data, setData] = useState<readonly Row[]>(start);
+  pushRow = (row) => setData((prev) => [...prev, row]);
   return (
     <DataGridProvider
       data={data}
@@ -30,7 +33,7 @@ function Host({ start, changes, extra }: { start: Row[]; changes: DataChange<Row
       }}
       {...extra}
     >
-      <DataGridRoot className="h-75" aria-label="Sheet">
+      <DataGridRoot className={className} aria-label="Sheet">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -38,11 +41,11 @@ function Host({ start, changes, extra }: { start: Row[]; changes: DataChange<Row
   );
 }
 
-async function mount(rows: number, extra: Extra = {}) {
+async function mount(rows: number, extra: Extra = {}, className?: string) {
   const changes: DataChange<Row>[] = [];
   await render(
     <StrictMode>
-      <Host start={makeRows(rows)} changes={changes} extra={extra} />
+      <Host start={makeRows(rows)} changes={changes} extra={extra} className={className} />
     </StrictMode>,
   );
   await vi.waitFor(() => expect(layer()).toBeTruthy());
@@ -97,6 +100,7 @@ describe("the blank rows on screen", () => {
 
   it("a scroll to the end adds rows once, and a scroll back to the data gives them back", async () => {
     await mount(5);
+    const height = rowHeight();
     expect(blankCount(5)).toBe(50);
     grid().scrollTop = grid().scrollHeight;
     await vi.waitFor(() => expect(blankCount(5)).toBe(100));
@@ -104,6 +108,9 @@ describe("the blank rows on screen", () => {
     expect(blankCount(5)).toBe(100);
     grid().scrollTop = grid().scrollHeight;
     await vi.waitFor(() => expect(blankCount(5)).toBe(150));
+    grid().scrollTop = 20 * height;
+    await rest();
+    expect(blankCount(5)).toBe(150);
     grid().scrollTop = 0;
     await vi.waitFor(() => expect(blankCount(5)).toBe(50));
   });
@@ -144,4 +151,77 @@ describe("the blank rows on screen", () => {
     await clickBlank(3, 0);
     await vi.waitFor(() => expect(layer().querySelectorAll('[role="gridcell"]')).toHaveLength(1));
   });
+});
+
+describe("an open editor in a blank cell", () => {
+  async function typeInBlank(offset: number, text: string) {
+    await clickBlank(offset, 0);
+    await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(2 + offset, 0)));
+    await userEvent.keyboard(text);
+    await vi.waitFor(() => expect(cellOf(2 + offset, 0)?.querySelector("input")?.value).toBe(text));
+  }
+
+  it("commits when the user clicks a data cell", async () => {
+    const changes = await mount(2);
+    await typeInBlank(2, "hello");
+    await userEvent.click(cellOf(0, 1)!);
+    await vi.waitFor(() => expect(cellOf(4, 0)?.textContent).toBe("hello"));
+    expect(changes).toHaveLength(1);
+    await userEvent.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(1, 1)));
+  });
+
+  it("commits when the user clicks a blank cell above it, and the cursor goes there", async () => {
+    await mount(2);
+    await typeInBlank(4, "hello");
+    await clickBlank(1, 1);
+    await vi.waitFor(() => expect(cellOf(6, 0)?.textContent).toBe("hello"));
+    await vi.waitFor(() => expect(document.activeElement).toBe(cellOf(3, 1)));
+  });
+
+  it("keeps the typed text when a row arrives", async () => {
+    await mount(2);
+    await typeInBlank(1, "hello");
+    pushRow({ id: "late", name: "late", city: "" });
+    await vi.waitFor(() => expect(cellOf(4, 0)?.querySelector("input")?.value).toBe("hello"));
+  });
+});
+
+it("a click on a blank row number selects no cell", async () => {
+  await mount(2, { rowMarkers: "number" });
+  const marker = document.querySelector<HTMLElement>("[data-grid-blank-marker]")!;
+  await userEvent.click(marker, { position: { x: 5, y: 50 } });
+  await rest();
+  expect(document.querySelector("[data-grid-blank-rows] [role='gridcell']")).toBeNull();
+});
+
+it("a grid without a bounded height does not grow by itself", async () => {
+  const counts = new Set<number>();
+  const observer = new MutationObserver(() => grid() && counts.add(blankCount(2)));
+  observer.observe(document.body, { subtree: true, childList: true, attributeFilter: ["aria-rowcount"] });
+  await mount(2, {}, "");
+  await rest();
+  observer.disconnect();
+  expect([...counts]).toEqual([50]);
+});
+
+it("a range drag at the bottom edge stops at the last data row", async () => {
+  await mount(30);
+  const cell = cellOf(0, 0)!;
+  const box = grid().getBoundingClientRect();
+  const from = cell.getBoundingClientRect();
+  cell.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: from.left + 5, clientY: from.top + 5 }));
+  document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: from.left + 5, clientY: box.bottom - 2 }));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, clientX: from.left + 5, clientY: box.bottom - 2 }));
+  const last = cellOf(29, 0)!.getBoundingClientRect();
+  expect(last.bottom).toBeGreaterThan(box.bottom - 2 * last.height);
+  expect(blankCount(30)).toBe(50);
+});
+
+it("reports the last data row as rendered while only blank rows are in view, so a server source keeps it", async () => {
+  const onRenderedRowsChange = vi.fn();
+  await mount(5, { onRenderedRowsChange });
+  grid().scrollTop = 30 * rowHeight();
+  await vi.waitFor(() => expect(onRenderedRowsChange).toHaveBeenLastCalledWith({ start: 4, end: 5 }));
 });

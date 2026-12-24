@@ -100,6 +100,7 @@ export function initialStoreState(scope: StoreScope): Omit<DataGridStoreState, "
     readOnly: Boolean(init.readOnly),
     serverHeld: Boolean(init.serverHeld),
     atResultEnd: init.atResultEnd ?? true,
+    serverPageSize: init.serverPageSize ?? null,
     renamingColumnId: null,
     spareDraft: null,
     blankRows: blankRowsFor(0),

@@ -238,16 +238,17 @@ function restartForCount<TData, TCursor>(env: ScrollEnv<TData, TCursor>, core: C
   return keep;
 }
 
-/** The rows past the server's count whose save is pending, such as an insert at the end: the count does not know them yet. */
+/** The rows past the server's last count whose save is pending, such as an insert at the end: no count holds them yet, so they stay last. */
 function pendingTail<TData, TCursor>(env: ScrollEnv<TData, TCursor>, { read, range }: Landing<TData>, nextCount: number): (prev: readonly (TData | undefined)[]) => (TData | undefined)[] {
   const saving = env.guard.savingRows();
   if (saving === null) return () => [];
   const idOf = env.live.current.options.getRowId;
+  const known = Math.min(nextCount, coreOf(env).count ?? nextCount);
   return (prev) => {
-    const tail = prev.slice(nextCount).filter((row, index) => row !== undefined && saving.has(idOf(row, nextCount + index)));
+    const tail = prev.slice(known).filter((row, index) => row !== undefined && saving.has(idOf(row, known + index)));
     if (tail.length === 0) return tail;
     const answered = new Set(read.rows.map((row, index) => (row === undefined ? undefined : idOf(row, range.start + index))));
-    return tail.filter((row, index) => row !== undefined && !answered.has(idOf(row, nextCount + index)));
+    return tail.filter((row, index) => row !== undefined && !answered.has(idOf(row, known + index)));
   };
 }
 

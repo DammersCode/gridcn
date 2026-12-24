@@ -13,7 +13,7 @@ import type { StoreKit } from "./store-kit";
 import type { DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
 import { columnRefusal, gestureRefusal } from "./write-refusal";
-import { editsSpareDraft, hasBlankRows, isSpareRow, lastCursorRow, spareRowShown } from "./spare-row-view";
+import { draftRowOf, editsSpareDraft, hasBlankRows, isSpareRow, lastCursorRow, spareRowShown } from "./spare-row-view";
 
 /** `s` with the draft and the empty rows above it as its last data and view rows, so the edit and the commit resolve the draft's view row to it. */
 export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
@@ -153,10 +153,15 @@ export function commitSpareActivation(env: WriteEnv, coord: ViewCoord, value: un
   const s = get();
   const draft = s.spareDraft;
   const column = s.visibleColumns[coord.col];
-  if (!draft || !column || gestureRefusal(s) || !isSpareRow(s, coord.row)) return null;
+  if (!draft || !column || gestureRefusal(s)) return null;
   const result = computeCommit(withSpareDraft(s), coord, value, verdict);
   const ref = { rowId: draft.rowId, columnId: column.id };
-  if ("pending" in result) return env.verdicts.holdCell(ref, result.pending, (settled) => (get().spareDraft === draft ? commitSpareActivation(env, coord, value, settled) : null));
+  if ("pending" in result) return env.verdicts.holdCell(ref, result.pending, (settled) => {
+      const now = get();
+      // rows and columns can move while the schema answers
+      const at = { row: draftRowOf(now), col: now.visibleColumns.findIndex((shown) => shown.id === column.id) };
+      return now.spareDraft === draft ? commitSpareActivation(env, at, value, settled) : null;
+    });
   if ("error" in result) {
     set({ spareDraft: null });
     env.emitBulkRejections("edit", [{ ...ref, viewRowIndex: coord.row, value, message: result.error }]);

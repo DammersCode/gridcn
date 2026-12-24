@@ -67,7 +67,8 @@ export function createSelectionInternals(kit: StoreKit): SelectionInternals {
       if (s.spareRow !== "grow") return;
       const cursor = s.activeCell === null ? 0 : s.activeCell.row - s.viewIndex.length;
       const wanted = blankRowsFor(Math.max(offset, cursor));
-      const blankRows = settled && s.spareDraft === null ? wanted : Math.max(wanted, s.blankRows);
+      const waits = s.spareDraft !== null || s.gatesPending.size > 0;
+      const blankRows = settled && !waits ? wanted : Math.max(wanted, s.blankRows);
       if (blankRows !== s.blankRows) set({ blankRows });
     },
   };

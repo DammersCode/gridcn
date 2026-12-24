@@ -51,7 +51,7 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 // Past this boundary TData erases to unknown: a column and its row always come from the same typed
 // `data`, so the ColumnDef functions take the store's `row: unknown` with no cast.
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. The grid never mutates the readonly sort and filter inputs. */
-export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail" | "sortState" | "defaultSortState" | "filterState" | "defaultFilterState"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined; sortState?: SortSpec[] | undefined; defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined; filterState?: FilterNode[] | undefined; defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined; /** `useDataGridServerRows` sets it while it holds the rows of the previous spec on screen. */ serverHeld?: boolean | undefined; /** The server hooks set it to `false` until the last row of the result is loaded; the spare row waits for it. */ atResultEnd?: boolean | undefined };
+export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail" | "sortState" | "defaultSortState" | "filterState" | "defaultFilterState"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined; sortState?: SortSpec[] | undefined; defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined; filterState?: FilterNode[] | undefined; defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined; /** `useDataGridServerRows` sets it while it holds the rows of the previous spec on screen. */ serverHeld?: boolean | undefined; /** The server hooks set it to `false` until the last row of the result is loaded; the spare row waits for it. */ atResultEnd?: boolean | undefined; /** The page mode of `useDataGridServerRows` passes its page size, so the blank rows end with the page. */ serverPageSize?: number | null | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
@@ -362,6 +362,8 @@ export type DataGridStoreState = Omit<
   renamingColumnId: string | null;
   /** The last row of the result is loaded; `true` for client data. */
   atResultEnd: boolean;
+  /** Rows per page of a server source in page mode, else `null`. */
+  serverPageSize: number | null;
   /** The row `createRow` made for an edit on the spare row, until the edit commits or cancels. */
   spareDraft: { row: unknown; rowId: string; gap: readonly unknown[] } | null;
   /** How many blank rows `spareRow="grow"` holds after the last row. */

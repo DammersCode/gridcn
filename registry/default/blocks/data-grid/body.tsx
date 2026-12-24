@@ -452,7 +452,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     const viewRow = focusedDetailId === null ? undefined : selectRowIdToViewRow(s).get(focusedDetailId);
     return viewRow !== undefined && s.rowGeometry.detailOf(viewRow) > 0 ? viewRow : -1;
   });
-  useRenderedRowsChange(inView?.start ?? start, inView?.end ?? end, measured, storeApi);
+  // with only blank rows in view, a server source still keeps the last row, so the end of the result stays known
+  useRenderedRowsChange(Math.min(inView?.start ?? start, Math.max(0, rowCount - 1)), inView?.end ?? end, measured, storeApi);
   useAutosizeOnMount(measured, storeApi);
   // Rows keyed by getRowId: a window shift mounts only the entered rows and unmounts only the left ones, so the body never blanks.
   const baseRowIndices = useMemo(() => windowRowIndices(storeApi, { start, end, rowCount, activeRow: activeCell?.row, focusedDetailRow }), [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);

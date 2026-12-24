@@ -111,4 +111,17 @@ describe("an insert whose save is pending in a counted scroll source", () => {
     await settleFrames();
     await waitFor(() => expect([grid.state().data.length, spareRowShown(grid.state())]).toEqual([TOTAL, true]), { timeout: 3000 });
   });
+
+  it("stays visible after a row that another user added meanwhile", async () => {
+    const grid = setup();
+    await grid.toEnd();
+    grid.table.push({ id: "other", name: "other" });
+    await grid.type("a");
+    await settleFrames();
+    expect(grid.names()).toEqual(["other", "a"]);
+    await act(async () => grid.saves[0]?.accept());
+    await waitFor(() => expect(grid.state().totalRowCount).toBe(TOTAL + 2), { timeout: 3000 });
+    await settleFrames();
+    expect([...grid.names()].sort()).toEqual(["a", "other"]);
+  });
 });

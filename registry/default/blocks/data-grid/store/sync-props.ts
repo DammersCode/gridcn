@@ -257,6 +257,7 @@ function configCallbacks(props: InternalSyncProps) {
     readOnly: Boolean(props.readOnly),
     serverHeld: Boolean(props.serverHeld),
     atResultEnd: props.atResultEnd ?? true,
+    serverPageSize: props.serverPageSize ?? null,
     announceResults: props.announceResults ?? false,
   };
 }
