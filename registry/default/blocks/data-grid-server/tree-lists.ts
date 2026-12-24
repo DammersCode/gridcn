@@ -318,17 +318,17 @@ export function clearKeptElsewhere<TData>(store: TreeStore<TData>, list: RowsLis
 export function checkTreeShift<TData>(store: TreeStore<TData>, list: RowsList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
   const { blockSize: size } = store;
   const { idOf } = store.tree;
+  const start = block * size;
+  const landed = new Map<string, number>();
+  rows.forEach((row, index) => row !== undefined && landed.set(idOf(row, start + index), start + index));
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
       const row = list.entries[offset];
-      if (row !== undefined) elsewhere.set(idOf(row, offset), offset);
+      if (row !== undefined && landed.has(idOf(row, offset))) elsewhere.set(idOf(row, offset), offset);
     }
   }
-  const start = block * size;
-  const landed = new Map<string, number>();
-  rows.forEach((row, index) => row !== undefined && landed.set(idOf(row, start + index), start + index));
   // An open parent kept from an evicted block is stale once its id lands at another offset.
   for (let offset = 0; offset < list.entries.length; offset++) {
     const row = list.entries[offset];
