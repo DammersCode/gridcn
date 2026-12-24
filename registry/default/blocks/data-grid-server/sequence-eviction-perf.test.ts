@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { evictedBlocksIn, type SeqBlock } from "./sequence-eviction";
+import { evictedBlocksIn, shiftBlocks, type SeqBlock } from "./sequence-eviction";
 import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const blocksOf = (count: number, size = 50): SeqBlock[] => Array.from({ length: count }, (_, i) => ({ local: i * size, length: size, server: i * size, serverEnd: (i + 1) * size, cursor: i, evicted: false }));
 
 describe("100k rows", () => {
+  it("follows an insert at the top without copying the 2,000 blocks after it", () => {
+    const blocks = blocksOf(2000);
+    const last = blocks[1999]!;
+    expect(shiftBlocks(blocks, 0, 1)[1999]).toBe(last);
+    expect(last.local).toBe(1999 * 50 + 1);
+  });
+
   it("looks up the evicted blocks of a window in constant time per scroll report", () => {
     const blocks = blocksOf(2000);
     for (let index = 0; index < 1900; index++) blocks[index]!.evicted = true;
