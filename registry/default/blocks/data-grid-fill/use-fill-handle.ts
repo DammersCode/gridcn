@@ -703,7 +703,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     else if (pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE) scrollContentBy(scrollElement, AUTO_SCROLL_STEP);
     const direction = layoutRef.current.direction ?? "ltr";
     const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
-    if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
+    if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction, layoutRef.current.trackRights.at(-1));
 
     previewAtPointer();
     rafRef.current = requestAnimationFrame(runFrame);

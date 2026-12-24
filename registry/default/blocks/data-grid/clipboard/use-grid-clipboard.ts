@@ -302,8 +302,8 @@ function runPaste(
 
 /** The rows a paste needs past the last row: only when `createRow` can add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, because the user can move it during the wait. */
 function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
-  // a spare row grows the rows whatever enablePasteNewRows, sort, or filter say; blank rows do it also for a paste that starts above them
-  const intoSpareRow = isSpareRow(s, target.row) || (hasBlankRows(s) && spareRowShown(s));
+  // a spare row grows the rows whatever enablePasteNewRows, sort, or filter say; blank rows do it also under a sort for a paste that starts above them
+  const intoSpareRow = isSpareRow(s, target.row) || (s.enablePasteNewRows && hasBlankRows(s) && spareRowShown(s));
   const growable = intoSpareRow || (s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length);
   const addable = s.createRow && growable && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
@@ -312,6 +312,8 @@ function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: V
 /** The columns a paste needs past the last one while blank columns show; columns that are empty in every pasted row ask for none. */
 function columnsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord): number {
   if (s.enablePasteNewColumns === false || blankColumnCount(s) === 0) return 0;
+  // no row to follow while the app adds the columns
+  if (target.row < s.viewIndex.length && rowIdAtViewRow(s, target.row) === undefined) return 0;
   const width = cells.reduce((widest, row) => Math.max(widest, findLastIndex(row, (text) => text !== "") + 1), 0);
   const places = target.col < s.visibleColumns.length ? pasteColumns(s, target.col).length : s.visibleColumns.length - target.col;
   return Math.max(0, width - places);

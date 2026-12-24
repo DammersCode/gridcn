@@ -18,11 +18,12 @@ export function registerInternalActions(store: StoreApi<DataGridStoreState>, act
   internalActionsByStore.set(store, actions);
 }
 
-/** The async-gate tracker of a real grid store; `undefined` for any other object (a test double). */
+/** Asks the app for `countOf()` columns; no ids for an object that is no grid store (a test double). */
 export function growColumnsOf(store: object, countOf: () => number): Promise<string[]> {
   return internalActionsByStore.get(store as StoreApi<DataGridStoreState>)?._growColumns(countOf) ?? Promise.resolve([]); // the registry is keyed by the erased store type
 }
 
+/** The async-gate tracker of a real grid store; `undefined` for any other object (a test double). */
 export function gateTrackerOf(store: object): GateTracker | undefined {
   return internalActionsByStore.get(store as StoreApi<DataGridStoreState>)?._gates(); // the registry is keyed by the erased store type
 }

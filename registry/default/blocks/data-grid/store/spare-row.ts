@@ -54,7 +54,20 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
   const lastRow = s.data[last];
   const start = { columnId: column.id, offset, text: initialText };
   const onCell = (now: DataGridStoreState, cell: ViewCoord | null): boolean => cell !== null && isSpareRow(now, cell.row) && cell.row - now.viewIndex.length === offset && now.visibleColumns[cell.col]?.id === column.id;
-  const run = gates.begin("createRow", (now) => !spareRowShown(now) || (now.activeCell !== s.activeCell && !onCell(now, now.activeCell)));
+  const run = gates.begin("createRow", (now) => {
+    if (!spareRowShown(now)) return true;
+    if (now.activeCell === s.activeCell || onCell(now, now.activeCell)) return false;
+    keepText(now);
+    return true;
+  });
+  /** The user went on while the row is made: a blank row takes the text all the same, unless the app decides on each edit. */
+  const keepText = (now: DataGridStoreState): void => {
+    const { text } = start;
+    const col = now.visibleColumns.findIndex((c) => c.id === column.id);
+    if (!text || !hasBlankRows(now) || now.onBeforeEditStart || col === -1) return;
+    // the watch runs inside a store write
+    queueMicrotask(() => getInternalActions(api)._landBlankWrites([{ coord: { row: get().viewIndex.length + offset, col }, rowId: null, columnId: column.id, text }]));
+  };
   const open = (rows: readonly unknown[]): void => {
     const now = get();
     const row = rows.at(-1);

@@ -194,4 +194,4 @@ function nextScrollLeftFor(scrollElement: HTMLElement, col: number, layout: Inte
   if (cellLeft < scrollLeft + pinnedLeftWidth) return cellLeft - pinnedLeftWidth;
   const viewWidth = scrollElement.clientWidth - pinnedRightWidth;
   return cellRight > scrollLeft + viewWidth ? cellRight - viewWidth : null;
-}
+}

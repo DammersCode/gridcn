@@ -102,7 +102,7 @@ The payload is a `ViewCellRef` or `null`. The callback fires when:
 - another record comes under the active cell, such as a lazy row that loads,
 - the grid clears the active cell.
 
-On the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row), `rowId` is `""`, because the row is not part of `data`. Check for it before you load a record by id.
+On the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row), `rowId` is `""`, because the row is not part of `data`. On a [blank column](/docs/editing-cells/sheet-grid), `columnId` is `""`. Check for it before you load a record by id.
 
 Re-selecting the same cell does not fire it. A rebuild that keeps the record and column in place does not fire it. A value-only write to the cell does not fire it.
 

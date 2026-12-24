@@ -142,6 +142,21 @@ type History<TData> = ReturnType<typeof createHistory<TData>>;
 type GridAnnounce = ReturnType<typeof useDataGridAnnounce>;
 type HistoryRefs<TData> = { apiRef: { current: DataGridApi<TData> | null }; announceRef: { current: GridAnnounce | null } };
 
+/** The most inserted columns whose definition is kept: the oldest one drops out first. */
+const MAX_DEFINITIONS = 1000;
+
+function noteDefinition(definitions: Map<string, ColumnDefOf<unknown>>, columnId: string, column: ColumnDefOf<unknown>): void {
+  definitions.delete(columnId);
+  definitions.set(columnId, column);
+  const oldest = definitions.keys().next().value;
+  if (definitions.size > MAX_DEFINITIONS && oldest !== undefined) definitions.delete(oldest);
+}
+
+function forgetColumns<TData>({ ids, definitions }: ColumnRecords<TData>): void {
+  ids.clear();
+  definitions.clear();
+}
+
 /** The entry stacks, cleared on a new fixed `datasetKey`, and the re-render after each mutating call. */
 function useHistoryStore<TData>({ capacity, datasetKey }: UseDataGridHistoryOptions<TData>) {
   const [history] = useState(() => createHistory<TData>({ capacity }));
@@ -163,7 +178,7 @@ function useHistoryStore<TData>({ capacity, datasetKey }: UseDataGridHistoryOpti
     if (prevDatasetKey.current === fixedKey) return;
     prevDatasetKey.current = fixedKey;
     history.clear();
-    columnRecords.ids.clear();
+    forgetColumns(columnRecords);
     forceUpdate((n) => n + 1);
   }, [fixedKey, history, columnRecords]);
   return { history, columnRecords, forceUpdate };
@@ -306,7 +321,7 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
 function useHistoryWrites<TData>({ history, columnRecords, forceUpdate, warnNotMounted, apiRef }: HistoryCore<TData>) {
   const clear = useCallback(() => {
     history.clear();
-    columnRecords.ids.clear();
+    forgetColumns(columnRecords);
     forceUpdate((n) => n + 1);
   }, [history, columnRecords, forceUpdate]);
 
@@ -397,7 +412,7 @@ function useHistoryPlugin<TData>({ history, columnRecords, forceUpdate, options,
         apiRef.current = ctx.api;
         const entry: DataChange<TData> = { ops: [], source: "app" };
         columnRecords.records.set(entry, record);
-        if (record.kind === "insert" && record.at.column) columnRecords.definitions.set(record.columnId, record.at.column);
+        if (record.kind === "insert" && record.at.column) noteDefinition(columnRecords.definitions, record.columnId, record.at.column);
         const joins = record.kind === "insert" && record.grown === true;
         if (joins) columnRecords.grown.push(entry);
         else columnRecords.grown.splice(0);
@@ -506,7 +521,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         if (lastSpecKey.current === specKey) return;
         lastSpecKey.current = specKey;
         history.clear();
-        columnRecords.ids.clear();
+        forgetColumns(columnRecords);
         forceUpdate((n) => n + 1);
       }, [specKey]);
       return null;

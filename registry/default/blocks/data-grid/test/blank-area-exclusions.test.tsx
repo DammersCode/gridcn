@@ -72,16 +72,35 @@ describe.each(places)("with the cursor on %s", (_name, active) => {
     const store = mount(active);
     expect(planReplace(store.getState(), "", "y").patches).toEqual([]);
     expect(screen.getAllByRole("columnheader")).toHaveLength(2);
-    expect(document.body.textContent).not.toContain("50 rows");
+    expect(document.body.textContent).not.toMatch(/\b(5[0-9]|1[0-9]) (rows|columns)/);
   });
 
-  it.each(["clearContents", "deleteRows", "duplicateRow", "insertRowBelow", "insertRowAbove", "moveRowsUp", "moveRowsDown", "selectRow", "toggleRow", "selectColumn", "extendRight", "extendDown", "openCellMenu", "openHeaderMenu", "sortColumn", "openColumnFilter", "edit"] as const)("the action %s changes no data and no column", (action) => {
+  it.each(["clearContents", "deleteRows", "duplicateRow", "insertRowBelow", "insertRowAbove", "moveRowsUp", "moveRowsDown", "selectRow", "toggleRow", "selectColumn", "extendRight", "extendDown", "openCellMenu", "openColumnFilter", "edit"] as const)("the action %s changes no data and no column", (action) => {
     const store = mount(active);
     const before = store.getState();
-    press(store, action as GridAction);
+    press(store, action);
     const after = store.getState();
     expect([after.data, after.columns, after.selection.rows.length, after.selection.columns.length, after.sortState]).toEqual([before.data, before.columns, 0, action === "selectColumn" && active.col < columns.length ? 1 : 0, []]);
     expect([calls.insert.mock.calls, calls.remove.mock.calls]).toEqual([[], []]);
+  });
+
+  it.each([
+    // a real column holds its last value in row 1
+    ["jumpUp", { row: active.row >= rows.length && active.col < columns.length ? 1 : 0, col: active.col }],
+    ["jumpDown", { row: Math.max(active.row, rows.length - 1), col: active.col }],
+    ["jumpLeft", { row: active.row, col: active.row < rows.length ? 1 : 0 }],
+    ["jumpRight", { row: active.row, col: Math.max(active.col, columns.length - 1) }],
+  ] as const)("%s stops at the real cells and never goes back", (action, target) => {
+    const store = mount(active);
+    press(store, action);
+    expect(store.getState().activeCell).toEqual(target);
+  });
+
+  it.runIf(active.col >= columns.length).each(["openColumnMenu", "addSort"] as const)("%s finds no column", (action) => {
+    const store = mount(active);
+    const before = store.getState();
+    press(store, action);
+    expect([store.getState().sortState, store.getState().selection]).toEqual([[], before.selection]);
   });
 
   it("Ctrl+A takes every real cell", () => {

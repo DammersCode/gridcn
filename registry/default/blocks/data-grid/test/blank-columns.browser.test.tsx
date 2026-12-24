@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { StrictMode, useState } from "react";
 import { DataGrid, type ColumnDef, type ColumnInsertAt, type DataChange, type DataGridProviderProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 type Row = { id: string } & Record<string, string>;
@@ -13,14 +14,16 @@ const plainRows: Row[] = [{ id: "1", a: "x" }];
 
 type Options = {
   rows?: number;
-  extra?: Partial<Pick<DataGridProviderProps<Row>, "spareColumn" | "spareRow" | "rowMarkers" | "readOnly">>;
+  extra?: Partial<Pick<DataGridProviderProps<Row>, "spareColumn" | "spareRow" | "rowMarkers" | "readOnly" | "keymap" | "getRowId" | "detail" | "detailHeight" | "defaultDetailExpanded" | "renderDetail" | "onCellKeyDown">>;
   /** Runs before the app adds the columns; a rejection refuses them. */
   before?: () => void | Promise<void>;
   define?: (id: string) => Col;
   first?: Col[];
+  /** Whether the grid shows blank columns. */
+  blank?: boolean;
 };
 
-async function mount({ rows = 3, extra = {}, before, define = col, first = [col("a"), col("b")] }: Options = {}) {
+async function mount({ rows = 3, extra = {}, before, define = col, first = [col("a"), col("b")], blank = true }: Options = {}) {
   const inserts: ColumnInsertAt<Row>[] = [];
   const changes: DataChange<Row>[] = [];
   let next = 0;
@@ -63,7 +66,7 @@ async function mount({ rows = 3, extra = {}, before, define = col, first = [col(
       <Host />
     </StrictMode>,
   );
-  await vi.waitFor(() => expect(layer()).toBeTruthy());
+  await vi.waitFor(() => expect(blank ? layer() : cellOf(0, 0)).toBeTruthy());
   return { inserts, changes };
 }
 
@@ -133,11 +136,10 @@ describe("the blank columns on screen", () => {
     await vi.waitFor(() => expect(blankCount(2)).toBe(20));
     await rest();
     expect(blankCount(2)).toBe(20);
-    for (let i = 0; i < 6; i++) {
+    await vi.waitFor(() => {
       grid().scrollLeft = grid().scrollWidth;
-      await rest(120);
-    }
-    expect(blankCount(2)).toBe(50);
+      expect(blankCount(2)).toBe(50);
+    }, { timeout: 5000, interval: 100 });
     grid().scrollLeft = 0;
     await vi.waitFor(() => expect(blankCount(2)).toBe(10));
   });
@@ -146,10 +148,8 @@ describe("the blank columns on screen", () => {
     ["a read-only grid", { extra: { readOnly: true } }],
     ["a column pinned to the end", { first: [col("a"), col("b", { pin: "end" })] }],
   ])("%s shows none", async (_name, options) => {
-    await mount({ extra: { spareColumn: 2 } });
-    document.body.replaceChildren();
-    await mount(options as Options).catch(() => {});
-    expect(layer()).toBeNull();
+    await mount({ ...options, blank: false });
+    expect([cellOf(0, 1)?.textContent, layer()]).toEqual(["b0", null]);
   });
 });
 
@@ -274,5 +274,127 @@ describe("the blank column editor keeps its text", () => {
     await userEvent.click(cellOf(1, 0)!);
     await userEvent.keyboard("{Tab}");
     await focused(1, 1);
+  });
+});
+
+const afterButton = () => document.querySelector("[data-after]");
+
+describe("Escape then Tab leaves the grid", () => {
+  it("when Tab is bound to a move", async () => {
+    await mount({ extra: { keymap: { moveRight: ["ArrowRight", "Tab"] } } });
+    await userEvent.click(cellOf(0, 0)!);
+    await userEvent.keyboard("{Tab}");
+    await focused(0, 1);
+    await userEvent.keyboard("{Escape}{Tab}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(afterButton()));
+  });
+
+  it.each([
+    ["once after a text editor", col("a"), "{Escape}"],
+    ["twice after a popup editor", col("a", { type: "select", options: [{ value: "a0", label: "a0" }] }), "{Escape}{Escape}"],
+  ])("with Escape %s", async (_name, first, keys) => {
+    await mount({ first: [first, col("b")] });
+    await userEvent.click(cellOf(0, 0)!);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(cellOf(0, 0)?.hasAttribute("data-editing")).toBe(true));
+    await rest(150);
+    for (const key of keys.match(/{\w+}/g) ?? []) {
+      await userEvent.keyboard(key);
+      await rest(150);
+    }
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(afterButton()));
+  });
+
+  it("when Escape closed the editor of a blank column", async () => {
+    await mount();
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("x{Escape}");
+    await focused(0, 2);
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(afterButton()));
+  });
+});
+
+it("Tab at the last blank column and Shift+Tab at the first cell leave the grid", async () => {
+  await mount({ extra: { spareColumn: 1 } });
+  await clickBlank(0, 0);
+  await focused(0, 2);
+  await userEvent.keyboard("{Tab}");
+  await vi.waitFor(() => expect(document.activeElement).toBe(afterButton()));
+  await userEvent.click(cellOf(0, 0)!);
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  await vi.waitFor(() => expect(grid().contains(document.activeElement)).toBe(false));
+});
+
+it("a refused text shows its message beside the blank editor", async () => {
+  await mount({ before: () => Promise.reject(new Error("offline")) });
+  await clickBlank(0, 0);
+  await focused(0, 2);
+  await userEvent.keyboard("x{Enter}");
+  await vi.waitFor(() => expect(cellOf(0, 2)?.querySelector('[role="alert"]')?.textContent).toBeTruthy());
+});
+
+it("onCellKeyDown knows that the blank editor is open", async () => {
+  const editing: boolean[] = [];
+  await mount({ extra: { onCellKeyDown: (ctx) => void editing.push(ctx.editing) } });
+  await clickBlank(0, 0);
+  await focused(0, 2);
+  await userEvent.keyboard("xy");
+  expect(editing).toEqual([false, true]);
+});
+
+it("an open detail row lies over the blank columns and takes the click", async () => {
+  const onClick = vi.fn();
+  await mount({ extra: { getRowId: (row) => row.id, detail: detailRows, detailHeight: 80, defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] }, renderDetail: () => <button type="button" style={{ marginInlineStart: 260 }} data-detail-button="" onClick={onClick}>Open</button> } });
+  const button = await vi.waitFor(() => document.querySelector<HTMLElement>("[data-detail-button]") ?? expect.fail("no detail"));
+  const box = button.getBoundingClientRect();
+  expect(box.left).toBeGreaterThan(cellOf(0, 1)!.getBoundingClientRect().right);
+  expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(button);
+  await userEvent.click(button);
+  expect(onClick).toHaveBeenCalledOnce();
+  await clickBlank(0, 0);
+  await focused(0, 2);
+});
+
+it("a range drag at the end edge stops at the last column", async () => {
+  await mount({ first: ["a", "b", "c", "d", "e", "f"].map((id) => col(id)) });
+  const cell = cellOf(0, 0)!.getBoundingClientRect();
+  const box = grid().getBoundingClientRect();
+  const at = { bubbles: true, button: 0, pointerId: 1, clientY: cell.top + 5 };
+  cellOf(0, 0)!.dispatchEvent(new PointerEvent("pointerdown", { ...at, clientX: cell.left + 5 }));
+  document.dispatchEvent(new PointerEvent("pointermove", { ...at, clientX: box.right - 2 }));
+  await rest(1200);
+  document.dispatchEvent(new PointerEvent("pointerup", { ...at, clientX: box.right - 2 }));
+  expect(blankCount(6)).toBe(10);
+  expect(Math.abs(cellOf(0, 5)!.getBoundingClientRect().right - box.right)).toBeLessThan(40);
+});
+
+describe("a touch on a blank cell", () => {
+  /** Dispatches one touch on blank column `offset` of row 0; `moved` pans before the release. */
+  function touch(offset: number, moved = 0) {
+    const box = layer().getBoundingClientRect();
+    const point = { clientX: box.left + 150 * offset + 75, clientY: box.top + rowHeight() / 2 };
+    const at = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, ...point };
+    document.elementFromPoint(point.clientX, point.clientY)!.dispatchEvent(new PointerEvent("pointerdown", at));
+    if (moved > 0) document.dispatchEvent(new PointerEvent("pointermove", { ...at, clientY: point.clientY + moved }));
+    document.dispatchEvent(new PointerEvent("pointerup", { ...at, clientY: point.clientY + moved }));
+  }
+
+  it("selects it with one tap and opens the editor with two", async () => {
+    await mount();
+    touch(0);
+    await focused(0, 2);
+    expect(cellOf(0, 2)?.querySelector("input")).toBeNull();
+    touch(0);
+    await vi.waitFor(() => expect(cellOf(0, 2)?.querySelector("input")).toBeTruthy());
+  });
+
+  it("does nothing when the finger scrolls", async () => {
+    await mount();
+    touch(0, 60);
+    await rest(100);
+    expect(cellOf(0, 2)).toBeNull();
   });
 });

@@ -11,6 +11,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 - Added a growing sheet: `spareRow="grow"` and `spareColumn="grow"` show blank rows and columns around the data, and more follow as the user scrolls or moves the cursor. A write into a blank cell creates every row and column up to it as one change and one undo step. A paste past the edge and a fill down do the same. A number shows a fixed count. (#114)
 - Added `enablePasteNewColumns`: with `false`, a paste past the last column is cut also while blank columns show.
+- Changed Tab in a grid with `spareColumn`: it moves the cell. Escape, then Tab leaves the grid. Other grids keep their Tab.
+- Added to `data-grid-sdk`: `blankRowsOf`, `useDataGridLayoutGeometry`, `History.top`, and an optional `end` for `applyInlineScrollDelta`. An inserted column in `onColumnAction` carries `grown: true` when a write past the last column asked for it.
 - **Breaking:** `ColumnInsertAt` requires `count`, the number of columns to add. Code that builds the object by hand, such as a test, needs the field. An `insert` that ignores it still works: the grid calls it again for the missing columns. <!-- row: column-insert-count -->
 - Fixed a row that vanished while its save was pending: with `useDataGridServerRows({ mode: "scroll" })` and a `totalRowCount`, a reload dropped a new last row until the save settled. Two rows typed one after the other could reach the server with the same `index`, and so in reverse order.
 - Fixed the pinned rows of a grid with row markers: the number or checkbox of the row below no longer shows through.

@@ -154,10 +154,10 @@ function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean
 type BandSegment = ResolvedPlugins["bands"]["top"][number];
 type BandRenderInput = Parameters<BandSegment["render"]>[0];
 
-type BandBackdropProps = { position: BandRenderInput["position"]; rowCount: number; markerWidth: number; blankColumns: number } & Pick<BandRenderInput, "layout" | "rowHeight" | "headerHeight">;
+type BandBackdropProps = { position: BandRenderInput["position"]; rowCount: number; blankColumns: number } & Pick<BandRenderInput, "layout" | "rowHeight" | "headerHeight">;
 
 /** The parts of a pinned band without cells, over the row markers and the blank columns: opaque, so the rows below do not show through. */
-function BandBackdrop({ position, rowCount, markerWidth, blankColumns, layout, rowHeight, headerHeight }: BandBackdropProps): ReactNode {
+function BandBackdrop({ position, rowCount, blankColumns, layout, rowHeight, headerHeight }: BandBackdropProps): ReactNode {
   if (rowCount === 0) return null;
   const place: CSSProperties = { position: "absolute", height: rowCount * rowHeight, zIndex: GRID_LAYER.pinnedRowBand, ...(position === "top" ? { insetBlockStart: headerHeight } : { insetBlockEnd: 0 }) };
   const lines = Array.from({ length: rowCount }, (_, row) => <div key={row} className="border-b border-border" style={{ height: rowHeight }} />);
@@ -169,8 +169,8 @@ function BandBackdrop({ position, rowCount, markerWidth, blankColumns, layout, r
           <BlankColumnLines count={blankColumns} />
         </div>
       )}
-      {markerWidth > 0 && (
-        <div aria-hidden="true" data-grid-band-backdrop="markers" className={cn("bg-background", COLUMN_BORDER)} style={{ ...place, insetInlineStart: 0, width: markerWidth }}>
+      {layout.markerWidth > 0 && (
+        <div aria-hidden="true" data-grid-band-backdrop="markers" className={cn("bg-background", COLUMN_BORDER)} style={{ ...place, insetInlineStart: 0, width: layout.markerWidth }}>
           {lines}
         </div>
       )}
@@ -630,9 +630,9 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
       {mounts.map(({ name, Mount }) => (
         <Mount key={name} />
       ))}
-      <BandBackdrop position="top" rowCount={topBandRowCount} markerWidth={bandShared.layout.markerWidth} blankColumns={blankColumns} {...bandShared} />
+      <BandBackdrop position="top" rowCount={topBandRowCount} blankColumns={blankColumns} {...bandShared} />
       <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
-      <BandBackdrop position="bottom" rowCount={bottomBandRowCount} markerWidth={bandShared.layout.markerWidth} blankColumns={blankColumns} {...bandShared} />
+      <BandBackdrop position="bottom" rowCount={bottomBandRowCount} blankColumns={blankColumns} {...bandShared} />
       <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + errorRowCount + rowGeometry.ariaIndexOf(rowCount) + spareRowCount} shared={bandShared} />
       <RootStatusLayers
         rowCount={rowCount}

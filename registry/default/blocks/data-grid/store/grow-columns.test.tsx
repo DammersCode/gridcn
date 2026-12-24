@@ -134,4 +134,14 @@ describe("columns that a write past the last column asks for", () => {
     await wait(10);
     expect(grid.records.map((record) => (record.kind === "insert" ? [record.columnId, record.grown] : null))).toEqual([["n0", undefined]]);
   });
+
+  it("a second try after a refused insert records its column once", async () => {
+    let calls = 0;
+    const grid = mount((at, add) => (calls++ === 0 ? Promise.reject(new Error("offline")) : Promise.resolve().then(() => add(at.count))));
+    grid.grow(1);
+    await wait(10);
+    grid.grow(1);
+    await wait(80);
+    expect(grid.records.map((record) => (record.kind === "insert" ? [record.columnId, record.grown] : null))).toEqual([["n0", true]]);
+  });
 });

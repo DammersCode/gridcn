@@ -1,6 +1,7 @@
 import { clearErrorsForOps, mergeCellErrors, pruneCellErrors } from "./compute";
 import { sourceRefusal } from "./write-refusal";
 import { warnFlagsForOps } from "./commit";
+import { noteOwnRows } from "./blank-columns";
 import { idChangesOf, takenIdUpdates } from "./row-id-claims";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
@@ -38,7 +39,7 @@ function writtenRows(change: DataChange<unknown>, indexById: ReadonlyMap<string,
   });
 }
 
-export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
+export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, flags?: readonly CellErrorEntry[], fillsBlankRows = false): void {
   const { get, set, ctx, followView, remapEditing, carryRows } = env;
   const s = get();
   const refusal = sourceRefusal(s, requested.source);
@@ -65,6 +66,7 @@ export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, 
   else ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
+  if (fillsBlankRows) noteOwnRows(nextData);
   const deleted = new Set(change.ops.flatMap((op) => (op.type === "delete" ? [op.rowId] : [])));
   const kept = idChanges.filter(({ opIndex, oldId }) => !taken.has(opIndex) && !deleted.has(oldId));
   // the change names each renamed row by its old id; its keyed state and its row verdicts move to the new one

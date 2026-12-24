@@ -165,6 +165,6 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     commitChange(change) {
       commitChangeCore(env, change);
     },
-    _commitChange: (change, flags) => commitChangeCore(env, change, flags),
+    _commitChange: (change, flags, fillsBlankRows) => commitChangeCore(env, change, flags, fillsBlankRows),
   };
 }

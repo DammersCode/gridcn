@@ -7,6 +7,7 @@ import type { RowRangeGesture } from "../selection/row-range-gesture";
 import { AUTO_SCROLL_STEP, AUTO_SCROLL_ZONE, applyInlineScrollDelta, inlineAutoScrollStep } from "../virtualization/direction";
 import { getElementStore, scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { getInternalActions } from "../store/internal-actions";
+import { hasBlankRows } from "../store/spare-row-view";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
 import { hasActivateCell } from "./dispatch-grid-action";
 import { pointerToCell, pointerToCoord, type InteractionLayout } from "./pointer-geometry";
@@ -76,11 +77,10 @@ const scheduleDragFrame = (session: DragSession): void => {
   session.rafRef.current = requestAnimationFrame(() => session.dragFrameRef.current?.());
 };
 
-/** Whether the last data row is fully in view: a range ends there, so a drag does not scroll on into blank rows. */
-function lastDataRowInView({ storeApi, layoutRef }: DragSession, scrollElement: HTMLElement): boolean {
-  const { rowGeometry, viewIndex } = storeApi.getState();
-  const { dataRowTop, pinnedBottomHeight, rowGeometry: shown } = layoutRef.current;
-  if (shown.count === viewIndex.length) return false;
+/** Whether blank rows follow and the last data row is fully in view: a range and a row drag end there, so they do not scroll on into the blanks. */
+export function lastDataRowInView(state: DataGridStoreState, scrollElement: HTMLElement, { dataRowTop, pinnedBottomHeight }: Pick<InteractionLayout, "dataRowTop" | "pinnedBottomHeight">): boolean {
+  if (!hasBlankRows(state)) return false;
+  const { rowGeometry } = state;
   return getElementStore(scrollElement).readVirtualTop() + scrollElement.clientHeight - pinnedBottomHeight >= dataRowTop + rowGeometry.total;
 }
 
@@ -89,7 +89,7 @@ function autoScrollAtEdges(session: DragSession, scrollElement: HTMLElement, poi
   const rect = scrollElement.getBoundingClientRect();
   let scrolled = false;
   const verticalStep = pointer.clientY < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
-  if (verticalStep < 0 || (verticalStep > 0 && !lastDataRowInView(session, scrollElement))) {
+  if (verticalStep < 0 || (verticalStep > 0 && !lastDataRowInView(session.storeApi.getState(), scrollElement, session.layoutRef.current))) {
     scrollContentBy(scrollElement, verticalStep);
     scrolled = true;
   }
@@ -98,7 +98,8 @@ function autoScrollAtEdges(session: DragSession, scrollElement: HTMLElement, poi
   const direction = session.layoutRef.current.direction ?? "ltr";
   const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
   if (inlineStep !== 0) {
-    applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
+    // a range ends at the last column, so blank columns stay out of the scroll
+    applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction, session.layoutRef.current.trackRights.at(-1));
     scrolled = true;
   }
   return scrolled;

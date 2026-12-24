@@ -157,7 +157,7 @@ export type DataGridSyncProps<TData = unknown> = {
   enableMultiRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default false, as a delete also needs an `onSave` that handles `delete` operations. Without it, the key skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
   enableRowDelete?: boolean | undefined;
-  /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste into the spare row adds rows whenever the spare row shows. */
+  /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste that starts on the spare row or a blank row adds rows whenever that row shows. */
   enablePasteNewRows?: boolean | undefined;
   /** Whether a paste that runs past the last column adds columns through `columnActions.insert` while `spareColumn` shows blank columns; default `true`. With `false`, and without blank columns, the cells past the last column are dropped. */
   enablePasteNewColumns?: boolean | undefined;
@@ -175,6 +175,7 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Blank columns after the last column, at most 50; `"grow"` adds more as the user scrolls or moves the cursor to their end. Default none.
    * A click selects a blank cell. Typing there calls `columnActions.insert` for every column up to it, then writes the text as one change.
+   * Tab moves the cell while they show; Escape, then Tab leaves the grid.
    * It needs `columnActions.insert`. A read-only, grouped, tree, or pivot grid and one with a column pinned to the end show none, and `renderHeaderEnd` draws no track beside them.
    */
   spareColumn?: number | "grow" | undefined;

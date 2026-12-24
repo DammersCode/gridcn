@@ -658,6 +658,11 @@
           "target": "components/data-grid/rows/blank-rows.tsx"
         },
         {
+          "path": "registry/default/blocks/data-grid/rows/live-blank-cells.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/live-blank-cells.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/rows/spare-row.tsx",
           "type": "registry:component",
           "target": "components/data-grid/rows/spare-row.tsx"

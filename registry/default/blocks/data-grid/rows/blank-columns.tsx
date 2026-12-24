@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { useCellFocus } from "../cell";
+import { InlineCellError, useCellFocus } from "../cell";
 import { COLUMN_BORDER } from "../columns/column-border";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { CELL_INPUT_CLASS } from "../interaction/use-cell-editor";
@@ -16,6 +16,7 @@ import type { DataGridStoreState } from "../store/types";
 import type { ViewCoord } from "../types";
 import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
 import { getElementStore } from "../virtualization/use-scroll-snapshot";
+import { useLiveBlankCells, type LiveBlankCell } from "./live-blank-cells";
 
 /** Asks the store for more blank columns while the user scrolls to their end, and gives them back once the scroll rests with a real column in view. */
 function useBlankColumnGrowth(scrollRef: RefObject<HTMLElement | null>, columnsWidth: number): void {
@@ -24,7 +25,7 @@ function useBlankColumnGrowth(scrollRef: RefObject<HTMLElement | null>, columnsW
     const element = scrollRef.current;
     if (!element) return;
     const elementStore = getElementStore(element);
-    const fit = () => {
+    const fitColumns = () => {
       const { scrollLeft, clientWidth, isScrolling } = elementStore.getSnapshot();
       if (clientWidth === 0) return;
       const start = Math.abs(scrollLeft);
@@ -33,8 +34,8 @@ function useBlankColumnGrowth(scrollRef: RefObject<HTMLElement | null>, columnsW
       const grow = isScrolling || clientWidth <= window.innerWidth;
       getInternalActions(storeApi)._fitBlankColumns(offset, { grow, shrink: !isScrolling && start < Math.max(1, columnsWidth) });
     };
-    fit();
-    return elementStore.subscribe(fit);
+    fitColumns();
+    return elementStore.subscribe(fitColumns);
   }, [scrollRef, storeApi, columnsWidth]);
 }
 
@@ -50,11 +51,12 @@ function BlankColumnEditor({ edit }: { edit: BlankEdit }): ReactNode {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (isComposingKey(event)) return;
     const step = editorKeys[event.key];
-    if (event.key !== "Escape" && !step) return;
+    // the root sees the Escape too, so a Tab after it leaves the grid
+    if (event.key === "Escape") return _cancelBlankEdit();
+    if (!step) return;
     event.preventDefault();
     event.stopPropagation();
-    if (step) _commitBlankEdit(event.currentTarget.value, event.shiftKey ? { dx: -step.dx, dy: -step.dy } : step);
-    else _cancelBlankEdit();
+    _commitBlankEdit(event.currentTarget.value, event.shiftKey ? { dx: -step.dx, dy: -step.dy } : step);
   };
   return (
     <Input
@@ -63,7 +65,6 @@ function BlankColumnEditor({ edit }: { edit: BlankEdit }): ReactNode {
       data-grid-blank-editor=""
       aria-label={label}
       aria-invalid={edit.error !== null || undefined}
-      title={edit.error ?? undefined}
       defaultValue={edit.initialText}
       className={CELL_INPUT_CLASS}
       onKeyDown={onKeyDown}
@@ -72,10 +73,8 @@ function BlankColumnEditor({ edit }: { edit: BlankEdit }): ReactNode {
   );
 }
 
-type LiveCell = { key: string; coord: ViewCoord; isActive: boolean; edit: BlankEdit | null };
-
 /** The active or edited cell. One component for both, so an editor keeps its text when the cursor leaves it, and the focus rule sees the edit end. */
-function BlankColumnCell({ coord, isActive, edit }: Omit<LiveCell, "key">): ReactNode {
+function BlankColumnCell({ coord, isActive, edit }: Omit<LiveBlankCell<BlankEdit>, "key">): ReactNode {
   const cellRef = useRef<HTMLDivElement | null>(null);
   useCellFocus(cellRef, { isActive, isEditing: edit !== null, errorMessage: null });
   return (
@@ -90,30 +89,10 @@ function BlankColumnCell({ coord, isActive, edit }: Omit<LiveCell, "key">): Reac
       className={cn("relative flex size-full items-center bg-background outline-none", isActive && "ring-2 ring-inset ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]")}
     >
       {edit && <BlankColumnEditor edit={edit} />}
+      {edit?.error && <InlineCellError message={edit.error} />}
     </div>
   );
 }
-
-/** The cells that are elements: the edited one, whose key lasts for the session, and the active one. */
-function useLiveCells(): LiveCell[] {
-  const active = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.col >= s.visibleColumns.length ? s.activeCell : null));
-  const edit = useDataGridStore((s) => s.blankEdit);
-  const [held, setHeld] = useState<{ session: number; key: string } | null>(null);
-  const keyOf = ({ row, col }: ViewCoord) => `${row}-${col}`;
-  const cells: LiveCell[] = [];
-  if (edit !== null) {
-    const key = held?.session === edit.session ? held.key : keyOf(edit.coord);
-    if (held?.session !== edit.session) setHeld({ session: edit.session, key });
-    cells.push({ key, coord: edit.coord, isActive: active !== null && sameCoord(active, edit.coord), edit });
-  }
-  if (active !== null && cells[0]?.isActive !== true) {
-    const key = keyOf(active);
-    cells.push({ key: key === cells[0]?.key ? `${key}-active` : key, coord: active, isActive: true, edit: null });
-  }
-  return cells;
-}
-
-const sameCoord = (a: ViewCoord, b: ViewCoord): boolean => a.row === b.row && a.col === b.col;
 
 export type DataGridBlankColumnsProps = {
   /** The data rows and blank rows in the row window, `[start, end)`. */
@@ -130,7 +109,9 @@ export type DataGridBlankColumnsProps = {
 export function DataGridBlankColumns({ start, end, geometry, top, ariaRowIndexOf }: DataGridBlankColumnsProps): ReactNode {
   const { scrollRef, columns, layout, interaction } = useDataGridRootContext();
   const count = useDataGridStore(blankColumnCount);
-  const liveCells = useLiveCells();
+  const active = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.col >= s.visibleColumns.length ? s.activeCell : null));
+  const edit = useDataGridStore((s) => s.blankEdit);
+  const liveCells = useLiveBlankCells(active, edit, 0);
   const writes = useDataGridStore((s) => s.blankWrites);
   useBlankColumnGrowth(scrollRef, layout.totalWidth);
   const firstTop = geometry.offsetOf(start);
@@ -145,24 +126,27 @@ export function DataGridBlankColumns({ start, end, geometry, top, ariaRowIndexOf
   return (
     <div
       data-grid-blank-columns=""
-      className="cursor-cell"
+      className="pointer-events-none"
       style={{ position: "absolute", top: top + firstTop, insetInlineStart: layout.totalWidth, width: count * BLANK_COLUMN_WIDTH, height: geometry.offsetOf(end) - firstTop }}
       onPointerDown={interaction.onBlankPointerDown}
       onMouseDown={interaction.onBlankMouseDown}
-      onClick={interaction.onBlankClick}
+     
       onDoubleClick={interaction.onBlankDoubleClick}
     >
-      {Array.from({ length: Math.max(0, end - start) }, (_, i) => (
-        <div key={i} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-b border-border" style={{ top: geometry.offsetOf(start + i) - firstTop, height: dataHeightOf(geometry, start + i) }} />
-      ))}
-      <BlankColumnLines count={count} />
-      {writes.filter(({ coord }) => coord.col >= columns.length && coord.row !== -1).map((write) => (
-        <div key={write.id} data-grid-blank-pending="" className="pointer-events-none flex items-center truncate px-2 text-muted-foreground" style={boxOf(write.coord)}>
-          {write.text}
-        </div>
-      ))}
+      {/* below the open detail rows, which are as wide as the viewport */}
+      <div className="pointer-events-auto absolute inset-0 -z-1 cursor-cell">
+        {Array.from({ length: Math.max(0, end - start) }, (_, i) => (
+          <div key={i} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-b border-border" style={{ top: geometry.offsetOf(start + i) - firstTop, height: dataHeightOf(geometry, start + i) }} />
+        ))}
+        <BlankColumnLines count={count} />
+        {writes.filter(({ coord }) => coord.col >= columns.length && coord.row !== -1).map((write) => (
+          <div key={write.id} data-grid-blank-pending="" className="pointer-events-none flex items-center truncate px-2 text-muted-foreground" style={boxOf(write.coord)}>
+            {write.text}
+          </div>
+        ))}
+      </div>
       {liveCells.map(({ key, coord, ...cell }) => (
-        <div key={key} role="row" aria-rowindex={ariaRowIndexOf(coord.row)} style={boxOf(coord)}>
+        <div key={key} role="row" aria-rowindex={ariaRowIndexOf(coord.row)} className="pointer-events-auto cursor-cell" style={boxOf(coord)}>
           <BlankColumnCell coord={coord} {...cell} />
         </div>
       ))}

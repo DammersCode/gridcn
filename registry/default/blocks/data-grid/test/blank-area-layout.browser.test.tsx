@@ -88,7 +88,7 @@ describe("the lines of the blank area", () => {
     ["column groups", { provider: { columnGroups: [{ id: "g", header: "Group", children: ["a", "b"] }] } }],
   ])("meet the rows and the last column with %s", async (_name, options: Options) => {
     await mount(options);
-    const lines = Array.from(layer().querySelectorAll<HTMLElement>(":scope > .inset-x-0"));
+    const lines = Array.from(layer().querySelectorAll<HTMLElement>(".inset-x-0"));
     const headerRows = Number(cellOf(0, 0) ? 2 : 3);
     for (let row = 0; row < 4; row++) {
       const cell = document.querySelector(`[role="row"][aria-rowindex="${row + headerRows}"] [role="gridcell"][aria-colindex="2"]`)!;
@@ -188,7 +188,7 @@ describe("a pinned row over the blank area", () => {
     };
     expect(opaque(root.left + 10)).toBe(true);
     if (blank) expect(opaque(box.right + 40)).toBe(true);
-    const columnLines = (selector: string) => Array.from(document.querySelectorAll(`${selector} > .inset-y-0`), (line) => Math.round(rect(line).right));
+    const columnLines = (selector: string) => Array.from(document.querySelectorAll(`${selector} .inset-y-0`), (line) => Math.round(rect(line).right));
     expect(columnLines('[data-grid-band-backdrop="columns"]')).toEqual(columnLines("[data-grid-blank-columns]"));
     for (const backdrop of document.querySelectorAll("[data-grid-band-backdrop]")) expect(getComputedStyle(backdrop).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });

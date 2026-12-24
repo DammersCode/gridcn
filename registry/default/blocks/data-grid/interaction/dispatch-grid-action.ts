@@ -121,8 +121,9 @@ function stepCheckedRows(d: Dispatch, targetOf: (edge: number) => number): boole
   return true;
 }
 
-/** `target` moved off an action column to the nearest selectable column, searched away from `fromCol` first; null when no column is selectable. */
+/** `target` in a blank column, or moved off an action column to the nearest selectable column, searched away from `fromCol` first; null when no column is selectable. */
 function selectableTarget(state: DataGridStoreState, target: ViewCoord, fromCol: number): ViewCoord | null {
+  if (isBlankColumn(state, target.col)) return target;
   const col = selectableColumnNear(state.visibleColumns, target.col, fromCol);
   return col === -1 ? null : col === target.col ? target : { ...target, col };
 }
@@ -561,7 +562,7 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   const dx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
   const dy = direction === "up" ? -1 : direction === "down" ? 1 : 0;
   if (isBlankColumn(state, active.col)) {
-    if (dy !== 0) return { row: dy < 0 ? 0 : Math.max(0, rowCount - 1), col: active.col };
+    if (dy !== 0) return { row: dy < 0 ? 0 : Math.max(active.row, rowCount - 1), col: active.col };
     if (dx > 0) return active;
     // the blank columns between the cursor and the last column hold nothing to stop at
     active = { row: active.row, col: colCount };

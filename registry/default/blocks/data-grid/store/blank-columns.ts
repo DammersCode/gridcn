@@ -1,3 +1,4 @@
+import { DEFAULT_COLUMN_WIDTH } from "../columns/resolve-column-width";
 import { selectCellOf } from "./compute";
 import type { StoreKit } from "./store-kit";
 import { viewRowOfDataIndex } from "./row-index";
@@ -8,8 +9,8 @@ import { gestureRefusal } from "./write-refusal";
 /** A cell past the last column: where it shows, and the row and column it belongs to; `null` while that row or column is blank. */
 type BlankCell = Pick<NonNullable<DataGridStoreState["blankEdit"]>, "coord" | "rowId" | "columnId">;
 
-/** The width of a blank column: the default width of a column without `width`. */
-export const BLANK_COLUMN_WIDTH = 150;
+/** The width of a blank column: a new column without `width` takes the same place. */
+export const BLANK_COLUMN_WIDTH = DEFAULT_COLUMN_WIDTH;
 const BLANK_COLUMN_STEP = 10;
 /** A cursor or a viewport this close to the last blank column asks for more. */
 const BLANK_COLUMN_TRIGGER = 3;

@@ -1,7 +1,7 @@
 import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridFill } from "../data-grid-fill";
@@ -26,8 +26,11 @@ function Harness({ changes, created, rowCount = 2, pending, processing, asyncVal
   onSetColumns?.(setShown);
   const [data, setData] = useState<readonly Row[]>(() => Array.from({ length: rowCount }, (_, i) => ({ id: `r${i}`, label: `L${i}`, value: i < 2 ? i * 2 + 2 : null })));
   onSetRows?.(setData);
+  const columnActions = useMemo(() => (blank ? { insert: () => {} } : undefined), [blank]);
   return (
     <DataGridProvider
+      columnActions={columnActions}
+      spareColumn={blank ? "grow" : undefined}
       data={data}
       columns={asyncValue ? asyncColumns : shown}
       getRowId={(r) => r.id}
@@ -198,4 +201,18 @@ it("an active blank cell shows no fill handle", async () => {
   await userEvent.keyboard("{ArrowDown}{ArrowDown}");
   await vi.waitFor(() => expect(document.querySelector("[data-blank-row]")).toBeTruthy());
   expect(document.querySelector(gridAttrSelector("fillHandle"))).toBeNull();
+});
+
+it("a drag at the end edge does not scroll into the blank columns", async () => {
+  await render(<Harness changes={[]} created={[]} blank />);
+  await vi.waitFor(() => expect(cellOf(1, 1)).toBeTruthy());
+  await userEvent.click(cellOf(1, 1));
+  const handle = await vi.waitFor(() => document.querySelector<HTMLElement>(gridAttrSelector("fillHandle")) ?? expect.fail("no handle"));
+  const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+  const at = { bubbles: true, button: 0, pointerId: 2, clientX: grid.getBoundingClientRect().right - 2, clientY: cellOf(1, 1).getBoundingClientRect().top + 5 };
+  handle.dispatchEvent(new PointerEvent("pointerdown", at));
+  document.dispatchEvent(new PointerEvent("pointermove", at));
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  document.dispatchEvent(new PointerEvent("pointerup", at));
+  expect(grid.scrollLeft).toBe(0);
 });

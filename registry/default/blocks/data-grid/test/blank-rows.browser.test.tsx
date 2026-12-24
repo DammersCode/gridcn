@@ -283,3 +283,35 @@ it.each([
   grid().scrollTop = 0;
   await vi.waitFor(() => expect(blankCount(rows)).toBe(50));
 });
+
+it("keeps its rows and its scroll position while it is hidden", async () => {
+  await mount(5);
+  await vi.waitFor(() => {
+    grid().scrollTop = grid().scrollHeight;
+    expect(blankCount(5)).toBeGreaterThanOrEqual(200);
+  }, { timeout: 5000, interval: 100 });
+  await rest();
+  const before = [blankCount(5), grid().scrollTop];
+  const host = grid().parentElement!;
+  host.style.display = "none";
+  await rest();
+  host.style.display = "";
+  await rest();
+  expect([blankCount(5), before[1]! > 0]).toEqual([before[0], true]);
+});
+
+it("a row drag at the bottom edge stops at the last data row", async () => {
+  await mount(30, { rowMarkers: "reorder-number" });
+  const marker = document.querySelector<HTMLElement>('[role="row"][aria-rowindex="2"] [data-grid-reorder-handle]')!;
+  const from = marker.getBoundingClientRect();
+  const box = grid().getBoundingClientRect();
+  const at = { bubbles: true, button: 0, pointerId: 1, clientX: from.left + 5 };
+  marker.dispatchEvent(new PointerEvent("pointerdown", { ...at, clientY: from.top + 5 }));
+  document.dispatchEvent(new PointerEvent("pointermove", { ...at, clientY: from.top + 40 }));
+  document.dispatchEvent(new PointerEvent("pointermove", { ...at, clientY: box.bottom - 2 }));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const scrolled = grid().scrollTop;
+  document.dispatchEvent(new PointerEvent("pointerup", { ...at, clientY: box.bottom - 2 }));
+  expect([scrolled > 0, blankCount(30)]).toEqual([true, 50]);
+  expect(cellOf(29, 0)).toBeTruthy();
+});

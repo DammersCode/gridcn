@@ -29,6 +29,7 @@ import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
 import { useRowReorder } from "./rows/use-row-reorder";
+import { lastDataRowInView } from "./interaction/drag-session";
 import { predictBlockTarget } from "./rows/plan-row-moves";
 import { CompactSelection } from "./selection";
 import type { CompactSelectionLike } from "./types";
@@ -219,6 +220,7 @@ function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { r
 function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi: StoreApiOf, rowMarkers: ReturnType<typeof useDataGridRowMarkers>, gridOrigin: number) {
   const actions = useDataGridActions();
   const instanceId = useDataGridInstanceId();
+  const { headerHeight, pinnedTopHeight, pinnedBottomHeight } = useDataGridRootContext();
   // set at hit-test time, in the same batch as the drag state
   const [atEnd, setAtEnd] = useState(false);
   const hitTestRow = useCallback(
@@ -250,6 +252,7 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     // the gesture lives on the marker's reorder family only, so a selection drag never reorders
     enabled: reorderMode && moveBlock === null,
     hitTestRow,
+    atLastRow: (element) => lastDataRowInView(storeApi.getState(), element, { dataRowTop: headerHeight + pinnedTopHeight, pinnedBottomHeight }),
     onReorder: onRowReorder,
     getDragRows,
     getScrollElement: () => scrollRef.current,

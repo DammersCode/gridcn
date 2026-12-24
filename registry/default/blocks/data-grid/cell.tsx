@@ -189,11 +189,6 @@ function cellStyleOf(cell: { pinned: CellColumn["pin"]; viewColumnIndex: number;
   return style;
 }
 
-/**
- * Focuses the active cell imperatively (never scrollIntoView — cells live in the transformed canvas layer) once it becomes active,
- * unless the editor owns focus. errorMessage re-triggers because the tooltip mount remounts the cell div, dropping DOM focus.
- * Returns the editor's focus handler.
- */
 // Grids whose editor loses the focus to an element outside: a commit from that blur can mount another active cell, which must not take the focus back.
 const leftGrids = new WeakSet<Element>();
 
@@ -206,6 +201,24 @@ function noteFocusLeft(cell: Element | null, left: boolean): void {
   setTimeout(() => leftGrids.delete(root), 0);
 }
 
+/** The error of an open editor, visible without a hover: below the cell, so it never covers the input. */
+export function InlineCellError({ message }: { message: string }): ReactNode {
+  return (
+    <span
+      ref={placeInlineAlert}
+      role="alert"
+      className="absolute start-0 top-full z-10 mt-0.5 w-max min-w-full max-w-64 rounded-sm border border-destructive/30 bg-background px-1.5 py-0.5 text-xs text-destructive data-[above]:top-auto data-[above]:bottom-full data-[above]:mt-0 data-[above]:mb-0.5 data-[end]:start-auto data-[end]:end-0"
+    >
+      {message}
+    </span>
+  );
+}
+
+/**
+ * Focuses the active cell imperatively (never scrollIntoView — cells live in the transformed canvas layer) once it becomes active,
+ * unless the editor owns focus. errorMessage re-triggers because the tooltip mount remounts the cell div, dropping DOM focus.
+ * Returns the editor's focus handler.
+ */
 export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActive: boolean; isEditing: boolean; errorMessage: string | null }) {
   const { isActive, isEditing, errorMessage } = cell;
   const focusLeftGridRef = useRef(false);
@@ -540,17 +553,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
           {shown}
         </span>
       )}
-      {errorMessage && isEditing && (
-        // Visible without a hover (editing needs the message evident immediately, not just on hover) — positioned below the cell so it never clips the editor input.
-        <span
-          key={errorMessage}
-          ref={placeInlineAlert}
-          role="alert"
-          className="absolute start-0 top-full z-10 mt-0.5 w-max min-w-full max-w-64 rounded-sm border border-destructive/30 bg-background px-1.5 py-0.5 text-xs text-destructive data-[above]:top-auto data-[above]:bottom-full data-[above]:mt-0 data-[above]:mb-0.5 data-[end]:start-auto data-[end]:end-0"
-        >
-          {errorMessage}
-        </span>
-      )}
+      {errorMessage && isEditing && <InlineCellError key={errorMessage} message={errorMessage} />}
     </div>
   );
 

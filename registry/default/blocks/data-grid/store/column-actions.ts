@@ -96,6 +96,16 @@ function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (colu
   });
 }
 
+// The ids before the newest insert of each grid: a column that shows after a newer insert started is recorded by that one.
+const newestInsert = new WeakMap<object, ReadonlySet<string>>();
+
+/** Notes an insert that starts, and returns the ids it starts with. */
+function startInsert(kit: StoreKit): ReadonlySet<string> {
+  const before = new Set(kit.get().columns.map((c) => c.id));
+  newestInsert.set(kit.api, before);
+  return before;
+}
+
 type Lock = WeakMap<object, Promise<void>>;
 // The insert that runs, per grid: the menu refuses a second one, and a redo and a write past the last column wait for it.
 const runningInserts: Lock = new WeakMap();
@@ -186,12 +196,12 @@ async function insertAtEnd(kit: StoreKit, count: number): Promise<string[]> {
     if (!insert || refused(s)) break;
     const anchorColumnId = added.at(-1) ?? s.visibleColumns.at(-1)?.id ?? null;
     const at = { index: s.columns.findIndex((c) => c.id === anchorColumnId) + 1 || s.columns.length, side: "right" as const, anchorColumnId, count: count - added.length };
-    const before = new Set(s.columns.map((c) => c.id));
+    const before = startInsert(kit);
     set({ blankColumnsAsked: at.count });
     const answer = await runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx));
     if (!answer) {
       // the app can still show the column after the grid stopped waiting, so an undo must reach it
-      whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, insertRecord(kit, columnId, anchorColumnId)));
+      whenColumnAdded(kit, before, (columnId) => columnId !== null && newestInsert.get(kit.api) === before && emitColumnAction(kit, insertRecord(kit, columnId, anchorColumnId)));
       break;
     }
     const shown = await shownAfterInsert(kit, { before, at });
@@ -426,7 +436,7 @@ export function createColumnActionInternals(kit: StoreKit): ColumnActionInternal
       const anchor = anchorColumnId === null ? -1 : s.columns.findIndex((c) => c.id === anchorColumnId);
       const index = anchor < 0 ? s.columns.length : side === "left" ? anchor : anchor + 1;
       const at = { index, side, anchorColumnId, count: 1 };
-      const before = new Set(s.columns.map((c) => c.id));
+      const before = startInsert(kit);
       const release = holdLock(runningInserts, kit);
       whenSettled(runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx)), (answer) => {
         release();
@@ -436,7 +446,7 @@ export function createColumnActionInternals(kit: StoreKit): ColumnActionInternal
         whenColumnAdded(kit, before, (columnId) => {
           clearTimeout(limit);
           shown();
-          if (columnId !== null) emitColumnAction(kit, { kind: "insert", columnId, at: { ...at, column: definitionsOf(kit).find((c) => c.id === columnId) } });
+          if (columnId !== null && newestInsert.get(kit.api) === before) emitColumnAction(kit, { kind: "insert", columnId, at: { ...at, column: definitionsOf(kit).find((c) => c.id === columnId) } });
         });
       });
     },

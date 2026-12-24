@@ -50,6 +50,8 @@ export function useRowReorder(args: {
   enabled: boolean;
   /** Resolves the row element at a client point to a view row index + above/below half, or null off any row. */
   hitTestRow: (clientX: number, clientY: number) => { row: number; position: "before" | "after" } | null;
+  /** Whether a drag must not scroll further down: only blank rows follow. */
+  atLastRow?: ((scrollElement: HTMLElement) => boolean) | undefined;
   onReorder: (rows: CompactSelectionLike, over: number, position: "before" | "after") => void;
   /** The rows a press on view row `pressedRow` drags, read when the drag arms. */
   getDragRows: (pressedRow: number) => CompactSelectionLike;
@@ -88,7 +90,7 @@ export function useRowReorder(args: {
     if (el) {
       const rect = el.getBoundingClientRect();
       const step = point.y < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : point.y > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
-      if (step !== 0 && scrollContentBy(el, step)) {
+      if (step !== 0 && !(step > 0 && argsRef.current.atLastRow?.(el)) && scrollContentBy(el, step)) {
         const hit = argsRef.current.hitTestRow(point.x, point.y);
         const overRow = hit?.row ?? null;
         const position = hit?.position ?? drag.position;

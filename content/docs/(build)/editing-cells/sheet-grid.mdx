@@ -51,6 +51,7 @@ export function Sheet({ rows, initial }: SheetProps) {
   return (
     <DataGrid
       aria-label="Sheet"
+      className="h-80"
       defaultData={rows}
       columns={columns}
       createRow={() => ({ id: crypto.randomUUID() })}
@@ -64,6 +65,8 @@ export function Sheet({ rows, initial }: SheetProps) {
 
 The row type needs an open set of keys, such as `Record<string, string>`, because the user adds columns at run time.
 
+The grid needs a fixed height, such as `className="h-80"`. Without one, it is as tall as its rows and does not grow by itself.
+
 ## How it grows [#growth]
 
 - The grid starts with 50 blank rows and 10 blank columns. It adds the same number when the user scrolls or moves the cursor near the end.
@@ -76,14 +79,18 @@ The row type needs an open set of keys, such as `Record<string, string>`, becaus
 
 - A click selects a blank cell. Typing, <kbd>F2</kbd>, <kbd>Enter</kbd>, or a double click opens an editor. <kbd>Escape</kbd> and an empty text create nothing.
 - The commit creates the empty rows and columns up to the cell and writes the value as one change. The empty rows skip `validateRow`.
-- A paste that runs past the edge creates the rows and columns it needs. A fill down creates every row it covers.
+- In a blank row under a real column, `createRow` runs for every row up to the cell when the edit starts. Keep it free of side effects, because <kbd>Escape</kbd> drops the rows.
+- A paste that runs past the edge creates the rows and columns it needs. `enablePasteNewRows={false}` and `enablePasteNewColumns={false}` cut it at the last real cell. A paste that starts on a blank row always adds rows.
+- A fill down creates every row it covers.
 - With [undo and redo](/docs/clipboard-undo/undo-redo), one undo removes the value, the rows, and the columns.
 - While `insert` or `createRow` runs, the user can type on. The grid keeps each text and writes them in order. A text stays with its row and column when other rows or columns arrive.
-- If the app refuses a column or a value, the text comes back in an open editor. A column that already exists stays.
+- If `insert` or `createRow` fails, or a validator refuses the value, the text comes back in an open editor. A column that already exists stays. If the row or column is gone, `onError` reports the lost text.
+- With `onBeforeEditStart`, a text in a blank row is dropped when the cursor leaves before `createRow` answers, because the app decides on each edit.
+- The editor of a blank column is plain text, because the column has no type yet. It calls no `onBeforeEditStart`, `onEditStart`, or `onEditEnd`.
 
 ## Tab [#tab]
 
-With `spareColumn`, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move the cursor, also out of an open editor. At the last blank column, <kbd>Tab</kbd> leaves the grid. To leave the grid from any cell with the keyboard, press <kbd>Escape</kbd>, then <kbd>Tab</kbd>.
+With `spareColumn`, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move the cursor, also out of an open editor. At the last blank column, <kbd>Tab</kbd> leaves the grid. To leave the grid from any cell with the keyboard, press <kbd>Escape</kbd>, then <kbd>Tab</kbd>. In a cell with a popup editor, such as a select, press <kbd>Escape</kbd> twice first: once for the popup and once for the cell.
 
 ## Server rows [#server]
 
@@ -94,17 +101,18 @@ A write reaches `onSave` after `insert` settles, as one change with one `insert`
 The server must store the new column before `insert` settles. If you use the [query layer](/docs/data-modes/query-layer), build its column map for each request from the stored columns. `query.validateChange` skips a column that the map does not hold.
 
 1. Store the columns of the sheet in a table with an id, a title, and a position.
-2. In `insert`, send `index` and `count` to a route that adds the columns. Return the promise of that request.
-3. In each data route, read the stored columns and build the column map from them.
-4. Do not mark a sheet column as `required`. An empty row does not pass that check.
-5. Give new rows an id that sorts by creation time, so a reload keeps their order.
+2. In `insert`, send `index` and `count` to a route that adds the columns. Set `columns` from the answer, then let the promise settle.
+3. For undo, pass `remove`, which deletes the stored columns. A redo calls `insert` with the old definition in `at.column`. Store that column again under its id.
+4. In each data route, read the stored columns and build the column map from them.
+5. Do not mark a sheet column as `required`. An empty row does not pass that check.
+6. Give new rows an id that sorts by creation time, so a reload keeps their order.
 
 <ComponentPreview name="data-grid-sheet-server-demo" />
 
 ## Limits [#limits]
 
 - A selection ends at the last real cell. A fill to the right ends at the last column.
-- A read-only, grouped, tree, or pivot grid shows no blank cells.
+- A read-only, grouped, tree, or pivot grid shows no blank cells. "Select all matching" hides them.
 - A grid with a column pinned to the end shows no blank columns.
 - `renderHeaderEnd` draws no track while blank columns show.
 - The edges of the grid do not fade while blank cells go on past them. A color in `--grid-scroll-shadow` still shows.

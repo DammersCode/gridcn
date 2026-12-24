@@ -12,7 +12,7 @@ type Col = ColumnDef<Row, unknown>;
 const col = (id: string, extra: Partial<Col> = {}): Col => ({ id, header: id, accessorKey: id, ...extra });
 const row = (id: string): Row => ({ id, a: `a-${id}`, b: `b-${id}` });
 
-type Extra = Partial<Pick<DataGridSyncProps<Row>, "sortState" | "pageSize" | "page" | "gateTimeoutMs" | "spareColumn" | "createRow" | "readOnly" | "onError">>;
+type Extra = Partial<Pick<DataGridSyncProps<Row>, "onBeforeEditStart" | "enablePasteNewRows" | "sortState" | "pageSize" | "page" | "gateTimeoutMs" | "spareColumn" | "createRow" | "readOnly" | "onError">>;
 
 /** An app whose `insert` answers only when the test says so. */
 function mount({ rows = [row("r0"), row("r1")], extra = {}, define = (id: string) => col(id), sync = false, byIndex = false }: { rows?: Row[]; extra?: Extra; define?: (id: string) => Col; sync?: boolean; byIndex?: boolean } = {}) {
@@ -59,7 +59,7 @@ function mount({ rows = [row("r0"), row("r1")], extra = {}, define = (id: string
       </DataGridProvider>
     );
   }
-  render(<App />);
+  const { unmount } = render(<App />);
   const get = () => store.getState();
   const settle = async () => {
     for (let i = 0; i < 8; i++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
@@ -69,6 +69,7 @@ function mount({ rows = [row("r0"), row("r1")], extra = {}, define = (id: string
     store,
     pending,
     settle,
+    unmount,
     internal: () => getInternalActions(store),
     answer: async () => {
       await act(async () => pending.shift()?.add());
@@ -354,5 +355,119 @@ describe("a wide paste that waits for its columns", () => {
     await grid.settle();
     await grid.answer();
     expect([(grid.get().data[0] as Row)["b"], grid.pending.length]).toEqual(["1", 0]);
+  });
+});
+
+/** A promise that the test settles. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+/** A schema that accepts the value once `verdict` settles. */
+const acceptsAfter = (verdict: Promise<void>): NonNullable<Col["validate"]> => ({ "~standard": { version: 1, vendor: "test", validate: (value) => verdict.then(() => ({ value })) } });
+
+describe("a text that waits while the grid changes", () => {
+  it.each([
+    ["its column", (grid: ReturnType<typeof mount>) => grid.setColumns((prev) => prev.filter(({ id }) => id !== "right0"))],
+    ["its row", (grid: ReturnType<typeof mount>) => grid.setData((prev) => prev.slice(1))],
+  ])("is reported when %s goes away while the schema answers", async (_name, remove) => {
+    const onError = vi.fn();
+    const verdict = deferred<void>();
+    const grid = mount({ sync: true, define: (id) => col(id, { validate: acceptsAfter(verdict.promise) }), extra: { onError } });
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    remove(grid);
+    await act(async () => verdict.resolve());
+    await grid.settle();
+    expect([grid.extras(), onError.mock.calls.map(([event]) => event.code)]).toEqual([[], ["column-action-failed"]]);
+  });
+
+  it("shares its blank row with the next text when its column is hidden before it lands", async () => {
+    const verdict = deferred<void>();
+    const grid = mount({ sync: true, define: (id) => col(id, id === "right0" ? { validate: acceptsAfter(verdict.promise) } : {}) });
+    grid.type({ row: 2, col: 2 }, "x");
+    grid.type({ row: 2, col: 3 }, "y");
+    await grid.settle();
+    act(() => grid.get().actions.setColumnHidden("right0", true));
+    await act(async () => verdict.resolve());
+    await grid.settle();
+    expect([grid.get().data.length, grid.extras()]).toEqual([3, ["new0.right0=x", "new0.right1=y"]]);
+  });
+
+  it("keeps the ids of its rows apart when a row above it becomes real first", async () => {
+    const waits: (() => void)[] = [];
+    const grid = mount({ sync: true, extra: { createRow: (index) => new Promise<Row>((resolve) => waits.push(() => resolve({ id: `r${index}` }))) } });
+    grid.type({ row: 3, col: 2 }, "x");
+    await grid.settle();
+    act(() => grid.get().actions.startEditingAt({ row: 2, col: 0 }, "y"));
+    await act(async () => waits.pop()?.());
+    await grid.settle();
+    act(() => grid.get().actions.commitEditing("y"));
+    await act(async () => waits.splice(0).forEach((resolve) => resolve()));
+    await grid.settle();
+    expect([grid.get().data.map((item) => (item as Row).id), grid.extras()]).toEqual([["r0", "r1", "r2", "r3"], ["r3.right0=x"]]);
+  });
+
+  it("comes back with its message when the edit starts late", async () => {
+    const onError = vi.fn();
+    const allowed = deferred<true>();
+    const grid = mount({ sync: true, define: (id) => col(id, { validate: () => "no" }), extra: { onError, onBeforeEditStart: () => allowed.promise } });
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    await act(async () => allowed.resolve(true));
+    await grid.settle();
+    expect([grid.get().editing?.initialText, grid.get().editingError, onError.mock.calls]).toEqual(["x", "no", []]);
+  });
+
+  it("is reported when the edit that gives it back is refused late", async () => {
+    const onError = vi.fn();
+    const grid = mount({ sync: true, define: (id) => col(id, { validate: () => "no" }), extra: { onError, onBeforeEditStart: () => Promise.resolve(false) } });
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    expect([grid.get().blankWrites, onError.mock.calls.map(([event]) => event.code)]).toEqual([[], ["column-action-failed"]]);
+  });
+
+  it("asks the app for nothing more after the grid unmounts", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const grid = mount();
+    grid.type({ row: 0, col: 2 }, "x");
+    grid.type({ row: 0, col: 4 }, "y");
+    await grid.settle();
+    const asked = grid.pending.length;
+    grid.unmount();
+    await grid.settle();
+    expect([asked, grid.pending.length]).toEqual([1, 1]);
+  });
+
+  it("in a blank row under a real column is kept while createRow answers and the cursor moves on", async () => {
+    const waits: (() => void)[] = [];
+    let made = 0;
+    const grid = mount({ extra: { createRow: () => new Promise<Row>((resolve) => waits.push(() => resolve({ id: `made${made++}` }))) } });
+    act(() => grid.get().actions.startEditingAt({ row: 2, col: 0 }, "x"));
+    act(() => grid.get().actions.selectCellAt({ row: 0, col: 0 }));
+    for (let i = 0; i < 3; i++) {
+      await act(async () => waits.splice(0).forEach((resolve) => resolve()));
+      await grid.settle();
+    }
+    expect([grid.get().data.map((item) => (item as Row)["a"]), grid.get().activeCell]).toEqual([["a-r0", "a-r1", "x"], { row: 0, col: 0 }]);
+  });
+});
+
+describe("a paste beside blank rows and columns", () => {
+  it("that starts on a row that is not loaded asks for no column", async () => {
+    const grid = mount();
+    act(() => grid.store.setState({ data: [undefined, grid.get().data[1]] }));
+    grid.paste({ row: 0, col: 1 }, "p\tq\nr\ts");
+    await grid.settle();
+    expect(grid.pending).toEqual([]);
+  });
+
+  it("adds no row under the data with enablePasteNewRows={false}", async () => {
+    const grid = mount({ extra: { enablePasteNewRows: false } });
+    grid.paste({ row: 1, col: 0 }, "p\nq");
+    await grid.settle();
+    expect(grid.get().data.map((item) => (item as Row)["a"])).toEqual(["a-r0", "p"]);
   });
 });

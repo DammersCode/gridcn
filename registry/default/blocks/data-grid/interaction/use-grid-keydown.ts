@@ -82,7 +82,7 @@ function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEv
     action,
     cell: onDataCell ? { ...cell, row, column, viewRowIndex, viewColumnIndex, value: callOnce(storeApi, "accessorFn", () => getCellValue<unknown, typeof column>(row, column), () => undefined) } : null,
     column,
-    editing: state.editing !== null,
+    editing: state.editing !== null || state.blankEdit !== null,
     api,
   };
   const answer = (hook: OnCellKeyDown | undefined, name: string) => {
@@ -147,6 +147,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
 
       const headerColumnId = target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"];
       const dispatch = (action: keyof Keymap) =>
+        (event.key === "Tab" && afterEscape && blankColumnCount(state) > 0) ||
         leavesGridOnTab(action, event.key, storeApi.getState()) ||
         dispatchGridAction({
           action,

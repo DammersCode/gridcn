@@ -38,8 +38,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _commitCellEdit(value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void;
   /** @internal Ends an edit whose editor never received a value: moves like a commit and reports `commit`, but validates and writes nothing. */
   _closeCellEdit(movement?: { dx: number; dy: number }): void;
-  /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. */
-  _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void;
+  /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. `fillsBlankRows` marks inserts that make the first blank rows real. */
+  _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[], fillsBlankRows?: boolean): void;
   /**
    * @internal Sets `editingError` and bumps `editingRejectionCount` (the editors' commit-guard re-arm
    * nonce) without touching `editing`/`data`. An async `validate` resolves after `commitEditing` would
@@ -62,6 +62,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   /** @internal Queues the text of the blank column editor and closes it; an empty text writes nothing. */
   _commitBlankEdit(text: string, movement?: { dx: number; dy: number }): void;
   _cancelBlankEdit(): void;
+  /** @internal Queues `more` and writes every waiting text, oldest first. */
+  _landBlankWrites(more?: readonly Omit<DataGridStoreState["blankWrites"][number], "id">[]): void;
   /** @internal {@link _fitBlankRows} for the columns of `spareColumn="grow"`. */
   _fitBlankColumns(offset: number, allowed: { grow: boolean; shrink: boolean }): void;
   /** @internal Fits the blank rows of `spareRow="grow"` to the lowest visible one, counted from the last row. */
