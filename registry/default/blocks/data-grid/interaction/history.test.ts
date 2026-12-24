@@ -510,6 +510,22 @@ describe("createHistory", () => {
   });
 });
 
+describe("createHistory rollbackPart", () => {
+  it("keeps cells apart whose row and column ids join to the same text", () => {
+    type R = { id: string };
+    const write = (rowId: string, columnId: string, prev: number, value: number): DataChange<R> => ({
+      source: "edit",
+      ops: [{ type: "update", rowId, row: { id: rowId }, prev: { id: rowId }, cells: [{ columnId, value, prev }] }],
+    });
+    const failed = write("a", "b\nc", 0, 1);
+    const history = createHistory<R>();
+    history.push(failed);
+    history.push(write("a\nb", "c", 1, 2));
+    expect(history.rollbackPart(failed)).toEqual(failed);
+    expect(history.undo()?.ops[0]).toMatchObject({ rowId: "a\nb", cells: [{ columnId: "c", value: 1 }] });
+  });
+});
+
 describe("computeDuplicateBatch with applyChange", () => {
   it("duplicating several rows redoes to the same order the store produced", () => {
     type R = { id: string };

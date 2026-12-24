@@ -366,7 +366,8 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       const at = undoStack.findIndex((entry) => rootOf(entry) === root);
       const own = undoStack[at];
       if (own === undefined) return change;
-      const keyOf = (rowId: string, columnId: string) => `${rowId}\n${columnId}`;
+      // the length keeps ids that hold the separator apart
+      const keyOf = (rowId: string, columnId: string) => `${columnId.length}:${columnId}${rowId}`;
       type CellWrite = NonNullable<Extract<DataOp<TData>, { type: "update" }>["cells"]>[number];
       // the oldest newer entry that writes each cell, and the cells it takes over from the change in write order
       const owners = new Map<string, { entry: DataChange<TData>; taken: CellWrite[] | null }>();
