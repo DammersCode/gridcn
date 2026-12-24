@@ -1,10 +1,35 @@
 import type { DataChange } from "../types";
-import { getCellValue, setCellValue } from "../columns/column-helpers";
+import { getCellValue, setCellValue, type AccessorLike } from "../columns/column-helpers";
 import { firstIndexOfIds, invertChange } from "./history";
-import { at as itemAt, fieldOf } from "../lib/typed";
+import { at as itemAt, fieldOf, isRecord } from "../lib/typed";
 import { warnDevOnce } from "../is-dev";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
+
+/**
+ * Writes several cells of one row with one copy of the row. App code that saw the copy (`accessorFn`, `setValue`)
+ * can cache by row identity, so the next write after such a call copies again.
+ */
+function rowWriter<TData>(start: TData) {
+  let row = start;
+  let own: Record<string, unknown> | null = null;
+  return {
+    row: () => row,
+    read(column: AccessorLike<TData>): unknown {
+      if (column.accessorFn) own = null;
+      return getCellValue(row, column);
+    },
+    write(column: AccessorLike<TData>, value: unknown): void {
+      const key = column.setValue ? undefined : column.accessorKey;
+      if (own && key && Object.hasOwn(own, key)) {
+        own[key] = value;
+        return;
+      }
+      row = setCellValue(row, column, value);
+      own = key && isRecord(row) ? row : null;
+    },
+  };
+}
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = {
@@ -125,16 +150,17 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
       working.set(op.rowId, op.prev);
       continue;
     }
-    let row: TData = current;
+    const writer = rowWriter(current);
     const cells: NonNullable<typeof op.cells> = [];
     for (const cell of [...op.cells].reverse()) {
       const column = columnsById.get(cell.columnId);
       // shortcut: reference check, not `isEqual`; a `data` rebuilt between the write and the rollback skips this cell's revert; compare with the cell type's `isEqual` when a rebuilt `data` must revert.
-      if (!column || !Object.is(getCellValue(row, column), cell.value)) continue;
-      row = setCellValue(row, column, cell.prev);
+      if (!column || !Object.is(writer.read(column), cell.value)) continue;
+      writer.write(column, cell.prev);
       cells.push({ columnId: cell.columnId, value: cell.prev, prev: cell.value });
     }
     if (cells.length > 0) {
+      const row = writer.row();
       pushUpdate({ type: "update", rowId: op.rowId, row, prev: current, cells });
       working.set(op.rowId, row);
     }
@@ -164,15 +190,16 @@ export function rebaseOntoCurrent<TData>(change: DataChange<TData>, s: RollbackS
       ops.push(op);
       continue;
     }
-    let row: TData = current;
+    const writer = rowWriter(current);
     const cells: NonNullable<typeof op.cells> = [];
     for (const cell of op.cells) {
       const column = columnsById.get(cell.columnId);
       if (!column) continue;
-      cells.push({ columnId: cell.columnId, value: cell.value, prev: getCellValue(row, column) });
-      row = setCellValue(row, column, cell.value);
+      cells.push({ columnId: cell.columnId, value: cell.value, prev: writer.read(column) });
+      writer.write(column, cell.value);
     }
     if (cells.length === 0) continue;
+    const row = writer.row();
     working.set(op.rowId, row);
     ops.push({ type: "update", rowId: op.rowId, row, prev: current, cells });
   }

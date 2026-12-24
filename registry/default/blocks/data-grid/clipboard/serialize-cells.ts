@@ -36,25 +36,28 @@ export type SerializeCellsOptions = {
   sanitizeFormulas?: boolean | undefined;
 };
 
+const HTML_SPECIAL = /[&<>"\r\t\n]/;
+
+const escapeMarkup = (value: string): string => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 /** Escapes text and preserves whitespace fidelity for Excel/Sheets: tabs -> 4 spaces, runs of >=2 spaces wrapped in a span. Also the round-trip check `parse-clipboard.ts` applies to `data-gridcn-raw`. */
 export function escapeHtmlText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
+  return keepWhitespace(escapeMarkup(value));
+}
+
+function keepWhitespace(markup: string): string {
+  return markup
     .replace(/\r/g, "&#13;")
     .replace(/\t/g, "    ")
     .replace(/  +/g, (run) => `<span>${" ".repeat(run.length)}</span>`)
     .replace(/\n/g, "<br>");
 }
 
-function escapeHtmlAttr(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/\r/g, "&#13;");
+function cellHtml(raw: string, shown: string): string {
+  if (!HTML_SPECIAL.test(raw) && !raw.includes("  ")) return `<td data-gridcn-raw="${raw}">${shown}</td>`;
+  const markup = escapeMarkup(raw);
+  const attribute = markup.replace(/"/g, "&quot;").replace(/\r/g, "&#13;");
+  return `<td data-gridcn-raw="${attribute}">${keepWhitespace(shown === raw ? markup : escapeMarkup(shown))}</td>`;
 }
 
 /**
@@ -69,7 +72,7 @@ export function serializeCells(cells: string[][], options: SerializeCellsOptions
   const rowsHtml = cells
     .map((row) => {
       const cellsHtml = row
-        .map((cell) => `<td data-gridcn-raw="${escapeHtmlAttr(cell)}">${escapeHtmlText(shown(cell))}</td>`)
+        .map((cell) => cellHtml(cell, shown(cell)))
         .join("");
       return `<tr>${cellsHtml}</tr>`;
     })
