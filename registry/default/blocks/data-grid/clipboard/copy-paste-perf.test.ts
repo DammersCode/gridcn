@@ -85,3 +85,18 @@ describe("clipboard at 200k cells (20k rows x 10 columns)", () => {
     expect(ratio, "paste / parse and batch commit").toBeLessThan(6);
   }, 60_000);
 });
+
+describe("clipboard text without special characters", () => {
+  it("serializes at a small part of the cost of text that needs escapes", () => {
+    const plain = Array.from({ length: 5_000 }, (_, r) => Array.from({ length: COLUMN_COUNT }, (_, c) => `text ${r} ${c}`));
+    const special = plain.map((row) => row.map((cell) => `<${cell}  &\t"\n`));
+    const ratio = pairedMedian(
+      () => (sink += serializeCells(special).html.length),
+      () => (sink += serializeCells(plain).html.length),
+      (specialMs, plainMs) => plainMs / specialMs,
+      11,
+    );
+    // Idle runs measured 0.10; running every escape on every cell measured 0.30.
+    expect(ratio, "plain / special").toBeLessThan(0.16);
+  }, 30_000);
+});
