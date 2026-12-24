@@ -99,7 +99,8 @@ export function landGroups<TData>(store: GroupStore<TData>, list: GroupList<TDat
     landed ??= new Set(groups.map((group) => groupKeyText(group.key)));
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
       const entry = list.entries[offset];
-      if (entry && landed.has(groupKeyText(entry.key))) elsewhere.set(groupKeyText(entry.key), offset);
+      const key = entry && groupKeyText(entry.key);
+      if (key !== undefined && landed.has(key)) elsewhere.set(key, offset);
     }
   }
   const shifted = groups.some((group, index) => {

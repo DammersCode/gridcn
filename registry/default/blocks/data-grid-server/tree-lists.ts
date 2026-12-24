@@ -326,7 +326,8 @@ export function checkTreeShift<TData>(store: TreeStore<TData>, list: RowsList<TD
     if (other === block) continue;
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
       const row = list.entries[offset];
-      if (row !== undefined && landed.has(idOf(row, offset))) elsewhere.set(idOf(row, offset), offset);
+      const id = row === undefined ? undefined : idOf(row, offset);
+      if (id !== undefined && landed.has(id)) elsewhere.set(id, offset);
     }
   }
   // An open parent kept from an evicted block is stale once its id lands at another offset.
