@@ -198,3 +198,85 @@ describe("the spare row of a pages source", () => {
     expect(range ? range.y + range.height : 0).toBeLessThanOrEqual(SIZE);
   });
 });
+
+describe("the blank rows of a server source", () => {
+  type Mode = "counted" | "cursor" | "pages";
+  function setup(mode: Mode, refuse = false) {
+    const table = Array.from({ length: TOTAL }, (_, i) => rowAt(i));
+    const saved: DataChange<Row>[] = [];
+    const onSave = (change: DataChange<Row>): Promise<void> => {
+      saved.push(change);
+      if (refuse) return Promise.reject(new Error("refused"));
+      for (const op of change.ops) if (op.type === "insert") table.push(op.row);
+      return Promise.resolve();
+    };
+    const answer = (start: number, end: number): ServerRowsAnswer<Row, number> => {
+      const stop = Math.min(end, table.length);
+      const page = table.slice(start, Math.max(start, stop));
+      return mode === "cursor" ? { rows: page, hasMore: stop < table.length } : { rows: page, totalRowCount: table.length };
+    };
+    let created = 0;
+    let store!: StoreApi<DataGridStoreState>;
+    let load: (end: number, start: number) => void = () => {};
+    let setPage: (page: number) => void = () => {};
+    function Probe() {
+      useStoreProbe((s) => (store = s));
+      return null;
+    }
+    const provider = { columns, onSave, spareRow: "grow" as const, createRow: () => ({ id: `new${created++}`, name: "" }) };
+    function Scroll() {
+      const server = useDataGridServerRows<Row, number>({ mode: "scroll", loadDelayMs: 0, getRowId: (r) => r.id, fetchRows: ({ start, end }) => Promise.resolve(answer(start, end)), blockSize: SIZE, overscan: 0 });
+      load = (end, start) => server.gridProps.onRenderedRowsChange?.({ start, end });
+      return <DataGridProvider {...server.providerProps} {...provider}><DataGridRoot><Probe /></DataGridRoot></DataGridProvider>;
+    }
+    function Pages() {
+      const server = useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows: ({ start, end }: ServerRowsPageRequest) => Promise.resolve({ rows: table.slice(start, end), totalRowCount: table.length }), defaultPageSize: SIZE, pageSizeOptions: [SIZE] });
+      setPage = server.pager.onPageChange;
+      return <DataGridProvider {...server.providerProps} {...provider}><DataGridRoot><Probe /></DataGridRoot></DataGridProvider>;
+    }
+    render(mode === "pages" ? <Pages /> : <Scroll />);
+    const state = () => store.getState();
+    return {
+      table,
+      saved,
+      state,
+      toEnd: async () => {
+        await waitFor(() => expect(state().data.length).toBeGreaterThan(0));
+        if (mode === "pages") act(() => setPage(Math.ceil(TOTAL / SIZE)));
+        else for (let end = SIZE; end <= 2 * TOTAL && !spareRowShown(state()); end += SIZE) {
+          act(() => load(Math.min(end, state().data.length), Math.max(0, end - SIZE)));
+          await act(() => new Promise<void>((resolve) => setTimeout(resolve, 40)));
+        }
+        await waitFor(() => expect(spareRowShown(state())).toBe(true));
+      },
+      type: (offset: number, text: string) => {
+        const row = state().viewIndex.length + offset;
+        act(() => state().actions.startEditingAt({ row, col: 0 }, text));
+        act(() => state().actions.commitEditing(text));
+      },
+    };
+  }
+
+  it.each(["counted", "cursor", "pages"] as const)("a write into the third blank row of a %s source reaches onSave as one change of three inserts", async (mode) => {
+    const grid = setup(mode);
+    expect(spareRowShown(grid.state())).toBe(false);
+    await grid.toEnd();
+    grid.type(2, "x");
+    await waitFor(() => expect(grid.saved).toHaveLength(1));
+    expect(grid.saved[0]!.ops.map((op) => (op.type === "insert" ? op.row.name : null))).toEqual(["", "", "x"]);
+    await waitFor(() => expect(grid.table.slice(TOTAL).map((row) => row.name)).toEqual(["", "", "x"]));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+    const shown = grid.state().data.filter((row) => (row as Row | undefined)?.id.startsWith("new"));
+    expect(shown.map((row) => (row as Row).name)).toEqual(["", "", "x"]);
+  });
+
+  it.each(["counted", "cursor", "pages"] as const)("a refused save of a %s source takes back the value and the empty rows above it", async (mode) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const grid = setup(mode, true);
+    await grid.toEnd();
+    const before = grid.state().viewIndex.length;
+    grid.type(2, "x");
+    await waitFor(() => expect(grid.saved).toHaveLength(1));
+    await waitFor(() => expect([grid.state().viewIndex.length, spareRowShown(grid.state())]).toEqual([before, true]));
+  });
+});

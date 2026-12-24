@@ -519,7 +519,7 @@ type PluginState<TData, TCursor> = RefreshState<TData, TCursor> & ReturnType<typ
 
 /** The provider and root props of the flat rows, held while the group engine takes over or hands back. */
 function usePagesGridProps<TData, TCursor>(s: PluginState<TData, TCursor>) {
-  const { options, grouped, groupPages, loading, error, shown, spec, getRowId, onDataChange, onSave, wrapSave, plugins, retry, specState, pager } = s;
+  const { options, grouped, groupPages, loading, error, shown, view, spec, getRowId, onDataChange, onSave, wrapSave, plugins, retry, specState, pager } = s;
   const { onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange } = specState;
   // Across a hand-off between the flat and the group engine, the engine on screen stays until the other one has answered.
   // Both report loading meanwhile, as the flat key carries `groupBy` and the group engine holds its view, and neither takes a user write.
@@ -530,6 +530,8 @@ function usePagesGridProps<TData, TCursor>(s: PluginState<TData, TCursor>) {
   }, [shownGrouped, grouped, arrived]);
   const waiting = shownGrouped !== grouped && !arrived && options.enableHold !== false;
   const flatWaits = waiting && !shownGrouped;
+  // the rows of another page or spec stay on screen until the answer lands; a spare row under them would add rows at the wrong place
+  const holdsOtherRows = shown.view !== view;
   const providerProps = useMemo<UseDataGridServerRowsProviderProps<TData>>(
     () => ({
       data: shown.rows,
@@ -551,9 +553,9 @@ function usePagesGridProps<TData, TCursor>(s: PluginState<TData, TCursor>) {
       headerClickBehavior: "sort",
       plugins,
       ...(flatWaits ? { serverHeld: true as const } : null),
-      ...(pager.hasMore ? { atResultEnd: false as const } : null),
+      ...(pager.hasMore || holdsOtherRows ? { atResultEnd: false as const } : null),
     }),
-    [pager.hasMore, flatWaits, shown.rows, shown.totalRowCount, spec, getRowId, onDataChange, onSave, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins],
+    [pager.hasMore, holdsOtherRows, flatWaits, shown.rows, shown.totalRowCount, spec, getRowId, onDataChange, onSave, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);
