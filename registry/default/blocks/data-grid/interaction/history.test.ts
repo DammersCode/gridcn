@@ -181,6 +181,14 @@ describe("invertChange", () => {
 });
 
 describe("applyChange", () => {
+  it("appends rows without reading a row id", () => {
+    let reads = 0;
+    const added = [{ id: "x", name: "X", age: 1 }, { id: "y", name: "Y", age: 2 }];
+    const change: DataChange<Row> = { source: "app", ops: added.map((row, i) => ({ type: "insert", rowId: row.id, row, index: rows.length + i })) };
+    expect(applyChange(rows, change, (row) => (reads++, row.id))).toEqual([...rows, ...added]);
+    expect(reads).toBe(0);
+  });
+
   it("replaces the row found by id for update ops, ignoring stored index", () => {
     const change: DataChange<Row> = {
       source: "edit",

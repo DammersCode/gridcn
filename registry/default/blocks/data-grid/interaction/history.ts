@@ -77,6 +77,8 @@ export function applyChangeWith<TData>(
   { rowOfUpdate, indexById: knownIndexes }: ApplyChangeOptions<TData> = {},
 ): TData[] {
   if (change.ops.every((op) => op.type === "update")) return applyUpdates(data, change.ops, knownIndexes ?? firstIndexOfIds(data, new Set(change.ops.map((op) => op.rowId)), getRowId), rowOfUpdate);
+  // an insert names no row of the data, so an append to a long log reads no row id
+  if (change.ops.every((op) => op.type === "insert")) return insertRows(data, change.ops);
   const indexById = new Map<string, number>();
   const idByIndex = new Array<string>(data.length);
   let hasDuplicateId = false;
@@ -88,7 +90,7 @@ export function applyChangeWith<TData>(
   }
 
   const deleteIndices = new Set<number>();
-  const inserts: Extract<DataOp<TData>, { type: "insert" }>[] = [];
+  const inserts: InsertOp<TData>[] = [];
   let postDelete: TData[];
 
   if (!hasDuplicateId) {
@@ -162,11 +164,15 @@ export function applyChangeWith<TData>(
     }
   }
 
+  return inserts.length === 0 ? postDelete : insertRows(postDelete, inserts);
+}
+
+type InsertOp<TData> = Extract<DataOp<TData>, { type: "insert" }>;
+
+function insertRows<TData>(rows: readonly TData[], inserts: readonly InsertOp<TData>[]): TData[] {
   // a negative or NaN index inserts at the start, so no two rows compete for one slot
-  if (inserts.length === 0) return postDelete;
   const sorted = inserts.map((op) => ({ row: op.row, index: Math.max(0, op.index) || 0 })).sort((a, b) => a.index - b.index);
-  const total = postDelete.length + sorted.length;
-  if (total === 0) return [];
+  const total = rows.length + sorted.length;
 
   // Fenwick slot placement keeps the clamped insert order.
   const bit = new Int32Array(total + 1);
@@ -191,7 +197,7 @@ export function applyChangeWith<TData>(
   };
 
   for (let q = sorted.length - 1; q >= 0; q--) {
-    const at = Math.min(itemAt(sorted, q).index, postDelete.length + q);
+    const at = Math.min(itemAt(sorted, q).index, rows.length + q);
     const pos = findFreeSlot(at + 1);
     insertAt[pos] = q;
     addFree(pos);
@@ -201,7 +207,7 @@ export function applyChangeWith<TData>(
   let original = 0;
   for (let pos = 0; pos < total; pos++) {
     const q = itemAt(insertAt, pos);
-    out[pos] = q === -1 ? itemAt(postDelete, original++) : itemAt(sorted, q).row;
+    out[pos] = q === -1 ? itemAt(rows, original++) : itemAt(sorted, q).row;
   }
   return out;
 }
