@@ -29,7 +29,7 @@ import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
-import { isSpareRow } from "../store/spare-row-view";
+import { hasBlankRows, isSpareRow } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -312,7 +312,7 @@ const EDITING_HANDLERS: { [A in GridAction]?: Handler<A> } = {
     if (state.readOnly || !state.activeCell) return;
     const spare = isSpareRow(state, state.activeCell.row);
     if (hasActivateCell(state, state.activeCell) && (!spare || mayWriteSpareCell(state, state.activeCell))) getInternalActions(d.storeApi)._activateCellAt(state.activeCell);
-    else if (spare) getInternalActions(d.storeApi)._addSpareRow();
+    else if (spare && !hasBlankRows(state)) getInternalActions(d.storeApi)._addSpareRow();
     else d.actions.startEditingAt(state.activeCell);
   },
   typeToReplace: (d) => {
@@ -557,6 +557,11 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   const colCount = state.visibleColumns.length;
   const dx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
   const dy = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+  if (hasBlankRows(state) && isSpareRow(state, active.row)) {
+    if (dx !== 0) return { row: active.row, col: dx < 0 ? 0 : Math.max(0, colCount - 1) };
+    // the blank rows between the cursor and the last row hold nothing to stop at
+    if (dy < 0) active = { row: rowCount, col: active.col };
+  }
 
   const isEmptyAt = (coord: ViewCoord): boolean => {
     const column = state.visibleColumns[coord.col];

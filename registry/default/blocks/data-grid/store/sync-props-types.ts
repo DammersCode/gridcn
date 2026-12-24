@@ -161,13 +161,15 @@ export type DataGridSyncProps<TData = unknown> = {
   enablePasteNewRows?: boolean | undefined;
   /**
    * One empty row after the last row; a click, typing, a paste or a fill on it adds a row through `createRow`. Default `false`.
-   * `true` keeps it at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
+   * A number shows that many blank rows, at most 1,000, and `"grow"` adds more as the user scrolls or moves the cursor to their end.
+   * There a click selects the blank cell, and a write creates every row up to it as one change. So `1` is not the same as `true`.
+   * `true` keeps the row at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
    * It is not part of `data`: counts, selection, copy, export, find and row actions leave it out.
    * It needs `createRow` and does not show on a read-only, grouped, tree or pivot grid, or while every matching row is checked.
    * With client pages, only the last page has it. Without a sort or filter, a click, a typed row or a paste on it on a full last page opens the next page.
    * `useDataGridServerRows` shows it after the last row once that row is loaded. If you fetch the pages yourself, pass it only on the last page.
    */
-  spareRow?: boolean | "inline" | undefined;
+  spareRow?: boolean | "inline" | number | "grow" | undefined;
   /** The column gestures the grid offers; each callback adds its header menu items. The app keeps owning `columns` and applies each change. */
   columnActions?: DataGridColumnActions<TData> | undefined;
   /** Confirms a column delete before `columnActions.remove` runs; `false`, or a promise of `false`, cancels it. Undo and redo skip it. */
