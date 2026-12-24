@@ -1,6 +1,6 @@
 import type { GroupLayout } from "../group-types";
 import type { FilterNode, SortSpec } from "../types";
-import { ownersOf, refreshGroupAggregates, type GroupBucket, type GroupTree } from "../sort-filter/build-group-view";
+import { followReducedNumbers, ownersOf, refreshGroupAggregates, type GroupBucket, type GroupTree } from "../sort-filter/build-group-view";
 import { refreshPivotCells } from "../sort-filter/build-pivot";
 import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
@@ -40,10 +40,17 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
     registerGroupLayout(fullViewOf(s.viewIndex), next);
     return { groupLayout: next };
   }
-  if (!aggregateSpecs(s.columns).some((spec) => writtenIds.has(spec.columnId))) return {};
-  const accessor = textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite);
+  const reads = aggregateSpecs(s.columns).some((spec) => writtenIds.has(spec.columnId));
   // same row-erased tree
-  const replaced = refreshGroupAggregates(layout.tree as GroupTree, touchedRows, { accessor, aggregates: aggregateSpecs(s.columns), rowAt: (row) => nextData[row], onReducerError: reducerErrorReporter(warnerOf(s.dataWrite)) });
+  const tree = layout.tree as GroupTree;
+  if (!reads && !(touchedRows && tree.reduced)) return {};
+  const accessor = textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite);
+  const write = { previous: s.data, next: nextData };
+  if (!reads) {
+    if (touchedRows) followReducedNumbers(tree, touchedRows, accessor, write);
+    return {};
+  }
+  const replaced = refreshGroupAggregates(tree, touchedRows, { accessor, aggregates: aggregateSpecs(s.columns), rowAt: (row) => nextData[row], onReducerError: reducerErrorReporter(warnerOf(s.dataWrite)) }, write);
   const next = { ...layout, rows: layout.rows.map((node) => replaced.get(node.id) ?? node) };
   registerGroupLayout(s.viewIndex, next);
   registerGroupLayout(fullViewOf(s.viewIndex), next);
