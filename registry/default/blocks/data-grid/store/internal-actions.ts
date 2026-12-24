@@ -19,8 +19,8 @@ export function registerInternalActions(store: StoreApi<DataGridStoreState>, act
 }
 
 /** The async-gate tracker of a real grid store; `undefined` for any other object (a test double). */
-export function growColumnsOf(store: object, count: number): Promise<string[]> {
-  return internalActionsByStore.get(store as StoreApi<DataGridStoreState>)?._growColumns(count) ?? Promise.resolve([]); // the registry is keyed by the erased store type
+export function growColumnsOf(store: object, countOf: () => number): Promise<string[]> {
+  return internalActionsByStore.get(store as StoreApi<DataGridStoreState>)?._growColumns(countOf) ?? Promise.resolve([]); // the registry is keyed by the erased store type
 }
 
 export function gateTrackerOf(store: object): GateTracker | undefined {

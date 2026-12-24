@@ -100,6 +100,14 @@ export function renamesOfWrite(env: WriteEnv, s: DataGridStoreState, nextData: r
   return { ...moved, state: { ...identity, ...moved.state } };
 }
 
+/** The texts and the editor past the last column under the new ids of their rows. */
+function renamedBlankCells(s: DataGridStoreState, renamed: readonly Rename[]): Partial<DataGridStoreState> {
+  if (s.blankWrites.length === 0 && s.blankEdit === null) return {};
+  const newIdOf = new Map(renamed.map(({ oldId, newId }) => [oldId, newId]));
+  const rename = <T extends { rowId: string | null }>(cell: T): T => ({ ...cell, rowId: cell.rowId === null ? null : (newIdOf.get(cell.rowId) ?? cell.rowId) });
+  return { blankWrites: s.blankWrites.map(rename), blankEdit: s.blankEdit && rename(s.blankEdit) };
+}
+
 /** {@link renamesOfWrite} for the renames a caller found itself, such as a change that also moves rows; `state` carries no `rowIdentityVersion`. */
 export function moveRenamed(env: WriteEnv, s: DataGridStoreState, renamed: readonly Rename[], cellErrors: ReadonlyMap<string, string> = s.cellErrors, renameSaves = true): WriteRenames {
   if (renamed.length === 0) return { renamed, cellErrors, state: {}, renameSaves };
@@ -115,6 +123,7 @@ export function moveRenamed(env: WriteEnv, s: DataGridStoreState, renamed: reado
       ...(s.getParentId ? { expanded: renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) } : {}),
       ...(s.treeChecks ? { treeChecks: treeChecksOf(s)?.rename(s.treeChecks, renamed) ?? s.treeChecks } : {}),
       ...(editingRename && s.editing ? { editing: { ...s.editing, rowId: editingRename.newId } } : {}),
+      ...renamedBlankCells(s, renamed),
     },
   };
 }
@@ -164,6 +173,7 @@ export function replaceRowIdsImpl(env: WriteEnv, swaps: readonly { oldId: string
       cellErrors,
       ...(s.treeChecks && renamed.length > 0 ? { treeChecks: treeChecksOf(s)?.rename(s.treeChecks, renamed) ?? s.treeChecks } : {}),
       editing,
+      ...renamedBlankCells(s, renamed),
       ...(expanded === s.expanded ? {} : { expanded }),
       ...reconcileAfterWrite(s, nextData, touched),
     }, (next) => (renamed.length > 0 ? (treeChecksOf(next)?.refresh(next) ?? {}) : {}))),

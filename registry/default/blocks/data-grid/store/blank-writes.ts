@@ -1,36 +1,36 @@
 import type { ViewCoord } from "../types";
 import { collectPasteCandidates, settleCandidateValues } from "../clipboard/paste-candidates";
 import { resolveBulkWrites } from "../validation/validate-batch";
+import { getCellValue, setCellValue } from "../columns/column-helpers";
+import type { CellErrorEntry } from "./action-types";
 import { withAppendedRows } from "./commit";
 import { rowIdAtViewRow, selectCellOf } from "./compute";
-import { GateRun } from "./gate-signal";
+import { isThenable } from "./async-gate";
+import { emitGridError } from "./grid-error";
 import { getInternalActions } from "./internal-actions";
 import { createSpareRows } from "./spare-row";
 import { isSpareRow, lastCursorRow } from "./spare-row-view";
-import { blankColumnCount, isBlankColumn } from "./blank-columns";
+import { blankColumnCount, isBlankColumn, viewRowOfId } from "./blank-columns";
 import type { StoreKit } from "./store-kit";
 import type { DataGridInternalActions, DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
 import { gestureRefusal } from "./write-refusal";
 
-type BlankWrite = NonNullable<DataGridStoreState["blankWrites"]>[number];
+type BlankWrite = DataGridStoreState["blankWrites"][number];
 type Refused = { message: string | null };
 
 let sessions = 0;
+let writeIds = 0;
 
 /** Opens the text editor on a blank column; its commit asks the app for the column. */
 export function startBlankEdit({ get, set }: StoreKit, coord: ViewCoord, initialText = "", error: string | null = null): void {
   const s = get();
   if (gestureRefusal(s) !== null || !isBlankColumn(s, coord.col) || (coord.row >= s.viewIndex.length && !isSpareRow(s, coord.row))) return;
+  const rowId = coord.row < s.viewIndex.length ? rowIdAtViewRow(s, coord.row) : null;
+  // a row that is not loaded has no id to write to
+  if (rowId === undefined) return;
   s.scrollToCellImpl?.(coord);
-  set({ blankEdit: { coord, initialText, error, session: ++sessions }, activeCell: coord, selection: selectCellOf(s, coord) });
-}
-
-/** The view row that a queued write lands on: its row, or the first blank row when a row that this queue did not make took its place. */
-function landingRow(s: DataGridStoreState, write: BlankWrite, madeRows: ReadonlySet<string>): number {
-  if (!write.blankRow || write.coord.row >= s.viewIndex.length) return write.coord.row;
-  const rowId = rowIdAtViewRow(s, write.coord.row);
-  return rowId !== undefined && madeRows.has(rowId) ? write.coord.row : s.viewIndex.length;
+  set({ blankEdit: { coord, rowId, columnId: null, initialText, error, session: ++sessions }, activeCell: coord, selection: selectCellOf(s, coord) });
 }
 
 /** Resolves when `ready` holds. */
@@ -45,36 +45,113 @@ function when({ get, api }: StoreKit, ready: (s: DataGridStoreState) => boolean)
   });
 }
 
-/** Writes `write` as one change with the rows it needs, the cursor left where the user has it; answers why when the value was refused. */
-async function landWrite(kit: StoreKit, write: BlankWrite, madeRows: Set<string>): Promise<Refused | null> {
+/** Asks the app for the columns up to the write; `false` when the write got none. */
+async function askForColumns({ get, api }: StoreKit, id: number): Promise<boolean> {
+  const queued = () => get().blankWrites.find((write) => write.id === id);
+  await getInternalActions(api)._growColumns(() => {
+    const write = queued();
+    return write?.columnId === null ? write.coord.col + 1 - get().visibleColumns.length : 0;
+  });
+  return queued()?.columnId !== null;
+}
+
+/** Rows of `createRow` for the blank rows up to a write; `null` when it failed, timed out, or the grid turned read-only. */
+async function makeRows({ gates }: StoreKit, s: DataGridStoreState, count: number): Promise<readonly unknown[] | null> {
+  const run = gates.begin("createRow", (now) => gestureRefusal(now) !== null);
+  const created = createSpareRows(s, count, "spare", run);
+  if (created === null || !created.some(isThenable)) return created;
+  gates.hold(run);
+  const aborted = new Promise<null>((resolve) => run.signal.addEventListener("abort", () => resolve(null), { once: true }));
+  try {
+    return await Promise.race([aborted, Promise.all(created)]);
+  } finally {
+    gates.settle(run);
+  }
+}
+
+const dataIndexOfRow = (s: DataGridStoreState, rowId: string): number | undefined => s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+
+/** The text of `write` as an accepted value of its column, or why it was refused. The write goes to the last row of `appended`, or to its own row. */
+async function acceptText(s: DataGridStoreState, write: BlankWrite, appended: readonly unknown[]): Promise<{ value: unknown; warnings: CellErrorEntry[] } | Refused> {
+  const grown = withAppendedRows(s, appended);
+  const dataIndex = write.rowId === null ? grown.data.length - 1 : dataIndexOfRow(s, write.rowId);
+  const column = s.columns.find((candidate) => candidate.id === write.columnId);
+  if (dataIndex === undefined || !column) return { message: null };
+  // one cell in view, so a hidden row or column is written too; the paste hook of the app is for pasted cells
+  const single = { ...grown, viewIndex: [dataIndex], visibleColumns: [column], processCellFromClipboard: undefined };
+  const { candidates } = collectPasteCandidates(single, [[write.text]], { row: 0, col: 0 });
+  if (candidates.length === 0) return { message: s.labels.columnActions.failed };
+  const { writes, rejected, warnings } = await resolveBulkWrites(await settleCandidateValues(candidates), single);
+  const accepted = writes[0];
+  return accepted ? { value: accepted.value, warnings } : { message: rejected[0]?.message ?? null };
+}
+
+/** The rows a write still needs below the last one. */
+const missingRows = (s: DataGridStoreState, write: BlankWrite): number => (write.rowId === null ? write.coord.row - s.viewIndex.length + 1 : 0);
+
+/** Writes one waiting text as one change with the rows it needs, the cursor left where the user has it; answers why when it was refused. */
+async function landWrite(kit: StoreKit, id: number): Promise<Refused | null> {
   const { get, set } = kit;
-  const missing = write.coord.col + 1 - get().visibleColumns.length;
-  if (missing > 0 && (await getInternalActions(kit.api)._growColumns(missing)).length < missing) return { message: get().labels.columnActions.failed };
-  const columnId = get().visibleColumns[write.coord.col]?.id;
-  // rows can arrive while the rows and the schema answer, so a changed row count starts over
-  for (let round = 0; round < 5; round++) {
+  const queued = () => get().blankWrites.find((write) => write.id === id);
+  if (queued()?.columnId === null && !(await askForColumns(kit, id))) return { message: get().labels.columnActions.failed };
+  const made: unknown[] = [];
+  for (;;) {
     const s = get();
+    const write = queued();
+    if (!write) return null;
     if (gestureRefusal(s) !== null) return { message: null };
-    const row = landingRow(s, write, madeRows);
-    const run = new GateRun("createRow", (now) => gestureRefusal(now) !== null);
-    const created = row < s.viewIndex.length ? [] : createSpareRows(s, row - s.viewIndex.length + 1, "spare", run);
-    if (created === null) return { message: null };
-    const appended = await Promise.all(created);
-    if (appended.some((made) => made == null)) return { message: null };
-    // the paste hook of the app is for pasted cells
-    const grown = { ...withAppendedRows(s, appended), processCellFromClipboard: undefined };
-    const { candidates } = collectPasteCandidates(grown, [[write.text]], { row, col: grown.visibleColumns.findIndex((column) => column.id === columnId) });
-    const { writes, rejected, warnings } = await resolveBulkWrites(await settleCandidateValues(candidates), grown);
+    const missing = missingRows(s, write);
+    if (missing > made.length) {
+      const rows = await makeRows(kit, s, missing - made.length);
+      if (!rows || rows.some((row) => row == null)) return { message: null };
+      made.push(...rows);
+      continue;
+    }
+    const appended = made.slice(0, missing);
+    const accepted = await acceptText(s, write, appended);
+    if (!("value" in accepted)) return accepted;
     const now = get();
-    if (now.data.length !== s.data.length || now.viewIndex.length !== s.viewIndex.length) continue;
-    if (writes.length === 0) return { message: rejected[0]?.message ?? null };
-    const { activeCell, selection } = now;
-    now.actions.applyCellUpdates(writes, { source: "edit", rejected, warnings, appended: appended.length > 0 ? appended : undefined });
-    appended.forEach((made, i) => madeRows.add(s.getRowId(made, s.data.length + i)));
-    set({ activeCell, selection });
+    const latest = queued();
+    // the row became real, or its distance to the last row changed, while the schema answered
+    if (!latest || latest.rowId !== write.rowId || missingRows(now, latest) !== missing || gestureRefusal(now) !== null) continue;
+    applyText(now, set, { write: latest, appended, ...accepted });
     return null;
   }
-  return { message: null };
+}
+
+type AcceptedText = { write: BlankWrite; appended: readonly unknown[]; value: unknown; warnings: CellErrorEntry[] };
+
+function applyText(now: DataGridStoreState, set: StoreKit["set"], accepted: AcceptedText): void {
+  const { write, appended, value, warnings } = accepted;
+  const { activeCell, selection, actions } = now;
+  const viewRowIndex = write.rowId === null ? now.viewIndex.length + appended.length - 1 : viewRowOfId(now, write.rowId);
+  const columnId = now.visibleColumns.find((column) => column.id === write.columnId)?.id;
+  if (viewRowIndex === -1 || columnId === undefined) return writeHiddenCell(now, accepted);
+  actions.applyCellUpdates([{ viewRowIndex, columnId, value }], { source: "edit", rejected: [], warnings, appended: appended.length > 0 ? appended : undefined });
+  set((after) => {
+    if (after.page === now.page) return { activeCell, selection };
+    // the rows opened the next page: a cursor in the blank rows goes on there
+    if (activeCell === null || activeCell.row < now.viewIndex.length) return {};
+    const cell = { row: activeCell.row - now.viewIndex.length, col: activeCell.col };
+    return { activeCell: cell, selection: selectCellOf(after, cell) };
+  });
+}
+
+/** Writes a cell that a filter, a page, or a hidden column keeps out of view. */
+function writeHiddenCell(s: DataGridStoreState, { write: { rowId, columnId }, appended, value }: AcceptedText): void {
+  const column = s.columns.find((candidate) => candidate.id === columnId);
+  if (!column) return;
+  const written = (row: unknown): unknown => setCellValue<unknown, typeof column>(row, column, value);
+  if (rowId === null) {
+    const rows = appended.map((row, i) => (i === appended.length - 1 ? written(row) : row));
+    const first = s.data.length;
+    s.actions.commitChange({ source: "edit", ops: rows.map((row, i) => ({ type: "insert", rowId: s.getRowId(row, first + i), row, index: first + i })) });
+    return;
+  }
+  const row = s.data[dataIndexOfRow(s, rowId) ?? -1];
+  if (row === undefined) return;
+  const prev = getCellValue<unknown, typeof column>(row, column);
+  s.actions.commitChange({ source: "edit", ops: [{ type: "update", rowId, row: written(row), prev: row, cells: [{ columnId: column.id, value, prev }] }] });
 }
 
 type BlankWriteActions = Pick<DataGridInternalActions, "_commitBlankEdit" | "_cancelBlankEdit">;
@@ -82,28 +159,28 @@ type BlankWriteActions = Pick<DataGridInternalActions, "_commitBlankEdit" | "_ca
 /** The commit of the blank column editor: writes run one after the other, so a second one never asks twice for the same column or row. */
 export function createBlankWrites(kit: StoreKit): BlankWriteActions {
   const { get, set } = kit;
-  const madeRows = new Set<string>();
   let running = false;
   const run = async (): Promise<void> => {
     if (running) return;
     running = true;
     for (let write = get().blankWrites[0]; write; write = get().blankWrites[0]) {
-      const current = write;
+      const { id } = write;
       let refused: Refused | null;
       try {
-        refused = await landWrite(kit, current, madeRows);
+        await when(kit, (s) => gestureRefusal(s) === null);
+        refused = await landWrite(kit, id);
       } catch (error) {
         reportCallbackError("a write into a blank column failed:", error);
         refused = { message: null };
       }
-      if (refused) {
-        // the text comes back once the user has no other editor open
-        await when(kit, (s) => s.editing === null && s.blankEdit === null);
-      }
-      set({ blankWrites: get().blankWrites.filter((queued) => queued !== current) });
-      if (refused) reopen(kit, current, refused);
+      // a grid that turned read-only refuses nothing for good: the text waits
+      if (refused && gestureRefusal(get()) !== null) continue;
+      // the text comes back once the user has no other editor open
+      if (refused) await when(kit, (s) => s.editing === null && s.blankEdit === null);
+      const latest = get().blankWrites.find((queued) => queued.id === id);
+      set({ blankWrites: get().blankWrites.filter((queued) => queued.id !== id) });
+      if (refused && latest) reopen(kit, latest, refused);
     }
-    madeRows.clear();
     running = false;
   };
   return {
@@ -119,7 +196,7 @@ export function createBlankWrites(kit: StoreKit): BlankWriteActions {
       set({
         blankEdit: null,
         ...(stayed && movement ? { activeCell: target, selection: selectCellOf(s, target) } : {}),
-        ...(text === "" ? {} : { blankWrites: [...s.blankWrites, { coord: edit.coord, text, blankRow: edit.coord.row >= s.viewIndex.length }] }),
+        ...(text === "" ? {} : { blankWrites: [...s.blankWrites, { id: ++writeIds, coord: edit.coord, rowId: edit.rowId, columnId: edit.columnId, text }] }),
       });
       if (text !== "") void run();
     },
@@ -131,11 +208,14 @@ export function createBlankWrites(kit: StoreKit): BlankWriteActions {
 
 /** Gives a refused text back in an open editor: on the new column when it exists, else on the blank one. */
 function reopen(kit: StoreKit, { coord, text }: BlankWrite, { message }: Refused): void {
-  const { get, set, api } = kit;
+  const { get, api } = kit;
   const s = get();
-  if (gestureRefusal(s) !== null) return;
+  if (coord.row === -1 || coord.col === -1) {
+    emitGridError(api, { code: "column-action-failed", message: s.labels.columnActions.failed, error: new Error("the row or column of a typed text left the grid, so the text is not saved") });
+    return;
+  }
   if (coord.col >= s.visibleColumns.length) return startBlankEdit(kit, coord, text, message);
   s.actions.startEditingAt(coord, text);
-  if (message !== null && get().editing) getInternalActions(api)._setEditingError(message);
-  else if (get().editing === null) set({ activeCell: coord });
+  if (get().editing === null) emitGridError(api, { code: "column-action-failed", message: s.labels.columnActions.failed, error: new Error("the new column takes no text, so the typed text is not saved"), columnId: s.visibleColumns[coord.col]?.id });
+  else if (message !== null) getInternalActions(api)._setEditingError(message);
 }

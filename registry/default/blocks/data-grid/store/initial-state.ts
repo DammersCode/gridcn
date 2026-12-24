@@ -108,6 +108,7 @@ export function initialStoreState(scope: StoreScope): Omit<DataGridStoreState, "
     blankColumns: blankColumnsFor(0),
     blankEdit: null,
     blankWrites: [],
+    blankColumnsAsked: 0,
     locale: seed.locale,
     labels: seed.labels,
     rowMoveAnnouncement: "",

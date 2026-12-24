@@ -221,3 +221,58 @@ describe("a write into a blank column", () => {
     await focused(2, 0);
   });
 });
+
+describe("the blank column editor keeps its text", () => {
+  it("when the user clicks another cell", async () => {
+    await mount();
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("abc");
+    await userEvent.click(cellOf(2, 0)!);
+    await vi.waitFor(() => expect(cellOf(0, 2)?.textContent).toBe("abc"));
+  });
+
+  it("while the column of the text before it arrives", async () => {
+    await mount({ before: () => rest(250) as Promise<void> });
+    await userEvent.click(cellOf(0, 1)!);
+    await userEvent.keyboard("{ArrowRight}one{Tab}two");
+    await vi.waitFor(() => expect(cellOf(0, 2)?.textContent).toBe("one"), { timeout: 3000 });
+    expect(cellOf(0, 3)?.querySelector("input")?.value).toBe("two");
+  });
+
+  it("while its own column arrives under it", async () => {
+    const { changes } = await mount({ before: () => rest(250) as Promise<void> });
+    await userEvent.click(cellOf(0, 1)!);
+    await userEvent.keyboard("{ArrowRight}one{Enter}two");
+    await vi.waitFor(() => expect(cellOf(0, 2)?.textContent).toBe("one"), { timeout: 3000 });
+    await rest(150);
+    await userEvent.keyboard("!{Enter}");
+    await vi.waitFor(() => expect(cellOf(1, 2)?.textContent).toBe("two!"), { timeout: 3000 });
+    expect(changes).toHaveLength(2);
+  });
+
+  it("for a copy and a paste of text inside it, which the grid leaves alone", async () => {
+    const { changes, inserts } = await mount();
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("ab");
+    const input = cellOf(0, 2)!.querySelector("input")!;
+    for (const type of ["copy", "paste"]) {
+      const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+      event.clipboardData!.setData("text/plain", "1\t2");
+      input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    await rest(100);
+    expect([changes, inserts]).toEqual([[], []]);
+  });
+
+  it("Escape, a click on another cell, then Tab moves the cell", async () => {
+    await mount();
+    await userEvent.click(cellOf(0, 0)!);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(cellOf(1, 0)!);
+    await userEvent.keyboard("{Tab}");
+    await focused(1, 1);
+  });
+});

@@ -37,7 +37,7 @@ function leavesGridOnTab(action: keyof Keymap, key: string, state: DataGridStore
 
 /**
  * The move of an unbound Tab: with blank columns the grid is a sheet, so Tab steps through its cells, out of an inline editor too.
- * It leaves the grid at the last blank column and after Escape, and never moves in a popup, whose cell is not its ancestor.
+ * It leaves the grid at the last blank column, and from the cell where Escape was pressed, and never moves in a popup, whose cell is not its ancestor.
  */
 function tabMove(event: ReactKeyboardEvent<HTMLElement>, state: DataGridStoreState, cell: HTMLElement | null | undefined): "moveRight" | "moveLeft" | null {
   if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || !cell || blankColumnCount(state) === 0) return null;
@@ -114,8 +114,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
   // weak, so the last key event and its removed editor input are not kept alive
   const [handledKeyEvents] = useState(() => new WeakSet<Event>());
   const [warnOnce] = useState(createWarnOnce);
-  // Escape, then Tab leaves a grid whose Tab moves the cell
-  const escaped = useRef(false);
+  // The cell of the last Escape: a Tab from it leaves a grid whose Tab moves the cell
+  const escaped = useRef<ViewCoord | null>(null);
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
       // A key from a nested grid or this grid's detail is theirs; portaled editor keys go on to the edit checks below.
@@ -130,8 +130,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
 
       const state = storeApi.getState();
       const editing = state.editing;
-      const afterEscape = escaped.current;
-      if (!MODIFIER_KEYS.has(event.key)) escaped.current = event.key === "Escape" && editing === null;
+      const afterEscape = escaped.current !== null && escaped.current === state.activeCell;
+      if (!MODIFIER_KEYS.has(event.key)) escaped.current = event.key === "Escape" && editing === null ? state.activeCell : null;
 
       // Arrow keys move on screen: under RTL, ArrowRight is the previous column index. Swapping the key here, where a key
       // becomes an action, keeps every navigation helper and custom keymap logical. Tab and Home/End are logical already.

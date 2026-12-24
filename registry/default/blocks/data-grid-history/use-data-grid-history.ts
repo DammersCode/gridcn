@@ -518,10 +518,12 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   return historyResult({ plugin, undo, redo, history, refused: refusedRef.current, clear, rollback, record });
 }
 
-/** Whether `change` writes one of the inserted columns; the rows of an insert hold their values, so any insert counts. */
+/** Whether `change` writes a value into one of the inserted columns. */
 function fillsColumns<TData>(change: DataChange<TData>, records: readonly (ColumnActionRecord | undefined)[]): boolean {
-  const ids = new Set(records.flatMap((record) => (record?.kind === "insert" ? [record.columnId] : [])));
-  return change.ops.some((op) => op.type === "insert" || (op.type === "update" && op.cells?.some((cell) => ids.has(cell.columnId)) === true));
+  const columns = records.flatMap((record) => (record?.kind === "insert" && record.at.column ? [record.at.column] : []));
+  const ids = new Set(columns.map((column) => column.id));
+  const filled = (row: TData) => columns.some((column) => ![undefined, null, ""].some((blank) => getCellValue<unknown, typeof column>(row, column) === blank));
+  return change.ops.some((op) => (op.type === "insert" && filled(op.row)) || (op.type === "update" && op.cells?.some((cell) => ids.has(cell.columnId)) === true));
 }
 
 /** Notes that the column shown as `recordedId` now shows as `columnId`: every recorded id that pointed at it follows. */

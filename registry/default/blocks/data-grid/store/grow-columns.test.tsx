@@ -47,7 +47,7 @@ function mount(insert: Insert, extra: Partial<DataGridSyncProps<Row>> = {}) {
   const { rerender } = render(<App />);
   const grow = (count: number) => {
     let ids: string[] | null = null;
-    void getInternalActions(store)._growColumns(count).then((answer) => (ids = answer));
+    void getInternalActions(store)._growColumns(() => count).then((answer) => (ids = answer));
     return () => ids;
   };
   return { calls, records, onError, grow, internal: () => getInternalActions(store), ids: () => store.getState().visibleColumns.map((c) => c.id), setReadOnly: (readOnly: boolean) => rerender(<App readOnly={readOnly} />) };

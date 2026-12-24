@@ -96,10 +96,10 @@ describe.each(places)("with the cursor on %s", (_name, active) => {
   });
 });
 
-it("hiding a column while the cursor is in a blank column keeps the cursor off the data", () => {
+it("hiding a column keeps the cursor on its blank column, counted from the last one", () => {
   const store = mount({ row: 0, col: 3 });
   act(() => store.getState().actions.setColumnHidden("n", true));
-  expect(store.getState().activeCell).toEqual({ row: 0, col: 3 });
+  expect(store.getState().activeCell).toEqual({ row: 0, col: 2 });
   act(() => getInternalActions(store)._moveActiveCell({ dx: -9, dy: 0 }));
   expect(store.getState().activeCell).toEqual({ row: 0, col: 0 });
 });

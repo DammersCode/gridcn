@@ -9,6 +9,7 @@ import { gestureRefusal } from "./write-refusal";
 import { callIsolated } from "./write-ack";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
+import { trackBlankCells } from "./blank-columns";
 import type { ColumnActionRecord } from "./sync-props-types";
 import type { DataOp } from "../types";
 import { findLastIndex } from "../lib/typed";
@@ -95,34 +96,59 @@ function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (colu
   });
 }
 
-// The insert that runs, per grid: the menu refuses a second one, and a write past the last column waits for it.
-const runningInserts = new WeakMap<object, Promise<void>>();
+type Lock = WeakMap<object, Promise<void>>;
+// The insert that runs, per grid: the menu refuses a second one, and a redo and a write past the last column wait for it.
+const runningInserts: Lock = new WeakMap();
+// A menu insert whose column does not show yet: the next insert must not take that column for its own.
+const unshownInserts: Lock = new WeakMap();
 
-function startInsert(kit: StoreKit): () => void {
+function holdLock(lock: Lock, kit: StoreKit): () => void {
   let release = (): void => {};
-  runningInserts.set(kit.api, new Promise((resolve) => (release = resolve)));
+  const held = new Promise<void>((resolve) => (release = resolve));
+  lock.set(kit.api, held);
   return () => {
-    runningInserts.delete(kit.api);
+    if (lock.get(kit.api) === held) lock.delete(kit.api);
     release();
   };
 }
 
-/** The ids of `columns` that `before` lacks, once `count` of them show. Fewer answer after a pause, for an `insert` that ignores `count`; none answer after `COLUMN_SHOW_MS`. */
-function shownAfterInsert(kit: StoreKit, before: ReadonlySet<string>, { count, known }: { count: number; known: number }): Promise<string[]> {
-  const shown = (): string[] => kit.get().columns.flatMap((c) => (before.has(c.id) ? [] : [c.id]));
+/** The insert that the next one waits for. Ask again after each wait, and take the lock in the same tick: two waiters wake together. */
+const insertAhead = (kit: StoreKit): Promise<void> | undefined => runningInserts.get(kit.api) ?? unshownInserts.get(kit.api);
+
+type Asked = { before: ReadonlySet<string>; at: { index: number; anchorColumnId: string | null; count: number } };
+
+/**
+ * The new columns of an insert: the run at the place it asked for, right of the anchor or at the index. Another user can add a
+ * column meanwhile, so the other new ones count only when that place holds none.
+ */
+function newColumnsAt(columns: readonly { id: string }[], { before, at }: Asked): { placed: boolean; ids: string[] } {
+  const isNew = (index: number): boolean => index >= 0 && index < columns.length && !before.has(columns[index]?.id ?? "");
+  const runFrom = (start: number): string[] => {
+    let end = start;
+    while (end - start < at.count && isNew(end)) end++;
+    return columns.slice(start, end).map((c) => c.id);
+  };
+  const right = runFrom(columns.findIndex((c) => c.id === at.anchorColumnId) + 1);
+  const ids = right.length > 0 ? right : runFrom(at.index);
+  return ids.length > 0 ? { placed: true, ids } : { placed: false, ids: columns.flatMap((c) => (before.has(c.id) ? [] : [c.id])).slice(0, at.count) };
+}
+
+/** The new columns once all of them show at their place. Fewer, or columns elsewhere, answer after a pause, for an `insert` that ignores `count` or the place; none answer after `COLUMN_SHOW_MS`. */
+function shownAfterInsert(kit: StoreKit, asked: Asked): Promise<string[]> {
+  const shown = () => newColumnsAt(kit.get().columns, asked);
   return new Promise((resolve) => {
     let pause: ReturnType<typeof setTimeout> | undefined;
     const done = (): void => {
       off();
       clearTimeout(limit);
       clearTimeout(pause);
-      resolve(shown());
+      resolve(shown().ids);
     };
     const check = (): void => {
-      const { length } = shown();
-      if (length >= count) return done();
+      const { placed, ids } = shown();
+      if (placed && ids.length >= asked.at.count) return done();
       clearTimeout(pause);
-      if (length > known) pause = setTimeout(done, COLUMN_BATCH_MS);
+      if (ids.length > 0) pause = setTimeout(done, COLUMN_BATCH_MS);
     };
     // the columns sync runs during a render
     const off = kit.api.subscribe((next, prev) => next.columns !== prev.columns && queueMicrotask(check));
@@ -132,38 +158,51 @@ function shownAfterInsert(kit: StoreKit, before: ReadonlySet<string>, { count, k
 }
 
 /**
- * Asks the app for `count` columns right of the last visible one and resolves with the ids that show, in column order: fewer than
- * `count` when `insert` fails, is refused, or adds none. Waits for an insert that runs.
+ * Asks the app for `countOf()` columns right of the last visible one and resolves with the ids that show, in column order: fewer than
+ * that when `insert` fails, is refused, or adds none. Waits for an insert that runs, and counts after that.
  */
-async function insertColumns(kit: StoreKit, count: number): Promise<string[]> {
-  const { get } = kit;
-  while (runningInserts.has(kit.api)) await runningInserts.get(kit.api);
-  const release = startInsert(kit);
-  const before = new Set(get().columns.map((c) => c.id));
-  let added: string[] = [];
+async function insertColumns(kit: StoreKit, countOf: () => number): Promise<string[]> {
+  for (let ahead = insertAhead(kit); ahead; ahead = insertAhead(kit)) await ahead;
+  const count = countOf();
+  if (count <= 0) return [];
+  const release = holdLock(runningInserts, kit);
+  const placeCells = trackBlankCells(kit);
+  try {
+    const added = await insertAtEnd(kit, count);
+    placeCells(added);
+    return added;
+  } finally {
+    kit.set({ blankColumnsAsked: 0 });
+    release();
+  }
+}
+
+async function insertAtEnd(kit: StoreKit, count: number): Promise<string[]> {
+  const { get, set } = kit;
+  const added: string[] = [];
   while (added.length < count) {
     const s = get();
     const insert = s.columnActions?.insert;
     if (!insert || refused(s)) break;
     const anchorColumnId = added.at(-1) ?? s.visibleColumns.at(-1)?.id ?? null;
     const at = { index: s.columns.findIndex((c) => c.id === anchorColumnId) + 1 || s.columns.length, side: "right" as const, anchorColumnId, count: count - added.length };
+    const before = new Set(s.columns.map((c) => c.id));
+    set({ blankColumnsAsked: at.count });
     const answer = await runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx));
     if (!answer) {
       // the app can still show the column after the grid stopped waiting, so an undo must reach it
-      const known = new Set([...before, ...added]);
-      whenColumnAdded(kit, known, (columnId) => columnId !== null && emitColumnAction(kit, insertRecord(kit, columnId, anchorColumnId)));
+      whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, insertRecord(kit, columnId, anchorColumnId)));
       break;
     }
-    const shown = await shownAfterInsert(kit, before, { count, known: added.length });
-    if (shown.length === added.length) {
+    const shown = await shownAfterInsert(kit, { before, at });
+    if (shown.length === 0) {
       emitGridError(kit.api, { code: "column-action-failed", message: get().labels.columnActions.failed, error: new Error("columnActions.insert added no column"), columnId: anchorColumnId ?? undefined });
       break;
     }
-    for (const columnId of shown) if (!added.includes(columnId)) emitColumnAction(kit, { ...insertRecord(kit, columnId, anchorColumnId), grown: true });
-    added = shown;
+    for (const columnId of shown) emitColumnAction(kit, { ...insertRecord(kit, columnId, anchorColumnId), grown: true });
+    added.push(...shown);
   }
-  release();
-  return added.slice(0, count);
+  return added;
 }
 
 function insertRecord(kit: StoreKit, columnId: string, anchorColumnId: string | null): Extract<ColumnActionRecord, { kind: "insert" }> {
@@ -223,6 +262,29 @@ const outcome = async <T>(answer: ColumnGateAnswer<T> | Promise<ColumnGateAnswer
 
 /** Runs the callbacks that undo or redo `record`, without `onBeforeDeleteColumns` and without a new record. `onInserted` gets the recorded and the shown id of each column an insert adds. */
 async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, direction: "undo" | "redo", onInserted?: (recordedId: string, columnId: string) => void): Promise<ColumnReplayResult> {
+  const inserts = (record.kind === "insert" && direction === "redo") || (record.kind === "remove" && direction === "undo");
+  if (!inserts) return replayRecord(kit, record, direction, onInserted);
+  for (let ahead = insertAhead(kit); ahead; ahead = insertAhead(kit)) await ahead;
+  const release = holdLock(runningInserts, kit);
+  try {
+    // a column that a redo brings back at the end takes the place it had, so a blank cell past it keeps its place too
+    if (record.kind !== "insert") return await replayRecord(kit, record, direction, onInserted);
+    kit.set({ blankColumnsAsked: 1 });
+    const placeCells = trackBlankCells(kit);
+    const added: string[] = [];
+    const result = await replayRecord(kit, record, direction, (recordedId, columnId) => {
+      if (kit.get().visibleColumns.at(-1)?.id === columnId) added.push(columnId);
+      onInserted?.(recordedId, columnId);
+    });
+    placeCells(added);
+    return result;
+  } finally {
+    kit.set({ blankColumnsAsked: 0 });
+    release();
+  }
+}
+
+async function replayRecord(kit: StoreKit, record: ColumnActionRecord, direction: "undo" | "redo", onInserted?: (recordedId: string, columnId: string) => void): Promise<ColumnReplayResult> {
   const s = kit.get();
   const { insert, rename, remove, move } = s.columnActions ?? {};
   if (refused(s)) return "failed";
@@ -365,13 +427,20 @@ export function createColumnActionInternals(kit: StoreKit): ColumnActionInternal
       const index = anchor < 0 ? s.columns.length : side === "left" ? anchor : anchor + 1;
       const at = { index, side, anchorColumnId, count: 1 };
       const before = new Set(s.columns.map((c) => c.id));
-      const release = startInsert(kit);
+      const release = holdLock(runningInserts, kit);
       whenSettled(runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx)), (answer) => {
         release();
-        if (answer) whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, { kind: "insert", columnId, at: { ...at, column: definitionsOf(kit).find((c) => c.id === columnId) } }));
+        if (!answer) return;
+        const shown = holdLock(unshownInserts, kit);
+        const limit = setTimeout(shown, COLUMN_SHOW_MS);
+        whenColumnAdded(kit, before, (columnId) => {
+          clearTimeout(limit);
+          shown();
+          if (columnId !== null) emitColumnAction(kit, { kind: "insert", columnId, at: { ...at, column: definitionsOf(kit).find((c) => c.id === columnId) } });
+        });
       });
     },
-    _growColumns: (count) => insertColumns(kit, count),
+    _growColumns: (countOf) => insertColumns(kit, countOf),
     _renameColumn(columnId, title) {
       const s = get();
       if (s.renamingColumnId !== null) set({ renamingColumnId: null });

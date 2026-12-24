@@ -143,7 +143,8 @@ export function keepsFocusOutsideGrid(cell: Element): boolean {
   const holder = cell.ownerDocument.activeElement;
   if (!(holder instanceof HTMLElement)) return false;
   const root = closestGridRoot(cell);
-  if (root?.contains(holder)) return !isOwnEvent({ target: holder }, root);
+  // the editor of a blank column goes on while its column arrives under it as a real cell
+  if (root?.contains(holder)) return !isOwnEvent({ target: holder }, root) || holder.closest("[data-grid-blank-editor]") !== null;
   if (holder.closest(GRID_ROLE_SELECTOR) !== null) return false;
   return holder.matches(TEXT_FIELD) || holder.isContentEditable || holder.closest(gridAttrSelector("keepFocus")) !== null;
 }

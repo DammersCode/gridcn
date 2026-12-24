@@ -2,6 +2,7 @@ import type { ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
+import { noteOwnRows } from "./blank-columns";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { isColumnSelectable } from "./group-positions";
@@ -126,6 +127,7 @@ function insertSpareRow(env: WriteEnv, s: DataGridStoreState, grown: DataGridSto
   ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
+  noteOwnRows(nextData);
   const turned = turnedPage(s, cursor.row);
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
   const view = { ...viewWithNewLastRows({ ...s, ...page }, nextData), ...page };

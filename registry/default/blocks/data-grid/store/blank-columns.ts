@@ -1,6 +1,12 @@
+import { selectCellOf } from "./compute";
+import type { StoreKit } from "./store-kit";
+import { viewRowOfDataIndex } from "./row-index";
 import type { DataGridStoreState } from "./types";
 import { viewShapeOf } from "./view-shape";
 import { gestureRefusal } from "./write-refusal";
+
+/** A cell past the last column: where it shows, and the row and column it belongs to; `null` while that row or column is blank. */
+type BlankCell = Pick<NonNullable<DataGridStoreState["blankEdit"]>, "coord" | "rowId" | "columnId">;
 
 /** The width of a blank column: the default width of a column without `width`. */
 export const BLANK_COLUMN_WIDTH = 150;
@@ -24,9 +30,91 @@ export function blankColumnCount(s: DataGridStoreState): number {
 /** Whether visible column index `col` is a blank column. */
 export const isBlankColumn = (s: DataGridStoreState, col: number): boolean => col >= s.visibleColumns.length && col < s.visibleColumns.length + blankColumnCount(s);
 
-/** `patch` with room right of a cursor in the blank columns; a cursor past the last blank column goes back to the last column. */
-export function settleBlankColumns(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
-  if (!s.spareColumn && !patch.spareColumn) return patch;
+// The data arrays that hold rows this grid made for a blank row: a blank cell keeps its view row over them, and its distance to the last row over any other.
+const madeHere = new WeakSet<object>();
+
+export const noteOwnRows = (data: readonly unknown[]): void => void madeHere.add(data);
+
+/** How a rebuilt view moves the cells past the last column: a cell keeps its row and column by id, and a blank row or column by its distance to the end. */
+function blankCellMover(s: DataGridStoreState, next: DataGridStoreState) {
+  const added = next.visibleColumns.length - s.visibleColumns.length;
+  const atEnd = s.visibleColumns.every((column, i) => next.visibleColumns[i]?.id === column.id);
+  const own = atEnd ? Math.max(0, Math.min(added, s.blankColumnsAsked)) : 0;
+  const colShift = added - own;
+  const ownRows = next.data !== s.data && madeHere.has(next.data);
+  /** Where a blank row is now. Rows made here fill the blank ones from the first on, wherever the view shows them. */
+  const blankRowNow = (row: number): { row: number; rowId: string | null } => {
+    const offset = row - s.viewIndex.length;
+    const dataIndex = s.data.length + offset;
+    const made = ownRows ? next.data[dataIndex] : undefined;
+    if (made === undefined) return { row: next.viewIndex.length + (ownRows ? dataIndex - next.data.length : offset), rowId: null };
+    return { row: viewRowOfDataIndex(next.viewIndex, dataIndex), rowId: next.getRowId(made, dataIndex) };
+  };
+  const colNow = (columnId: string | null, col: number): number => (columnId === null ? col + colShift : next.visibleColumns.findIndex((column) => column.id === columnId));
+  const move = <T extends BlankCell>(cell: T): T => {
+    const col = colNow(cell.columnId, cell.coord.col);
+    const { row, rowId } = cell.rowId === null ? blankRowNow(cell.coord.row) : { row: viewRowOfId(next, cell.rowId), rowId: cell.rowId };
+    return col === cell.coord.col && row === cell.coord.row && rowId === cell.rowId ? cell : { ...cell, coord: { row, col }, rowId };
+  };
+  return { own, colShift, move };
+}
+
+/** The view row of a row by its id; -1 when the view does not show it. */
+export function viewRowOfId(s: DataGridStoreState, rowId: string): number {
+  const dataIndex = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+  return dataIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataIndex);
+}
+
+/**
+ * Notes how far past the last column each blank cell is, before an insert. The returned function gives the cells the columns that
+ * the insert added, in their order: an app can place them elsewhere, and another user can add one at the same time.
+ */
+export function trackBlankCells({ get, set }: StoreKit): (added: readonly string[]) => void {
+  const start = get();
+  const first = start.visibleColumns.length;
+  const offsets = new Map(start.blankWrites.map((write) => [write.id, write.coord.col - first]));
+  const editOffset = start.blankEdit && { session: start.blankEdit.session, offset: start.blankEdit.coord.col - first };
+  return (added) => {
+    const { blankWrites, blankEdit, visibleColumns } = get();
+    const place = <T extends BlankCell>(cell: T, known: number | undefined): T => {
+      if (cell.columnId !== null) return cell;
+      const offset = known ?? cell.coord.col - first;
+      const columnId = added[offset] ?? null;
+      const col = columnId === null ? visibleColumns.length + offset - added.length : visibleColumns.findIndex((column) => column.id === columnId);
+      return { ...cell, columnId, coord: { row: cell.coord.row, col } };
+    };
+    if (blankWrites.length === 0 && blankEdit === null) return;
+    set({
+      blankWrites: blankWrites.map((write) => place(write, offsets.get(write.id))),
+      blankEdit: blankEdit && place(blankEdit, editOffset?.session === blankEdit.session ? editOffset.offset : undefined),
+    });
+  };
+}
+
+/** The open editor, the waiting texts, and the cursor past the last column, carried into a rebuilt view. */
+function followBlankCells(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
+  const next = { ...s, ...patch };
+  if (next.visibleColumns === s.visibleColumns && next.viewIndex === s.viewIndex && next.data === s.data) return patch;
+  const { own, colShift, move } = blankCellMover(s, next);
+  const followed = { ...patch };
+  if (own > 0) followed.blankColumnsAsked = s.blankColumnsAsked - own;
+  if (next.blankWrites.length > 0 && patch.blankWrites === undefined) followed.blankWrites = next.blankWrites.map(move);
+  if (next.blankEdit !== null && patch.blankEdit === undefined) {
+    const blankEdit = move(next.blankEdit);
+    followed.blankEdit = blankEdit.coord.row === -1 || blankEdit.coord.col === -1 ? null : blankEdit;
+  }
+  const cursor = next.activeCell;
+  if (colShift !== 0 && cursor !== null && s.activeCell !== null && s.activeCell.col >= s.visibleColumns.length && cursor.col === s.activeCell.col) {
+    const activeCell = { row: cursor.row, col: cursor.col + colShift };
+    Object.assign(followed, { activeCell, selection: selectCellOf(next, activeCell) });
+  }
+  return followed;
+}
+
+/** `requested` with the blank cells carried along and room right of a cursor in them; a cursor past the last blank column goes back to the last column. */
+export function settleBlankColumns(s: DataGridStoreState, requested: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
+  if (!s.spareColumn && !requested.spareColumn && s.blankWrites.length === 0) return requested;
+  const patch = followBlankCells(s, requested);
   const next = { ...s, ...patch };
   const { activeCell, visibleColumns } = next;
   const offset = activeCell === null ? -1 : activeCell.col - visibleColumns.length;

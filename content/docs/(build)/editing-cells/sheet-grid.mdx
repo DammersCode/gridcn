@@ -78,12 +78,12 @@ The row type needs an open set of keys, such as `Record<string, string>`, becaus
 - The commit creates the empty rows and columns up to the cell and writes the value as one change. The empty rows skip `validateRow`.
 - A paste that runs past the edge creates the rows and columns it needs. A fill down creates every row it covers.
 - With [undo and redo](/docs/clipboard-undo/undo-redo), one undo removes the value, the rows, and the columns.
-- While `insert` or `createRow` runs, the user can type on. The grid keeps each text and writes them in order.
+- While `insert` or `createRow` runs, the user can type on. The grid keeps each text and writes them in order. A text stays with its row and column when other rows or columns arrive.
 - If the app refuses a column or a value, the text comes back in an open editor. A column that already exists stays.
 
 ## Tab [#tab]
 
-With `spareColumn`, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move the cursor, also out of an open editor. To leave the grid with the keyboard, press <kbd>Escape</kbd>, then <kbd>Tab</kbd>.
+With `spareColumn`, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move the cursor, also out of an open editor. At the last blank column, <kbd>Tab</kbd> leaves the grid. To leave the grid from any cell with the keyboard, press <kbd>Escape</kbd>, then <kbd>Tab</kbd>.
 
 ## Server rows [#server]
 

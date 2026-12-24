@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useCellFocus } from "../cell";
@@ -60,6 +60,7 @@ function BlankColumnEditor({ edit }: { edit: BlankEdit }): ReactNode {
     <Input
       autoFocus
       data-grid-cell-editor=""
+      data-grid-blank-editor=""
       aria-label={label}
       aria-invalid={edit.error !== null || undefined}
       title={edit.error ?? undefined}
@@ -71,24 +72,48 @@ function BlankColumnEditor({ edit }: { edit: BlankEdit }): ReactNode {
   );
 }
 
-function ActiveBlankColumnCell({ colIndex, edit }: { colIndex: number; edit: BlankEdit | null }): ReactNode {
+type LiveCell = { key: string; coord: ViewCoord; isActive: boolean; edit: BlankEdit | null };
+
+/** The active or edited cell. One component for both, so an editor keeps its text when the cursor leaves it, and the focus rule sees the edit end. */
+function BlankColumnCell({ coord, isActive, edit }: Omit<LiveCell, "key">): ReactNode {
   const cellRef = useRef<HTMLDivElement | null>(null);
-  useCellFocus(cellRef, { isActive: true, isEditing: edit !== null, errorMessage: null });
+  useCellFocus(cellRef, { isActive, isEditing: edit !== null, errorMessage: null });
   return (
     <div
       ref={cellRef}
       role="gridcell"
-      aria-colindex={colIndex + 1}
-      aria-selected
-      tabIndex={0}
-      data-active
+      aria-colindex={coord.col + 1}
+      aria-selected={isActive || undefined}
+      tabIndex={isActive ? 0 : -1}
+      data-active={isActive || undefined}
       data-editing={edit ? "" : undefined}
-      className="relative flex size-full items-center outline-none ring-2 ring-inset ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]"
+      className={cn("relative flex size-full items-center bg-background outline-none", isActive && "ring-2 ring-inset ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]")}
     >
-      {edit && <BlankColumnEditor key={edit.session} edit={edit} />}
+      {edit && <BlankColumnEditor edit={edit} />}
     </div>
   );
 }
+
+/** The cells that are elements: the edited one, whose key lasts for the session, and the active one. */
+function useLiveCells(): LiveCell[] {
+  const active = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.col >= s.visibleColumns.length ? s.activeCell : null));
+  const edit = useDataGridStore((s) => s.blankEdit);
+  const [held, setHeld] = useState<{ session: number; key: string } | null>(null);
+  const keyOf = ({ row, col }: ViewCoord) => `${row}-${col}`;
+  const cells: LiveCell[] = [];
+  if (edit !== null) {
+    const key = held?.session === edit.session ? held.key : keyOf(edit.coord);
+    if (held?.session !== edit.session) setHeld({ session: edit.session, key });
+    cells.push({ key, coord: edit.coord, isActive: active !== null && sameCoord(active, edit.coord), edit });
+  }
+  if (active !== null && cells[0]?.isActive !== true) {
+    const key = keyOf(active);
+    cells.push({ key: key === cells[0]?.key ? `${key}-active` : key, coord: active, isActive: true, edit: null });
+  }
+  return cells;
+}
+
+const sameCoord = (a: ViewCoord, b: ViewCoord): boolean => a.row === b.row && a.col === b.col;
 
 export type DataGridBlankColumnsProps = {
   /** The data rows and blank rows in the row window, `[start, end)`. */
@@ -101,18 +126,22 @@ export type DataGridBlankColumnsProps = {
   ariaRowIndexOf: (row: number) => number;
 };
 
-const sameCoord = (a: ViewCoord, b: ViewCoord): boolean => a.row === b.row && a.col === b.col;
-
 /** The blank area right of the last column. Its rows and columns are lines, not cells. */
 export function DataGridBlankColumns({ start, end, geometry, top, ariaRowIndexOf }: DataGridBlankColumnsProps): ReactNode {
   const { scrollRef, columns, layout, interaction } = useDataGridRootContext();
   const count = useDataGridStore(blankColumnCount);
-  const active = useDataGridStore((s) => (s.activeCell !== null && s.activeCell.col >= s.visibleColumns.length ? s.activeCell : null));
-  const edit = useDataGridStore((s) => s.blankEdit);
+  const liveCells = useLiveCells();
   const writes = useDataGridStore((s) => s.blankWrites);
   useBlankColumnGrowth(scrollRef, layout.totalWidth);
   const firstTop = geometry.offsetOf(start);
-  const boxOf = ({ row, col }: ViewCoord): CSSProperties => ({ position: "absolute", top: geometry.offsetOf(row) - firstTop, insetInlineStart: (col - columns.length) * BLANK_COLUMN_WIDTH, width: BLANK_COLUMN_WIDTH, height: dataHeightOf(geometry, row) });
+  // an editor stays open when its column arrives, over the cell of that column
+  const boxOf = ({ row, col }: ViewCoord): CSSProperties => ({
+    position: "absolute",
+    top: geometry.offsetOf(row) - firstTop,
+    insetInlineStart: col < columns.length ? (layout.trackLefts[col] ?? 0) - layout.totalWidth : (col - columns.length) * BLANK_COLUMN_WIDTH,
+    width: layout.widths[col] ?? BLANK_COLUMN_WIDTH,
+    height: dataHeightOf(geometry, row),
+  });
   return (
     <div
       data-grid-blank-columns=""
@@ -127,23 +156,16 @@ export function DataGridBlankColumns({ start, end, geometry, top, ariaRowIndexOf
         <div key={i} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-b border-border" style={{ top: geometry.offsetOf(start + i) - firstTop, height: dataHeightOf(geometry, start + i) }} />
       ))}
       <BlankColumnLines count={count} />
-      {writes.filter(({ coord }) => coord.col >= columns.length).map((write) => (
-        <div key={`${write.coord.row}-${write.coord.col}`} data-grid-blank-pending="" className="pointer-events-none flex items-center truncate px-2 text-muted-foreground" style={boxOf(write.coord)}>
+      {writes.filter(({ coord }) => coord.col >= columns.length && coord.row !== -1).map((write) => (
+        <div key={write.id} data-grid-blank-pending="" className="pointer-events-none flex items-center truncate px-2 text-muted-foreground" style={boxOf(write.coord)}>
           {write.text}
         </div>
       ))}
-      {active !== null && (
-        <div role="row" aria-rowindex={ariaRowIndexOf(active.row)} style={boxOf(active)}>
-          <ActiveBlankColumnCell key={`${active.row}-${active.col}`} colIndex={active.col} edit={edit !== null && sameCoord(edit.coord, active) ? edit : null} />
+      {liveCells.map(({ key, coord, ...cell }) => (
+        <div key={key} role="row" aria-rowindex={ariaRowIndexOf(coord.row)} style={boxOf(coord)}>
+          <BlankColumnCell coord={coord} {...cell} />
         </div>
-      )}
-      {edit !== null && (active === null || !sameCoord(edit.coord, active)) && (
-        <div role="row" aria-rowindex={ariaRowIndexOf(edit.coord.row)} style={boxOf(edit.coord)}>
-          <div role="gridcell" aria-colindex={edit.coord.col + 1} data-editing="" className="relative flex size-full items-center">
-            <BlankColumnEditor key={edit.session} edit={edit} />
-          </div>
-        </div>
-      )}
+      ))}
     </div>
   );
 }

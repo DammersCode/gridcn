@@ -489,7 +489,10 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
         return ops.length === 0 ? null : { ...entry, ops };
       });
     },
-    top: (direction) => (direction === "undo" ? undoStack : redoStack).at(-1),
+    top(direction) {
+      const entry = (direction === "undo" ? undoStack : redoStack).at(-1);
+      return entry && rootOf(entry);
+    },
     entryOf(change) {
       const record = applied.get(change);
       return record ? rootOf(record.entry) : undefined;

@@ -20,7 +20,8 @@ import { emitAfterWrites, reconcileAfterWrite, rebuildRowOpView, rowsToValidate,
 import type { DataGridStoreState } from "./types";
 import { viewReordersRows } from "./follow-active-row";
 import { turnedPage, viewWithNewLastRows } from "./spare-row";
-import { hasBlankRows } from "./spare-row-view";
+import { noteOwnRows } from "./blank-columns";
+import { hasBlankRows, spareRowShown } from "./spare-row-view";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */
@@ -186,11 +187,12 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   else ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, touchedRows));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
+  if (grown) noteOwnRows(batch.nextData);
   const renames = renamesOfWrite(env, s, batch.nextData, touchedRows);
   const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(withoutGapRows(s, batch.ops, touchedRows)) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
   const rect = updatedRect(s, updates);
-  const turned = grown && source === "paste" ? turnedPage(s, rect.activeCell?.row ?? 0) : null;
+  const turned = grown && (source === "paste" || (source === "edit" && spareRowShown(s))) ? turnedPage(s, rect.activeCell?.row ?? 0) : null;
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
   // rows grown at the spare row stay last, like a typed one
   const grownView = grown && (viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData));

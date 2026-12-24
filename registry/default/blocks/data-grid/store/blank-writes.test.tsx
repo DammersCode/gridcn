@@ -1,0 +1,358 @@
+import { act, render } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { StoreApi } from "zustand/vanilla";
+import type { ColumnDef } from "../types";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { getInternalActions } from "./internal-actions";
+import { pasteText } from "../clipboard/use-grid-clipboard";
+
+type Row = { id: string } & Record<string, string>;
+type Col = ColumnDef<Row, unknown>;
+const col = (id: string, extra: Partial<Col> = {}): Col => ({ id, header: id, accessorKey: id, ...extra });
+const row = (id: string): Row => ({ id, a: `a-${id}`, b: `b-${id}` });
+
+type Extra = Partial<Pick<DataGridSyncProps<Row>, "sortState" | "pageSize" | "page" | "gateTimeoutMs" | "spareColumn" | "createRow" | "readOnly" | "onError">>;
+
+/** An app whose `insert` answers only when the test says so. */
+function mount({ rows = [row("r0"), row("r1")], extra = {}, define = (id: string) => col(id), sync = false, byIndex = false }: { rows?: Row[]; extra?: Extra; define?: (id: string) => Col; sync?: boolean; byIndex?: boolean } = {}) {
+  const pending: { count: number; add: () => void }[] = [];
+  let store!: StoreApi<DataGridStoreState>;
+  let setData!: (next: (rows: readonly Row[]) => readonly Row[]) => void;
+  let setColumns!: (next: (columns: Col[]) => Col[]) => void;
+  let setExtra!: (next: Extra) => void;
+  let columnSeq = 0;
+  let rowSeq = 0;
+  function Probe() {
+    const raw = useDataGridRawStore();
+    store = raw;
+    return null;
+  }
+  function App() {
+    const [data, writeData] = useState<readonly Row[]>(rows);
+    const [columns, writeColumns] = useState<Col[]>([col("a"), col("b")]);
+    const [more, writeExtra] = useState(extra);
+    setData = writeData;
+    setColumns = writeColumns;
+    setExtra = writeExtra;
+    return (
+      <DataGridProvider<Row>
+        data={data}
+        columns={columns}
+        getRowId={(item) => item.id}
+        spareRow="grow"
+        spareColumn="grow"
+        createRow={() => ({ id: `new${rowSeq++}` })}
+        columnActions={{
+          insert: ({ index, count, side, anchorColumnId }) => {
+            const added = Array.from({ length: count }, () => define(`${side}${columnSeq++}`));
+            const placeOf = (prev: Col[]) => (byIndex ? index : prev.findIndex(({ id }) => id === anchorColumnId) + (side === "right" ? 1 : 0));
+            const add = () => writeColumns((prev) => prev.toSpliced(placeOf(prev), 0, ...added));
+            if (sync) return add();
+            return new Promise<void>((resolve) => pending.push({ count, add: () => (add(), resolve()) }));
+          },
+        }}
+        onDataChange={(next) => writeData(next)}
+        {...more}
+      >
+        <Probe />
+      </DataGridProvider>
+    );
+  }
+  render(<App />);
+  const get = () => store.getState();
+  const settle = async () => {
+    for (let i = 0; i < 8; i++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  };
+  return {
+    get,
+    store,
+    pending,
+    settle,
+    internal: () => getInternalActions(store),
+    answer: async () => {
+      await act(async () => pending.shift()?.add());
+      await settle();
+    },
+    type: (at: { row: number; col: number }, text: string) => {
+      act(() => get().actions.startEditingAt(at, text));
+      act(() => getInternalActions(store)._commitBlankEdit(text));
+    },
+    paste: (at: { row: number; col: number }, text: string) => {
+      act(() => get().actions.selectCellAt(at));
+      act(() => void pasteText(get(), get().actions, text, undefined, store));
+    },
+    setData: (next: (rows: readonly Row[]) => readonly Row[]) => act(() => setData(next)),
+    setColumns: (next: (columns: Col[]) => Col[]) => act(() => setColumns(next)),
+    setExtra: (next: Extra) => act(() => setExtra(next)),
+    /** Every value outside the two first columns, by row id and column id. */
+    extras: () => get().data.flatMap((item) => Object.entries(item as Row).filter(([key]) => !["id", "a", "b"].includes(key)).map(([key, value]) => `${(item as Row).id}.${key}=${value}`)).sort(),
+    ids: () => get().visibleColumns.map((column) => column.id),
+  };
+}
+
+describe("a text that waits for its column", () => {
+  it.each([
+    ["a row arrives above it", (grid: ReturnType<typeof mount>) => grid.setData((prev) => [row("early"), ...prev])],
+    ["a sort moves its row", (grid: ReturnType<typeof mount>) => grid.setExtra({ sortState: [{ columnId: "a", direction: "desc" }] })],
+    ["a page change hides its row", (grid: ReturnType<typeof mount>) => grid.setExtra({ pageSize: 1 })],
+  ])("lands on its own row when %s", async (_name, change) => {
+    const grid = mount();
+    grid.type({ row: 1, col: 2 }, "x");
+    await grid.settle();
+    change(grid);
+    await grid.answer();
+    expect(grid.extras()).toEqual(["r1.right0=x"]);
+  });
+
+  it("writes nowhere when its row is deleted", async () => {
+    const grid = mount();
+    grid.type({ row: 1, col: 2 }, "x");
+    await grid.settle();
+    grid.setData((prev) => prev.filter((item) => item.id !== "r1"));
+    await grid.answer();
+    expect([grid.extras(), grid.get().blankWrites]).toEqual([[], []]);
+  });
+
+  it("in a blank row never lands on a row that arrives there", async () => {
+    const grid = mount();
+    grid.type({ row: 2, col: 2 }, "x");
+    await grid.settle();
+    grid.setData((prev) => [...prev, row("other")]);
+    await grid.answer();
+    expect(grid.extras()).toEqual(["new0.right0=x"]);
+  });
+
+  it("never lands in a column that a menu insert adds meanwhile", async () => {
+    const grid = mount();
+    act(() => grid.internal()._insertColumn("a", "left"));
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    await grid.answer();
+    await grid.answer();
+    expect([grid.ids(), grid.extras()]).toEqual([["left0", "a", "b", "right1"], ["r0.right1=x"]]);
+  });
+
+  it.each([false, true])("never lands in a column that someone else adds at the same time (the app inserts by index: %s)", async (byIndex) => {
+    const grid = mount({ byIndex });
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    grid.setColumns((prev) => [col("theirs"), ...prev]);
+    await grid.answer();
+    expect([grid.extras(), grid.ids().includes("theirs")]).toEqual([["r0.right0=x"], true]);
+  });
+
+  it("asks for a gap once when two texts wait for it", async () => {
+    const grid = mount();
+    grid.type({ row: 0, col: 4 }, "far");
+    grid.type({ row: 1, col: 3 }, "near");
+    await grid.settle();
+    expect(grid.pending.map(({ count }) => count)).toEqual([3]);
+    await grid.answer();
+    expect([grid.pending.length, grid.extras()]).toEqual([0, ["r0.right2=far", "r1.right1=near"]]);
+  });
+
+  it("shares its row with a text typed into a real column of the same blank row", async () => {
+    const grid = mount();
+    grid.type({ row: 3, col: 2 }, "x");
+    await grid.settle();
+    act(() => grid.get().actions.startEditingAt({ row: 3, col: 0 }, "y"));
+    act(() => grid.get().actions.commitEditing("y"));
+    await grid.answer();
+    expect([grid.get().data.length, (grid.get().data[3] as Row)["a"], grid.extras()]).toEqual([4, "y", ["new1.right0=x"]]);
+  });
+
+  it("calls createRow once per row, also when rows arrive while it answers", async () => {
+    const waits: (() => void)[] = [];
+    let made = 0;
+    const createRow = vi.fn(() => new Promise<Row>((resolve) => waits.push(() => resolve({ id: `made${made++}` }))));
+    const grid = mount({ sync: true, extra: { createRow } });
+    grid.type({ row: 3, col: 2 }, "x");
+    await grid.settle();
+    grid.setData((prev) => [...prev, row("other")]);
+    await act(async () => waits.splice(0).forEach((resolve) => resolve()));
+    await grid.settle();
+    expect([createRow.mock.calls.length, grid.extras()]).toEqual([2, ["made1.right0=x"]]);
+  });
+
+  it("opens the next page from the blank row of a full last page, once for two texts", async () => {
+    const grid = mount({ sync: true, extra: { pageSize: 2 } });
+    grid.type({ row: 2, col: 2 }, "x");
+    grid.type({ row: 2, col: 3 }, "y");
+    await grid.settle();
+    expect([grid.get().page, grid.get().data.length, grid.extras()]).toEqual([2, 3, ["new0.right0=x", "new0.right1=y"]]);
+  });
+
+  it("stays while the grid turns read-only, and lands when it is writable again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const grid = mount();
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    grid.setExtra({ readOnly: true });
+    await grid.settle();
+    expect(grid.get().blankWrites.map(({ text }) => text)).toEqual(["x"]);
+    // the first insert never answers: the grid stopped waiting for it
+    grid.pending.shift();
+    grid.setExtra({});
+    await grid.settle();
+    await grid.answer();
+    expect([grid.extras(), grid.get().blankWrites]).toEqual([["r0.right1=x"], []]);
+  });
+
+  it("reports a value that a read-only column of the app cannot take", async () => {
+    const onError = vi.fn();
+    const grid = mount({ sync: true, define: (id) => col(id, { readOnly: true }), extra: { onError } });
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    expect(onError.mock.calls.map(([event]) => event.code)).toEqual(["column-action-failed"]);
+  });
+});
+
+describe("a text that waits, round two", () => {
+  it("never lands in a column that someone else appends at the end", async () => {
+    const grid = mount();
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    grid.setColumns((prev) => [...prev, col("theirs")]);
+    await grid.answer();
+    expect(grid.extras()).toEqual(["r0.right0=x"]);
+  });
+
+  it("keeps a later text on its own column when the app adds fewer than it needs", async () => {
+    const grid = mount();
+    grid.type({ row: 0, col: 2 }, "x");
+    grid.type({ row: 1, col: 4 }, "y");
+    await grid.settle();
+    await grid.answer();
+    await grid.answer();
+    expect([grid.ids(), grid.extras()]).toEqual([["a", "b", "right0", "right1", "right2"], ["r0.right0=x", "r1.right2=y"]]);
+  });
+
+  it("follows a row whose id the server swaps, and so does an open editor", async () => {
+    const grid = mount();
+    grid.type({ row: 1, col: 2 }, "x");
+    act(() => grid.get().actions.startEditingAt({ row: 1, col: 3 }, "y"));
+    await grid.settle();
+    act(() => grid.get().actions.replaceRowId("r1", { ...row("r1"), id: "server" }));
+    expect(grid.get().blankEdit?.rowId).toBe("server");
+    await grid.answer();
+    expect(grid.extras()).toEqual(["server.right0=x"]);
+  });
+
+  it.each([
+    ["a controlled page", { pageSize: 2, page: 1 }],
+    ["a sort", { sortState: [{ columnId: "a", direction: "desc" as const }] }],
+  ])("shares the new row with the text before it under %s", async (_name, extra) => {
+    const grid = mount({ sync: true, extra });
+    grid.type({ row: 2, col: 2 }, "x");
+    grid.type({ row: 2, col: 3 }, "y");
+    await grid.settle();
+    expect([grid.get().data.length, grid.extras()]).toEqual([3, ["new0.right0=x", "new0.right1=y"]]);
+  });
+
+  it("is written when the user hides the new column, for a real and for a blank row", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const grid = mount({ sync: true, extra: { createRow: () => gate.then(() => ({ id: "made" })) } });
+    grid.type({ row: 2, col: 2 }, "x");
+    await grid.settle();
+    act(() => grid.get().actions.setColumnHidden("right0", true));
+    await act(async () => release());
+    await grid.settle();
+    expect(grid.extras()).toEqual(["made.right0=x"]);
+  });
+
+  it("lands on its own row when the app takes spareColumn away meanwhile", async () => {
+    const grid = mount();
+    grid.type({ row: 1, col: 2 }, "x");
+    await grid.settle();
+    grid.setExtra({ spareColumn: undefined });
+    grid.setData((prev) => [row("early"), ...prev]);
+    await grid.answer();
+    expect(grid.extras()).toEqual(["r1.right0=x"]);
+  });
+
+  it("goes on with the next text when createRow never answers", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let calls = 0;
+    const grid = mount({ sync: true, extra: { gateTimeoutMs: 60, createRow: () => (calls++ === 0 ? new Promise<Row>(() => {}) : { id: "made" }) } });
+    grid.type({ row: 2, col: 2 }, "lost");
+    grid.type({ row: 0, col: 3 }, "y");
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
+    await grid.settle();
+    act(() => grid.internal()._cancelBlankEdit());
+    act(() => grid.get().actions.cancelEditing());
+    await grid.settle();
+    expect(grid.extras().filter((entry) => entry.endsWith("=y"))).toHaveLength(1);
+  });
+
+  it("does not turn the page of a user who went to an earlier one", async () => {
+    const grid = mount({ rows: [row("r0"), row("r1"), row("r2"), row("r3")], extra: { pageSize: 2 } });
+    act(() => grid.get().actions.setPage(2));
+    grid.type({ row: 2, col: 2 }, "x");
+    await grid.settle();
+    act(() => grid.get().actions.setPage(1));
+    await grid.answer();
+    expect([grid.get().page, grid.extras()]).toEqual([1, ["new0.right0=x"]]);
+  });
+
+  it("does not start beside a row that is not loaded", () => {
+    const grid = mount();
+    act(() => grid.store.setState({ data: [grid.get().data[0], undefined] }));
+    act(() => grid.get().actions.startEditingAt({ row: 1, col: 2 }, "x"));
+    expect(grid.get().blankEdit).toBeNull();
+  });
+});
+
+describe("an open editor in a blank column", () => {
+  it("follows its row, and never sits on a column that arrives under it", async () => {
+    const grid = mount();
+    act(() => grid.get().actions.startEditingAt({ row: 1, col: 2 }, "x"));
+    grid.setData((prev) => [row("early"), ...prev]);
+    grid.setColumns((prev) => [...prev, col("theirs")]);
+    expect([grid.get().blankEdit?.coord, grid.get().activeCell]).toEqual([{ row: 2, col: 3 }, { row: 2, col: 3 }]);
+    act(() => grid.internal()._commitBlankEdit("x"));
+    await grid.settle();
+    await grid.answer();
+    expect(grid.extras()).toEqual(["r1.right0=x"]);
+  });
+});
+
+describe("a wide paste that waits for its columns", () => {
+  it("gives way to a newer paste on the same cells", async () => {
+    const grid = mount();
+    grid.paste({ row: 0, col: 1 }, "old\twide");
+    await grid.settle();
+    grid.paste({ row: 0, col: 1 }, "new");
+    await grid.answer();
+    expect((grid.get().data[0] as Row)["b"]).toBe("new");
+  });
+
+  it("follows its row and its column", async () => {
+    const grid = mount();
+    grid.paste({ row: 1, col: 1 }, "1\t2");
+    await grid.settle();
+    grid.setData((prev) => [row("early"), ...prev]);
+    grid.setColumns((prev) => [col("theirs"), ...prev]);
+    await grid.answer();
+    expect([(grid.get().data[2] as Row)["b"], grid.extras()]).toEqual(["1", ["r1.right0=2"]]);
+  });
+
+  it("lands right after a text that still waits for its column", async () => {
+    const grid = mount();
+    grid.type({ row: 0, col: 2 }, "x");
+    grid.paste({ row: 0, col: 3 }, "p");
+    await grid.settle();
+    await grid.answer();
+    await grid.answer();
+    expect([grid.ids(), grid.extras()]).toEqual([["a", "b", "right0", "right1"], ["r0.right0=x", "r0.right1=p"]]);
+  });
+
+  it("asks once when the app adds columns that no paste can reach", async () => {
+    const grid = mount({ define: (id) => col(id, { selectable: false }) });
+    grid.paste({ row: 0, col: 1 }, "1\t2");
+    await grid.settle();
+    await grid.answer();
+    expect([(grid.get().data[0] as Row)["b"], grid.pending.length]).toEqual(["1", 0]);
+  });
+});

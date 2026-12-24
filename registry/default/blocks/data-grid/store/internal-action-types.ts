@@ -19,8 +19,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _activateCellAt(coord: ViewCoord): void;
   /** @internal Calls `columnActions.insert` for a column at the `side` of `anchorColumnId`, or after the last column when it is `null`. */
   _insertColumn(anchorColumnId: string | null, side: "left" | "right"): void;
-  /** @internal Asks the app for `count` columns after the last visible one; resolves with the ids that show, fewer when the app refuses. */
-  _growColumns(count: number): Promise<string[]>;
+  /** @internal Asks the app for columns after the last visible one; resolves with the ids that show, fewer when the app refuses. `countOf` runs once no other insert does. */
+  _growColumns(countOf: () => number): Promise<string[]>;
   /** @internal Closes the inline rename and calls `columnActions.rename` unless `title` is empty or unchanged after a trim. */
   _renameColumn(columnId: string, title: string): void;
   /** @internal Asks `onBeforeDeleteColumns`, then calls `columnActions.remove`. */

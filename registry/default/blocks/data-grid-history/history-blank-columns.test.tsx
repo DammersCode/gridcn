@@ -21,9 +21,10 @@ type Options = {
   remove?: "throws" | "none";
   /** The app gives a column that comes back a fresh id. */
   freshIds?: boolean;
+  validate?: () => string;
 };
 
-function mount({ extra = {}, insert, remove, freshIds = false }: Options = {}) {
+function mount({ extra = {}, insert, remove, freshIds = false, validate }: Options = {}) {
   const inserts: ColumnInsertAt<Row>[] = [];
   const changes: DataChange<Row>[] = [];
   let store!: StoreApi<DataGridStoreState>;
@@ -53,7 +54,7 @@ function mount({ extra = {}, insert, remove, freshIds = false }: Options = {}) {
           insert: async (at) => {
             inserts.push(at);
             await insert?.();
-            const added = at.column && !freshIds ? [at.column] : Array.from({ length: at.count }, () => col(`n${columnSeq++}`));
+            const added = at.column && !freshIds ? [at.column] : Array.from({ length: at.count }, (): Col => ({ ...col(`n${columnSeq++}`), ...(validate && { validate }) }));
             setColumns((prev) => prev.toSpliced(at.index, 0, ...added));
           },
           ...(remove === "none"
@@ -152,6 +153,45 @@ describe("a write past the last column is one undo step", () => {
     await grid.type(0, 2, "x");
     await grid.undo();
     expect(grid.sheet()).toEqual([["a0", "b0", ""], ["a1", "b1", ""]]);
+  });
+});
+
+describe("the step of a write past the last column", () => {
+  it("survives a row id that the server swaps", async () => {
+    const grid = mount();
+    await grid.type(2, 2, "x");
+    act(() => grid.get().actions.replaceRowId("new0", { ...(grid.get().data[2] as Row), id: "server0" }));
+    const written = grid.sheet();
+    await grid.undo();
+    expect(grid.sheet()).toEqual(start);
+    await grid.redo();
+    expect(grid.sheet()).toEqual(written);
+  });
+
+  it("does not take in a row that the user adds after a refused value", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const grid = mount({ validate: () => "no" });
+    await grid.type(0, 2, "x");
+    act(() => grid.get().actions.cancelEditing());
+    await grid.type(2, 0, "row");
+    await grid.undo();
+    expect(grid.sheet()).toEqual([["a0", "b0", ""], ["a1", "b1", ""]]);
+  });
+
+  it("waits for a slow redo before the next text asks for a column", async () => {
+    const waits: (() => void)[] = [];
+    let slow = false;
+    const grid = mount({ insert: () => (slow ? new Promise<void>((resolve) => waits.push(resolve)) : undefined) });
+    await grid.type(0, 2, "x");
+    await grid.undo();
+    slow = true;
+    act(() => grid.history().redo());
+    await grid.type(0, 3, "y");
+    while (waits.length > 0) {
+      await act(async () => waits.shift()?.());
+      await grid.settle();
+    }
+    expect(grid.sheet()[0]).toEqual(["a0", "b0", "x", "y"]);
   });
 });
 
