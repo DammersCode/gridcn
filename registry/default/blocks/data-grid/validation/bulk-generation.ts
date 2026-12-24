@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import type { DataGridReadState } from "../types";
 import { dataIndexAt } from "../store/view-rows";
 
@@ -98,6 +98,15 @@ export type BulkGeneration = {
   reresolve<T extends { viewRowIndex: number; rowId?: string | undefined }>(s: DataGridReadState, writes: readonly T[]): T[];
 };
 
+function createBulkGeneration(): BulkGeneration {
+  let generation = 0;
+  return {
+    begin: () => ++generation,
+    isCurrent: (token, s, snapshot) => generation === token && isBulkBatchCurrent(s, snapshot),
+    reresolve: reresolveBulkWrites,
+  };
+}
+
 /**
  * Per-surface generation counter for held async bulk batches — the same discipline
  * `interaction/use-async-validate.ts` uses for a single cell, at batch scope.
@@ -109,21 +118,7 @@ export type BulkGeneration = {
  * that resolves after the grid is gone is discarded instead of calling into a dead store.
  */
 export function useBulkGeneration(): BulkGeneration {
-  const generationRef = useRef(0);
-  const apiRef = useRef<BulkGeneration | null>(null);
-
-  useEffect(() => {
-    return () => {
-      generationRef.current += 1;
-    };
-  }, []);
-
-  if (!apiRef.current) {
-    apiRef.current = {
-      begin: () => ++generationRef.current,
-      isCurrent: (token, s, snapshot) => generationRef.current === token && isBulkBatchCurrent(s, snapshot),
-      reresolve: reresolveBulkWrites,
-    };
-  }
-  return apiRef.current;
+  const [guard] = useState(createBulkGeneration);
+  useEffect(() => () => void guard.begin(), [guard]);
+  return guard;
 }

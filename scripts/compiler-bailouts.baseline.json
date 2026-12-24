@@ -63,10 +63,5 @@
     "useRowReorder": [
       "Immutability: Cannot access variable before it is declared"
     ]
-  },
-  "registry/default/blocks/data-grid/validation/bulk-generation.ts": {
-    "useBulkGeneration": [
-      "Refs: Cannot access refs during render"
-    ]
   }
 }
