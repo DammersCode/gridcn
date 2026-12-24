@@ -13,6 +13,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Added `enablePasteNewColumns`: with `false`, a paste past the last column is cut also while blank columns show.
 - **Breaking:** `ColumnInsertAt` requires `count`, the number of columns to add. Code that builds the object by hand, such as a test, needs the field. An `insert` that ignores it still works: the grid calls it again for the missing columns. <!-- row: column-insert-count -->
 - Fixed a row that vanished while its save was pending: with `useDataGridServerRows({ mode: "scroll" })` and a `totalRowCount`, a reload dropped a new last row until the save settled. Two rows typed one after the other could reach the server with the same `index`, and so in reverse order.
+- Fixed the pinned rows of a grid with row markers: the number or checkbox of the row below no longer shows through.
 - Fixed Tab after typing into the spare row: the focus came back to the new row instead of leaving the grid.
 - Fixed an open edit on the spare row that closed, and lost its text, when a push, `insertRows`, or `deleteRows` changed the rows.
 - Fixed the spare row of `useDataGridServerRows` in page mode: it showed before the first answer, and under the rows of the page before while the last page loaded. A row typed there landed at the wrong place.

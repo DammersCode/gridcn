@@ -99,12 +99,15 @@ The server must store the new column before `insert` settles. If you use the [qu
 4. Do not mark a sheet column as `required`. An empty row does not pass that check.
 5. Give new rows an id that sorts by creation time, so a reload keeps their order.
 
+<ComponentPreview name="data-grid-sheet-server-demo" />
+
 ## Limits [#limits]
 
 - A selection ends at the last real cell. A fill to the right ends at the last column.
 - A read-only, grouped, tree, or pivot grid shows no blank cells.
 - A grid with a column pinned to the end shows no blank columns.
 - `renderHeaderEnd` draws no track while blank columns show.
+- The edges of the grid do not fade while blank cells go on past them. A color in `--grid-scroll-shadow` still shows.
 
 ## Props [#props]
 

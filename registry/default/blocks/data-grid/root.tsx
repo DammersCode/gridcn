@@ -39,6 +39,7 @@ import { useContentHeight } from "./virtualization/use-content-height";
 import { resolveHeaderHeight, resolveRowHeight } from "./rows/density";
 import { useScrolledEdges } from "./virtualization/use-scrolled-edges";
 import { tuckUnderBand, usePinShadowEdges } from "./virtualization/use-pin-shadow-edges";
+import { COLUMN_BORDER } from "./columns/column-border";
 import { GRID_LAYER } from "./layers";
 import { useLoadAnnouncement } from "./use-load-announcement";
 import { DataGridLoadingSkeleton, DataGridLoadingBar, DataGridLoadingProgress } from "./rows/loading-skeleton";
@@ -57,6 +58,7 @@ import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 import { hasActiveFilters } from "./sort-filter/filter-tree";
 import { useSpareRowMode } from "./rows/spare-row";
+import { BlankColumnLines } from "./rows/blank-columns";
 import { BLANK_COLUMN_WIDTH, blankColumnCount } from "./store/blank-columns";
 import { layoutGeometryOf, spareRowCount as countSpareRows } from "./store/spare-row-view";
 
@@ -67,7 +69,9 @@ const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
 const OPEN_EDGE_COLOR = "var(--grid-scroll-shadow, var(--grid-scroll-fade-color, var(--color-background)))";
 const SHADOW_SIZE = "var(--grid-shadow-size, 8px)";
 const SCROLL_FADE_SIZE = "var(--grid-scroll-fade-size, min(12%, 2.5rem))";
-const edgeColor = (pinned: boolean) => (pinned ? PIN_SHADOW : OPEN_EDGE_COLOR);
+// Blank cells go on past the edge, and a fade would break their lines; a shadow color of the app stays.
+const SHEET_EDGE_COLOR = "var(--grid-scroll-shadow, transparent)";
+const edgeColor = (pinned: boolean, blank: boolean) => (pinned ? PIN_SHADOW : blank ? SHEET_EDGE_COLOR : OPEN_EDGE_COLOR);
 const edgeSize = (pinned: boolean) => (pinned ? SHADOW_SIZE : SCROLL_FADE_SIZE);
 const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties; // CSS custom properties are not in CSSProperties
 
@@ -149,6 +153,30 @@ function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean
 
 type BandSegment = ResolvedPlugins["bands"]["top"][number];
 type BandRenderInput = Parameters<BandSegment["render"]>[0];
+
+type BandBackdropProps = { position: BandRenderInput["position"]; rowCount: number; markerWidth: number; blankColumns: number } & Pick<BandRenderInput, "layout" | "rowHeight" | "headerHeight">;
+
+/** The parts of a pinned band without cells, over the row markers and the blank columns: opaque, so the rows below do not show through. */
+function BandBackdrop({ position, rowCount, markerWidth, blankColumns, layout, rowHeight, headerHeight }: BandBackdropProps): ReactNode {
+  if (rowCount === 0) return null;
+  const place: CSSProperties = { position: "absolute", height: rowCount * rowHeight, zIndex: GRID_LAYER.pinnedRowBand, ...(position === "top" ? { insetBlockStart: headerHeight } : { insetBlockEnd: 0 }) };
+  const lines = Array.from({ length: rowCount }, (_, row) => <div key={row} className="border-b border-border" style={{ height: rowHeight }} />);
+  return (
+    <>
+      {blankColumns > 0 && (
+        <div aria-hidden="true" data-grid-band-backdrop="columns" className="bg-background" style={{ ...place, insetInlineStart: layout.totalWidth, width: blankColumns * BLANK_COLUMN_WIDTH, transform: "translate3d(calc(var(--grid-dir, -1) * var(--grid-scroll-left, 0px)), 0, 0)" }}>
+          {lines}
+          <BlankColumnLines count={blankColumns} />
+        </div>
+      )}
+      {markerWidth > 0 && (
+        <div aria-hidden="true" data-grid-band-backdrop="markers" className={cn("bg-background", COLUMN_BORDER)} style={{ ...place, insetInlineStart: 0, width: markerWidth }}>
+          {lines}
+        </div>
+      )}
+    </>
+  );
+}
 
 function RowBandSegments({ position, segments, ariaRowIndexBase, shared }: { position: BandRenderInput["position"]; segments: readonly { segment: BandSegment; offset: number }[]; ariaRowIndexBase: number; shared: Pick<BandRenderInput, "renderedColumns" | "layout" | "rowHeight" | "template" | "headerHeight"> }): ReactNode {
   return segments.map(({ segment, offset }) => (
@@ -251,6 +279,8 @@ type ScrollEdgeProps = {
   topInset: ReturnType<typeof tuckUnderBand>;
   bottomInset: ReturnType<typeof tuckUnderBand>;
   pinned: { start: boolean; end: boolean; top: boolean; bottom: boolean };
+  /** The axes with blank cells. */
+  blank: { columns: boolean; rows: boolean };
 };
 
 // A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
@@ -260,7 +290,7 @@ const EDGE = "pointer-events-none absolute opacity-0 transition-opacity from-(--
 const OPEN_EDGE = "forced-colors:hidden";
 
 /** One layer per edge while it has scrolled content: a shadow at a pinned band, a fade or the `--grid-scroll-shadow` color on an open edge. */
-function ScrollEdgeLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned }: ScrollEdgeProps): ReactNode {
+function ScrollEdgeLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned, blank }: ScrollEdgeProps): ReactNode {
   const startX = `var(--grid-pin-shadow-start-x, ${pinnedLeftWidth}px)`;
   const endX = `var(--grid-pin-shadow-end-x, ${pinnedRightWidth}px)`;
   return (
@@ -270,28 +300,28 @@ function ScrollEdgeLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomI
         data-pinned={pinned.start ? "" : undefined}
         aria-hidden="true"
         className={cn(EDGE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100", !pinned.start && OPEN_EDGE)}
-        style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: edgeSize(pinned.start), ...shadowVar(edgeColor(pinned.start)), zIndex: GRID_LAYER.pinShadow }}
+        style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: edgeSize(pinned.start), ...shadowVar(edgeColor(pinned.start, blank.columns)), zIndex: GRID_LAYER.pinShadow }}
       />
       <div
         data-grid-pin-shadow="end"
         data-pinned={pinned.end ? "" : undefined}
         aria-hidden="true"
         className={cn(EDGE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100", !pinned.end && OPEN_EDGE)}
-        style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: edgeSize(pinned.end), ...shadowVar(edgeColor(pinned.end)), zIndex: GRID_LAYER.pinShadow }}
+        style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: edgeSize(pinned.end), ...shadowVar(edgeColor(pinned.end, blank.columns)), zIndex: GRID_LAYER.pinShadow }}
       />
       <div
         data-grid-pin-shadow="top"
         data-pinned={pinned.top ? "" : undefined}
         aria-hidden="true"
         className={cn(EDGE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100", !pinned.top && OPEN_EDGE)}
-        style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: edgeSize(pinned.top), ...shadowVar(edgeColor(pinned.top)), zIndex: GRID_LAYER.pinShadow }}
+        style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: edgeSize(pinned.top), ...shadowVar(edgeColor(pinned.top, blank.rows)), zIndex: GRID_LAYER.pinShadow }}
       />
       <div
         data-grid-pin-shadow="bottom"
         data-pinned={pinned.bottom ? "" : undefined}
         aria-hidden="true"
         className={cn(EDGE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100", !pinned.bottom && OPEN_EDGE)}
-        style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: edgeSize(pinned.bottom), ...shadowVar(edgeColor(pinned.bottom)), zIndex: GRID_LAYER.pinShadow }}
+        style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: edgeSize(pinned.bottom), ...shadowVar(edgeColor(pinned.bottom, blank.rows)), zIndex: GRID_LAYER.pinShadow }}
       />
     </>
   );
@@ -592,7 +622,7 @@ type RootViewportProps<TData> = { props: DataGridRootProps<TData>; shape: RootSh
 /** The sticky viewport's layers: the children, the plugin mounts, the row bands, the status layers, and the scroll edges. */
 function RootViewport<TData>({ props, shape, interaction: { interactionLayout, hasPinnedLeft, hasPinnedRight, storeApi, layout }, extent }: RootViewportProps<TData>): ReactNode {
   const { children, loading = false, error, onRetry, emptyState, errorState, loadingState } = props;
-  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, errorRowCount, statusTop, setErrorBarHeight, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns, spareRowCount } = shape;
+  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, errorRowCount, statusTop, setErrorBarHeight, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns, spareRowCount, blankColumns } = shape;
   const bandShared = { renderedColumns: extent.renderedColumns, layout, rowHeight, template: layout.template, headerHeight };
   return (
     <div ref={viewportRef} style={extent.viewportStyle}>
@@ -600,7 +630,9 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
       {mounts.map(({ name, Mount }) => (
         <Mount key={name} />
       ))}
+      <BandBackdrop position="top" rowCount={topBandRowCount} markerWidth={bandShared.layout.markerWidth} blankColumns={blankColumns} {...bandShared} />
       <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
+      <BandBackdrop position="bottom" rowCount={bottomBandRowCount} markerWidth={bandShared.layout.markerWidth} blankColumns={blankColumns} {...bandShared} />
       <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + errorRowCount + rowGeometry.ariaIndexOf(rowCount) + spareRowCount} shared={bandShared} />
       <RootStatusLayers
         rowCount={rowCount}
@@ -630,6 +662,7 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         topInset={tuckUnderBand(effectiveHeaderHeight)}
         bottomInset={tuckUnderBand(pinnedBottomHeight)}
         pinned={{ start: hasPinnedLeft, end: hasPinnedRight, top: topBandRowCount > 0, bottom: bottomBandRowCount > 0 || shape.spareMode === "sticky" }}
+        blank={{ columns: blankColumns > 0, rows: shape.layoutGeometry.count > rowCount }}
       />
     </div>
   );

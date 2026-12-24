@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
@@ -285,5 +286,102 @@ describe("the blank rows of a server source", () => {
     await grid.toEnd();
     await waitFor(() => expect(grid.state().viewIndex.length).toBe(TOTAL % SIZE));
     expect(lastCursorRow(grid.state())).toBe(SIZE - 1);
+  });
+});
+
+describe("the blank columns of a server source", () => {
+  type Wide = { id: string } & Record<string, string>;
+  type Mode = "counted" | "cursor" | "pages";
+  const wide = (id: string) => ({ id, header: id, accessorKey: id });
+
+  /** A server that stores its columns, and only answers and saves those it knows. */
+  function setup(mode: Mode, refuse = false) {
+    const table = Array.from({ length: TOTAL }, (_, i): Wide => ({ id: `r${i}`, name: `Person ${i}` }));
+    const known = ["name"];
+    const seen: { columns: string[]; ops: string[] }[] = [];
+    const only = (row: Wide): Wide => Object.assign({ id: row.id }, ...known.flatMap((id) => (row[id] === undefined ? [] : [{ [id]: row[id] }])));
+    const onSave = async (change: DataChange<Wide>) => {
+      seen.push({ columns: [...known], ops: change.ops.map((op) => op.type) });
+      if (refuse) throw new Error("refused");
+      for (const op of change.ops) {
+        if (op.type === "insert") table.push(only(op.row));
+        const at = table.findIndex((row) => row.id === op.rowId);
+        if (op.type === "update" && at !== -1) table[at] = only(op.row);
+      }
+    };
+    const page = (start: number, end: number) => table.slice(start, end).map((row) => ({ ...row }));
+    let store!: StoreApi<DataGridStoreState>;
+    let made = 0;
+    function Probe() {
+      useStoreProbe((s) => (store = s));
+      return null;
+    }
+    function useSheet() {
+      const [ids, setIds] = useState<string[]>([...known]);
+      return {
+        columns: ids.map(wide),
+        onSave,
+        spareRow: "grow" as const,
+        spareColumn: "grow" as const,
+        createRow: (): Wide => ({ id: `new${made++}` }),
+        columnActions: {
+          insert: async ({ index, count }: { index: number; count: number }) => {
+            await Promise.resolve();
+            known.splice(index, 0, ...Array.from({ length: count }, (_, i) => `c${known.length + i}`));
+            setIds([...known]);
+          },
+        },
+      };
+    }
+    function Scroll() {
+      const sheet = useSheet();
+      const server = useDataGridServerRows<Wide, number>({ mode: "scroll", loadDelayMs: 0, getRowId: (r) => r.id, blockSize: 100, fetchRows: async ({ start, end }) => (mode === "cursor" ? { rows: page(start, end), hasMore: end < table.length } : { rows: page(start, end), totalRowCount: table.length }) });
+      return <DataGridProvider {...server.providerProps} {...sheet}><DataGridRoot><Probe /></DataGridRoot></DataGridProvider>;
+    }
+    function Pages() {
+      const sheet = useSheet();
+      const server = useDataGridServerRows<Wide>({ getRowId: (r) => r.id, fetchRows: async ({ start, end }) => ({ rows: page(start, end), totalRowCount: table.length }), defaultPageSize: 50, pageSizeOptions: [50] });
+      return <DataGridProvider {...server.providerProps} {...sheet}><DataGridRoot><Probe /></DataGridRoot></DataGridProvider>;
+    }
+    render(mode === "pages" ? <Pages /> : <Scroll />);
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
+    return {
+      table,
+      seen,
+      settle,
+      state: () => store.getState(),
+      type: async (row: number, column: number, text: string) => {
+        act(() => store.getState().actions.startEditingAt({ row, col: column }, text));
+        act(() => getInternalActions(store)._commitBlankEdit(text));
+        await settle();
+        await settle();
+      },
+    };
+  }
+
+  it.each(["counted", "cursor", "pages"] as const)("a text beside a row of a %s source is saved after its column, and the reload keeps it", async (mode) => {
+    const grid = setup(mode);
+    await waitFor(() => expect(grid.state().viewIndex.length).toBe(TOTAL));
+    await grid.type(3, 2, "x");
+    expect(grid.seen).toEqual([{ columns: ["name", "c1", "c2"], ops: ["update"] }]);
+    expect([grid.table[3]?.["c2"], (grid.state().data[3] as Wide)["c2"]]).toEqual(["x", "x"]);
+  });
+
+  it.each(["counted", "cursor", "pages"] as const)("a text in a blank row and column of a %s source is one save", async (mode) => {
+    const grid = setup(mode);
+    await waitFor(() => expect(grid.state().viewIndex.length).toBe(TOTAL));
+    await waitFor(() => expect(spareRowShown(grid.state())).toBe(true));
+    await grid.type(TOTAL + 1, 1, "x");
+    expect(grid.seen).toEqual([{ columns: ["name", "c1"], ops: ["insert", "insert"] }]);
+    expect(grid.table.slice(TOTAL).map((row) => row["c1"])).toEqual([undefined, "x"]);
+    expect((grid.state().data.find((row) => (row as Wide).id === "new1") as Wide)["c1"]).toBe("x");
+  });
+
+  it("a refused save takes the text back and keeps the column", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const grid = setup("counted", true);
+    await waitFor(() => expect(grid.state().viewIndex.length).toBe(TOTAL));
+    await grid.type(3, 1, "x");
+    expect([(grid.state().data[3] as Wide)["c1"], grid.state().columns.map((column) => column.id)]).toEqual([undefined, ["name", "c1"]]);
   });
 });

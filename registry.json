@@ -4001,6 +4001,27 @@
       ]
     },
     {
+      "name": "data-grid-sheet-server-demo",
+      "type": "registry:example",
+      "title": "Data Grid Sheet Server Demo",
+      "description": "A growing sheet on a simulated server: a write past the last column stores the columns first, then saves the text and its new rows as one change.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-server"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-sheet-server-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-sheet-server-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-spreadsheet-demo",
       "type": "registry:example",
       "title": "Data Grid Spreadsheet Demo",

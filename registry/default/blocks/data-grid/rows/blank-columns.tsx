@@ -170,7 +170,8 @@ export function DataGridBlankColumns({ start, end, geometry, top, ariaRowIndexOf
   );
 }
 
-function BlankColumnLines({ count }: { count: number }): ReactNode {
+/** The end border of each blank column, over the height of the parent. */
+export function BlankColumnLines({ count }: { count: number }): ReactNode {
   return Array.from({ length: count }, (_, i) => (
     <div key={i} aria-hidden="true" className={cn("pointer-events-none absolute inset-y-0", COLUMN_BORDER)} style={{ insetInlineStart: i * BLANK_COLUMN_WIDTH, width: BLANK_COLUMN_WIDTH }} />
   ));
