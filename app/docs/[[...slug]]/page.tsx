@@ -18,6 +18,9 @@ import { footerItems } from '@/lib/slim-page-tree';
 // an unknown slug is a static 404, never an on-demand render that writes to the ISR cache
 export const dynamicParams = false;
 
+// fumadocs sets this on the contents list, which arrives after the article: a long page first painted too wide, then jumped
+const reserveContentsColumn = 'xl:layout:[--fd-toc-width:268px]';
+
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
   const page = source.getPage(params.slug);
@@ -30,7 +33,12 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 
   return (
     // the layout's tree has no page descriptions, so the footer gets its neighbours from the full tree
-    <DocsPage toc={page.data.toc} full={page.data.full} footer={{ items: footerItems(tree, page.url) }}>
+    <DocsPage
+      className={page.data.full ? undefined : reserveContentsColumn}
+      toc={page.data.toc}
+      full={page.data.full}
+      footer={{ items: footerItems(tree, page.url) }}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       {position && <p className="text-sm text-muted-foreground">Step {position.step} of {position.total}</p>}
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
