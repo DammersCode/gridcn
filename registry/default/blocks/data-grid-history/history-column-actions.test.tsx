@@ -137,7 +137,7 @@ describe("column actions in useDataGridHistory", () => {
     expect(t.ids()).toEqual(["a", "c"]);
     expect(t.ref.rows.map((r) => r.b)).toEqual([undefined, undefined]);
     await t.step(() => t.ref.history!.undo());
-    expect(t.calls.insert).toEqual([[{ index: 1, side: "left", anchorColumnId: "c", column: expect.objectContaining({ id: "b" }) }]]);
+    expect(t.calls.insert).toEqual([[{ index: 1, side: "left", anchorColumnId: "c", count: 1, column: expect.objectContaining({ id: "b" }) }]]);
     expect(t.ids()).toEqual(["a", "b", "c"]);
     await waitFor(() => expect(t.ref.rows.map((r) => r.b)).toEqual(["b1", "b2"]));
     await t.step(() => t.ref.history!.redo());

@@ -13,7 +13,7 @@ import type { ColumnActionRecord } from "./sync-props-types";
 import type { DataOp } from "../types";
 import { findLastIndex } from "../lib/typed";
 
-type ColumnActionInternals = Pick<DataGridInternalActions, "_insertColumn" | "_renameColumn" | "_removeColumns" | "_setRenamingColumn" | "_replayColumnAction">;
+type ColumnActionInternals = Pick<DataGridInternalActions, "_insertColumn" | "_growColumns" | "_renameColumn" | "_removeColumns" | "_setRenamingColumn" | "_replayColumnAction">;
 type RemovedColumns = Extract<ColumnActionRecord, { kind: "remove" }>["columns"];
 
 /** The title a rename starts from and compares with: the header text, else the column id. */
@@ -95,6 +95,83 @@ function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (colu
   });
 }
 
+// The insert that runs, per grid: the menu refuses a second one, and a write past the last column waits for it.
+const runningInserts = new WeakMap<object, Promise<void>>();
+
+function startInsert(kit: StoreKit): () => void {
+  let release = (): void => {};
+  runningInserts.set(kit.api, new Promise((resolve) => (release = resolve)));
+  return () => {
+    runningInserts.delete(kit.api);
+    release();
+  };
+}
+
+/** The ids of `columns` that `before` lacks, once `count` of them show. Fewer answer after a pause, for an `insert` that ignores `count`; none answer after `COLUMN_SHOW_MS`. */
+function shownAfterInsert(kit: StoreKit, before: ReadonlySet<string>, { count, known }: { count: number; known: number }): Promise<string[]> {
+  const shown = (): string[] => kit.get().columns.flatMap((c) => (before.has(c.id) ? [] : [c.id]));
+  return new Promise((resolve) => {
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    const done = (): void => {
+      off();
+      clearTimeout(limit);
+      clearTimeout(pause);
+      resolve(shown());
+    };
+    const check = (): void => {
+      const { length } = shown();
+      if (length >= count) return done();
+      clearTimeout(pause);
+      if (length > known) pause = setTimeout(done, COLUMN_BATCH_MS);
+    };
+    // the columns sync runs during a render
+    const off = kit.api.subscribe((next, prev) => next.columns !== prev.columns && queueMicrotask(check));
+    const limit = setTimeout(done, COLUMN_SHOW_MS);
+    check();
+  });
+}
+
+/**
+ * Asks the app for `count` columns right of the last visible one and resolves with the ids that show, in column order: fewer than
+ * `count` when `insert` fails, is refused, or adds none. Waits for an insert that runs.
+ */
+async function insertColumns(kit: StoreKit, count: number): Promise<string[]> {
+  const { get } = kit;
+  while (runningInserts.has(kit.api)) await runningInserts.get(kit.api);
+  const release = startInsert(kit);
+  const before = new Set(get().columns.map((c) => c.id));
+  let added: string[] = [];
+  while (added.length < count) {
+    const s = get();
+    const insert = s.columnActions?.insert;
+    if (!insert || refused(s)) break;
+    const anchorColumnId = added.at(-1) ?? s.visibleColumns.at(-1)?.id ?? null;
+    const at = { index: s.columns.findIndex((c) => c.id === anchorColumnId) + 1 || s.columns.length, side: "right" as const, anchorColumnId, count: count - added.length };
+    const answer = await runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx));
+    if (!answer) {
+      // the app can still show the column after the grid stopped waiting, so an undo must reach it
+      const known = new Set([...before, ...added]);
+      whenColumnAdded(kit, known, (columnId) => columnId !== null && emitColumnAction(kit, insertRecord(kit, columnId, anchorColumnId)));
+      break;
+    }
+    const shown = await shownAfterInsert(kit, before, { count, known: added.length });
+    if (shown.length === added.length) {
+      emitGridError(kit.api, { code: "column-action-failed", message: get().labels.columnActions.failed, error: new Error("columnActions.insert added no column"), columnId: anchorColumnId ?? undefined });
+      break;
+    }
+    for (const columnId of shown) if (!added.includes(columnId)) emitColumnAction(kit, { ...insertRecord(kit, columnId, anchorColumnId), grown: true });
+    added = shown;
+  }
+  release();
+  return added.slice(0, count);
+}
+
+function insertRecord(kit: StoreKit, columnId: string, anchorColumnId: string | null): Extract<ColumnActionRecord, { kind: "insert" }> {
+  const definitions = definitionsOf(kit);
+  const index = definitions.findIndex((c) => c.id === columnId);
+  return { kind: "insert", columnId, at: { index, side: "right", anchorColumnId, count: 1, column: definitions[index] } };
+}
+
 /** The column definitions as the app passed them. */
 const definitionsOf = (kit: StoreKit): readonly AnyColumnDef[] => (kit.memory.lastPropsColumns.length > 0 ? kit.memory.lastPropsColumns : kit.get().columns);
 
@@ -136,6 +213,9 @@ function restoreColumnValues(kit: StoreKit, entry: RemovedColumns[number], colum
 /** How long `startColumnRename` waits for its column, and how long an undo of a multi-column remove waits for each column but the last to show before it stops. */
 const COLUMN_SHOW_MS = 5000;
 
+/** The pause after which an insert that showed some of its columns counts as finished. */
+const COLUMN_BATCH_MS = 50;
+
 /** How a replay ended: `"unavailable"` when the grid has no callback for it, so it can never run. */
 export type ColumnReplayResult = "applied" | "failed" | "unavailable";
 
@@ -173,7 +253,7 @@ async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, dir
           restore(entry, entry.column.id);
           continue;
         }
-        const at = { index: entry.index, side: "left" as const, anchorColumnId: columns[entry.index]?.id ?? null, column: entry.column };
+        const at = { index: entry.index, side: "left" as const, anchorColumnId: columns[entry.index]?.id ?? null, count: 1, column: entry.column };
         const result = await gate(entry.column.id, (ctx) => (columnActions?.insert ?? insert)(at, ctx));
         if (result !== "applied") return result;
         const shown = new Promise<boolean>((resolve) => {
@@ -267,22 +347,22 @@ export function createColumnRenameAction(kit: StoreKit): Pick<DataGridActions, "
 /** The column actions behind the header menu, the header end track, and the inline rename. */
 export function createColumnActionInternals(kit: StoreKit): ColumnActionInternals {
   const { get, set } = kit;
-  let inserting = false;
   return {
     _insertColumn(anchorColumnId, side) {
       const s = get();
       const insert = s.columnActions?.insert;
-      if (!insert || inserting || refused(s)) return;
+      if (!insert || runningInserts.has(kit.api) || refused(s)) return;
       const anchor = anchorColumnId === null ? -1 : s.columns.findIndex((c) => c.id === anchorColumnId);
       const index = anchor < 0 ? s.columns.length : side === "left" ? anchor : anchor + 1;
-      const at = { index, side, anchorColumnId };
+      const at = { index, side, anchorColumnId, count: 1 };
       const before = new Set(s.columns.map((c) => c.id));
-      inserting = true;
+      const release = startInsert(kit);
       whenSettled(runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx)), (answer) => {
-        inserting = false;
+        release();
         if (answer) whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, { kind: "insert", columnId, at: { ...at, column: definitionsOf(kit).find((c) => c.id === columnId) } }));
       });
     },
+    _growColumns: (count) => insertColumns(kit, count),
     _renameColumn(columnId, title) {
       const s = get();
       if (s.renamingColumnId !== null) set({ renamingColumnId: null });

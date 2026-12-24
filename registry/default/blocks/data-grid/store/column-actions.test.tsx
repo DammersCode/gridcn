@@ -73,17 +73,17 @@ describe("columnActions.insert", () => {
   it("calls insert once with the position next to the anchor", () => {
     const { calls, ids, internal } = mount();
     act(() => internal()._insertColumn("b", "right"));
-    expect(calls.insert).toEqual([[{ index: 2, side: "right", anchorColumnId: "b" }]]);
+    expect(calls.insert).toEqual([[{ index: 2, side: "right", anchorColumnId: "b", count: 1 }]]);
     expect(ids()).toEqual(["a", "b", "n0", "c"]);
     act(() => internal()._insertColumn("a", "left"));
-    expect(calls.insert[1]).toEqual([{ index: 0, side: "left", anchorColumnId: "a" }]);
+    expect(calls.insert[1]).toEqual([{ index: 0, side: "left", anchorColumnId: "a", count: 1 }]);
     expect(ids()).toEqual(["n1", "a", "b", "n0", "c"]);
   });
 
   it("adds a column at the end without an anchor", () => {
     const { calls, ids, internal } = mount();
     act(() => internal()._insertColumn(null, "right"));
-    expect(calls.insert).toEqual([[{ index: 3, side: "right", anchorColumnId: null }]]);
+    expect(calls.insert).toEqual([[{ index: 3, side: "right", anchorColumnId: null, count: 1 }]]);
     expect(ids()).toEqual(["a", "b", "c", "n0"]);
   });
 

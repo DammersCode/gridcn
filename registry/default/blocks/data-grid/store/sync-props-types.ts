@@ -523,18 +523,18 @@ export type DataGridSyncProps<TData = unknown> = {
 } & DataGridFeatureProps<TData> & DataGridKeyProps<TData>;
 
 /** Where `columnActions.insert` adds a column. `index` is the position in `columns` the new column takes. `column` is set when undo restores a removed column or redo repeats an insert: insert that definition, with its id. */
-export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; column?: ColumnDefOf<TData> | undefined };
+export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; /** How many columns to add at `index`; more than 1 when a write reaches past the last column. Never above 1 with `column`. */ count: number; column?: ColumnDefOf<TData> | undefined };
 
 /** One column change that a `columnActions` callback applied: what a plugin's `onColumnAction` receives and `useDataGridHistory` undoes. `values` holds the cells of the loaded rows. */
 export type ColumnActionRecord<TData = unknown> =
-  | { kind: "insert"; columnId: string; at: ColumnInsertAt<TData> }
+  | { kind: "insert"; columnId: string; at: ColumnInsertAt<TData>; /** Set when a write past the last column asked for it: the change that fills it follows. */ grown?: true | undefined }
   | { kind: "rename"; columnId: string; title: string; prev: string }
   | { kind: "remove"; columns: { column: ColumnDefOf<TData>; index: number; values: { rowId: string; value: unknown }[] }[] }
   | { kind: "move"; columnId: string; from: number; to: number };
 
 /** The column gestures of `columnActions`. A promise holds the gesture until it settles; a throw or a rejection reaches `onError` with code `"column-action-failed"`. `ctx.signal` aborts when the grid stops waiting. */
 export type DataGridColumnActions<TData = unknown> = {
-  /** Adds a column at `at.index`; the new column is the first id the next `columns` adds. A second insert is refused while an async one runs. */
+  /** Adds `at.count` columns at `at.index`, in one state update, before it returns or its promise settles. When fewer show, the grid calls it again for the rest. A second insert from the menu or the header is refused while an async one runs; a write past the last column waits for it. */
   insert?: ((at: ColumnInsertAt<TData>, ctx: GateContext) => void | Promise<void>) | undefined;
   /** Sets the header title of `columnId`; never called with an empty or unchanged title. */
   rename?: ((columnId: string, title: string, ctx: GateContext) => void | Promise<void>) | undefined;
