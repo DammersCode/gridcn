@@ -106,6 +106,19 @@ describe("server layoutView perf", () => {
     expect(reads).toBe(0);
   });
 
+  it("lands a block next to 10,000 loaded groups without indexing them", () => {
+    const store = createGroupStore<string>(["region"], BLOCK);
+    const top = listFor(store, [], null);
+    const groups = Array.from({ length: 10_000 }, (_, i) => group(`g${i}`));
+    for (let block = 0; block * BLOCK < groups.length; block++) landGroups(store, top, block, groups.slice(block * BLOCK, (block + 1) * BLOCK), groups.length, 1);
+    const writes = vi.spyOn(Map.prototype, "set");
+    const landed = landGroups(store, top, 0, groups.slice(0, BLOCK), groups.length, 2);
+    const count = writes.mock.calls.length;
+    writes.mockRestore();
+    expect(landed).toBe("ok");
+    expect(count).toBeLessThan(2 * BLOCK);
+  });
+
   it("does not report a view that fits the cap", () => {
     const store = openStore(0);
     const onCapped = vi.fn();

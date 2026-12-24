@@ -92,12 +92,14 @@ export function landGroups<TData>(store: GroupStore<TData>, list: GroupList<TDat
   if (list.kind !== "groups") return "failed";
   const size = store.blockSize;
   const start = block * size;
+  let landed: Set<string> | undefined;
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
+    landed ??= new Set(groups.map((group) => groupKeyText(group.key)));
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
       const entry = list.entries[offset];
-      if (entry) elsewhere.set(groupKeyText(entry.key), offset);
+      if (entry && landed.has(groupKeyText(entry.key))) elsewhere.set(groupKeyText(entry.key), offset);
     }
   }
   const shifted = groups.some((group, index) => {
