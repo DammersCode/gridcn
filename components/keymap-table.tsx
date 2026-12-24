@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { groupDefaultKeymap } from "@/lib/default-keymap-groups";
-import { BindingChips } from "@/registry/default/blocks/data-grid-keybindings/binding-label";
+import { BindingChips } from "@/components/binding-chips";
 
 /**
  * Full keyboard-shortcut reference, generated from `DEFAULT_KEYMAP` (registry/default/blocks/data-grid/keyboard/default-keymap.ts)
