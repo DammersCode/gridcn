@@ -22,7 +22,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Made the quick search and Find faster for words that no number can contain, for example 49 ms down to 27 ms per keystroke at 100,000 rows. The matches do not change.
 - Made the `dateTime` column faster at 100,000 rows: a sort fell from about 2.4 s to 0.35 s, and the header filter list in a named time zone from about 0.9 s to 0.15 s.
 - Made the status bar stats faster for two or more ranges (61 ms down to 4 ms for 200,000 cells) and for a selection move beside checked tree rows.
-- Made a keystroke in the search box of the header filter faster on a column with many values: 85 ms down to 1.5 ms at 100,000 values.
+- Made a keystroke in the search box of the header filter faster in a project without the React Compiler: 71 ms down to 37 ms in Chromium at 100,000 values.
 - Made a replace in the selection read only the selected rows, and made the presence overlay render only the highlight that moved.
 - Made `useDataGridServerRows` faster with many loaded rows or groups: a repeated layout of 10,000 groups, the arrival of a block in a long group or tree list, and row inserts and deletes in scroll mode. `data-grid-server-query` writes the rows of an answer 2 to 3 times faster.
 
