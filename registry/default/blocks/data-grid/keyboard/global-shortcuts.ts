@@ -42,13 +42,6 @@ export type GlobalShortcutsConfig = {
 // undo and redo are the history add-on's action names; without that add-on they stay inert strings.
 const DEFAULT_GLOBAL_ACTIONS: readonly string[] = ["undo", "redo"];
 
-/** A stable content key of a config: every defined flag with its value, so `undo={false}` and `undo={true}` differ. */
-export function globalShortcutsConfigKey(config?: GlobalShortcutsConfig): string {
-  if (!config) return "";
-  const flags: Record<string, boolean | undefined> = config;
-  return Object.keys(flags).filter((name) => flags[name] !== undefined).sort().map((name) => `${name}=${flags[name]}`).join("|");
-}
-
 /** The enabled actions of a config: the default set minus every `false` flag, plus every `true` flag. */
 export function enabledGlobalActions(config?: GlobalShortcutsConfig): readonly GlobalShortcutAction[] {
   const flags: Partial<Record<string, boolean>> = config ?? {};

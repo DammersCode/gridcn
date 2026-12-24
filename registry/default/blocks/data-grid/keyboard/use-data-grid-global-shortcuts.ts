@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { GlobalShortcutsConfig } from "./global-shortcuts";
-import { bareGlobalBindings, enabledGlobalActions, globalShortcutsConfigKey, isMacPlatform, resolveGlobalShortcut } from "./global-shortcuts";
+import { bareGlobalBindings, enabledGlobalActions, isMacPlatform, resolveGlobalShortcut } from "./global-shortcuts";
 import { GRID_ROLE_SELECTOR } from "../data-attributes";
 import { isPrintableKey } from "./is-printable-key";
 import { useDataGridContainer } from "../interaction/use-data-grid-container";
@@ -17,6 +17,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 /** Multi-grid focus owner: the id of the last opted-in grid whose container received `focusin`. */
 let lastFocusedGrid: number | null = null;
 let nextGridId = 0;
+const takeGridId = () => ++nextGridId;
 const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
 /**
@@ -29,23 +30,17 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
   const storeApi = useDataGridRawStore();
   const keymap = useDataGridKeymap();
 
-  // content-based dep (not the `config` object) so an inline config doesn't recompute per render;
-  // sorted keys since the flag set is open (add-ons augment it) so no fixed list of deps works
-  const configKey = globalShortcutsConfigKey(config);
-  const enabled = useMemo(
-    () => enabledGlobalActions(config),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- deliberate content-based dep (configKey)
-    [configKey],
-  );
+  const enabled = enabledGlobalActions(config);
 
   // the window handler reads fresh values per event without re-attaching on every config change
   const latestRef = useRef({ keymap, enabled });
-  latestRef.current = { keymap, enabled };
+  useLayoutEffect(() => {
+    latestRef.current = { keymap, enabled };
+  });
 
   // one id per mount: a fresh id on every effect run would drop the grid's focus ownership
   // (lastFocusedGrid would no longer match) whenever the effect re-runs
-  const gridIdRef = useRef(0);
-  if (gridIdRef.current === 0) gridIdRef.current = ++nextGridId;
+  const [gridId] = useState(takeGridId);
 
   const bareBindings = bareGlobalBindings(keymap, enabled).join(", ");
   const warnedRef = useRef(false);
@@ -60,7 +55,6 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const gridId = gridIdRef.current;
 
     // a nested grid owns its own focus; content in a detail row still counts for this grid
     function onFocusIn(event: FocusEvent) {
@@ -103,7 +97,7 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
       window.removeEventListener("keydown", onKeyDown, true);
       if (lastFocusedGrid === gridId) lastFocusedGrid = null;
     };
-  }, [containerRef, storeApi]);
+  }, [containerRef, storeApi, gridId]);
 }
 
 /** Props for {@link DataGridGlobalShortcuts}: the {@link GlobalShortcutsConfig} flags. `undo` and `redo` default to `true`, every other flag to `false`. */

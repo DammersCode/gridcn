@@ -54,11 +54,6 @@
       "Refs: Cannot access refs during render"
     ]
   },
-  "registry/default/blocks/data-grid/keyboard/use-data-grid-global-shortcuts.ts": {
-    "useDataGridGlobalShortcuts": [
-      "Todo: (BuildHIR::lowerExpression) Support UpdateExpression where argument is a global"
-    ]
-  },
   "registry/default/blocks/data-grid/rows/use-row-reorder.ts": {
     "useRowReorder": [
       "Immutability: Cannot access variable before it is declared"
