@@ -13,6 +13,17 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - **Breaking:** `getRowId` in the result of `useDataGridState` is always a function. Without the option, it is the default that reads the `id` field. Code that builds a `UseDataGridStateResult` by hand, such as a test, needs a `getRowId`. Code that spreads the result into a grid needs no change. <!-- row: state-result-get-row-id -->
 - Added the type `RowIdProps<TRow>`: `getRowId`, or rows with an `id`. Add it to the props of a wrapper whose row type can lack an `id`. `UseDataGridServerRowsIdOptions<TRow>` does the same for the options of `useDataGridServerRows`.
 - Raised `papaparse` in `data-grid-io` to `^5.7.1`. Older versions parse a crafted quoted CSV file in quadratic time (GHSA-2m3w-6mh6-8j3w). In an app that has the add-on, run `npm install papaparse@^5.7.1`.
+- Made row changes on a grid sorted by a text column faster. The grid keeps the sort keys of the rows that a write leaves alone. With 100,000 distinct names, an insert fell from about 110 ms to 7 ms, and a delete from 108 ms to 8 ms. The order does not change. As before, a write must replace the row object: a row that the app changes in place now keeps its old place until the app passes new `data`.
+- Made a paste, a fill, a delete, and `updateCells` faster on wide grids: the grid copies a row once per batch, not once per cell. A paste of 200 rows by 100 columns fell from 64 ms to 8 ms, and one of 40 by 500 from 1 s to 17 ms. Undo, redo, and a rollback do the same.
+- Made a copy of 100,000 cells about 3.7 times faster (62 ms down to 17 ms), and the paste of a large range that was copied from the grid about 1.4 times.
+- Made a rejected save faster when a newer paste covers the same cells: 145 ms down to 7 ms for 1,000 rows by 10 columns.
+- Made an append through `commitChange` or `applyChange` about 9 times faster, for example 19 ms down to 2 ms for one row at 100,000 rows. A change with only inserts reads no row id.
+- Made a live tick on a grouped grid with aggregates about 3.6 times faster at 100,000 rows. The aggregate values do not change, to the last digit.
+- Made the quick search and Find faster for words that no number can contain, for example 49 ms down to 27 ms per keystroke at 100,000 rows. The matches do not change.
+- Made the `dateTime` column faster at 100,000 rows: a sort fell from about 2.4 s to 0.35 s, and the header filter list in a named time zone from about 0.9 s to 0.15 s.
+- Made the status bar stats faster for two or more ranges (61 ms down to 4 ms for 200,000 cells) and for a selection move beside checked tree rows.
+- Made a keystroke in the search box of the header filter faster on a column with many values: 85 ms down to 1.5 ms at 100,000 values.
+- Made a replace in the selection read only the selected rows, and made the presence overlay render only the highlight that moved.
 
 ## 2.3.4 - 2026-12-19
 
