@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { groupIdOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createGroupStore, evictPivotCells, landGroups, landPivotGroups, landRows, layoutView, listFor, MAX_PIVOT_CELLS } from "./group-lists";
 import type { ServerGroupRow } from "./read-groups-answer";
 import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
@@ -82,6 +83,27 @@ describe("server layoutView perf", () => {
       for (let i = 0; i < PIVOT_GROUPS; i++) filled.push(undefined);
     });
     expect(fastest(() => layoutView(store, () => true, () => undefined))).toBeLessThan(Math.max(60, flat * 40) * CI_FACTOR);
+  });
+
+  it("lays out 20,000 unchanged groups again without building a path or an id", () => {
+    let reads = 0;
+    const store = createGroupStore<string>(["region"], BLOCK);
+    const top = listFor(store, [], null);
+    const groups = Array.from({ length: 20_000 }, (_, i): ServerGroupRow => ({
+      get key() {
+        reads++;
+        return `g${i}`;
+      },
+      childCount: 1,
+      totalRowCount: 1,
+    }));
+    for (let block = 0; block * BLOCK < groups.length; block++) landGroups(store, top, block, groups.slice(block * BLOCK, (block + 1) * BLOCK), groups.length, 1);
+    const first = layoutView(store, () => false, () => undefined);
+    const topId = groupIdOf([{ columnId: "region", key: "g0" }]);
+    reads = 0;
+    expect(layoutView(store, () => false, () => undefined).slots).toEqual(first.slots);
+    expect(layoutView(store, (id) => id === topId, () => undefined).slots[1]?.viewRow).toBe(2);
+    expect(reads).toBe(0);
   });
 
   it("does not report a view that fits the cap", () => {
