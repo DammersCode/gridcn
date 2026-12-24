@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useDirection } from "@base-ui/react/direction-provider";
 import { Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -99,23 +99,24 @@ function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "set
   }, [initiallyChecked, overrides]);
   const [applyBlocked, setApplyBlocked] = useState(false);
   const visible = useMemo(() => (server ? options : filterSetOptions(options, query)), [server, options, query]);
-  const checkedVisible = visible.reduce((count, option) => count + (checked.has(option.key) ? 1 : 0), 0);
+  const checkedVisible = useMemo(() => visible.reduce((count, option) => count + (checked.has(option.key) ? 1 : 0), 0), [visible, checked]);
 
-  const allowed = resolveFilterOperators(column, cellTypes[column.type ?? "text"]);
   const hasSetValues = columnSetValues(column, cellTypes) !== undefined;
   const toggled = [...overrides].some(([key, on]) => on !== initiallyChecked.has(key));
-  const planFor = (filters: typeof loaded.openFilters): SetFilterPlan => {
+  const planFor = useCallback((filters: typeof loaded.openFilters): SetFilterPlan => {
     // For a cell with several values, rewriting a set row changes its meaning, so only a toggle writes one.
     if (hasSetValues && !toggled) return { status: "unchanged" };
     // a partial list cannot rebuild several set rows into one, so each row takes the toggles
-    const several = hasSetValues || server || loaded.partial ? planSetValuesToggles({ filters, columnId: column.id, known, toggles: overrides, matchCase }) : undefined;
+    const several = hasSetValues || serverEnabled || loaded.partial ? planSetValuesToggles({ filters, columnId: column.id, known, toggles: overrides, matchCase }) : undefined;
     if (several) return several;
+    const allowed = resolveFilterOperators(column, cellTypes[column.type ?? "text"]);
     const operator = hasSetValues ? setValuesOperator(filters, column.id) : setFilterOperator;
-    return server
+    return serverEnabled
       ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator })
       : planSetFilter({ filters, columnId: column.id, keys: loaded.keys, texts: loaded.texts, checked, allowed, matchCase, operator });
-  };
-  const plan = planFor(loaded.openFilters);
+  }, [hasSetValues, toggled, serverEnabled, loaded, column, cellTypes, known, overrides, matchCase, checked, setFilterOperator]);
+  // the popover holds up to 100,000 values, and each search keystroke renders it
+  const plan = useMemo(() => planFor(loaded.openFilters), [planFor, loaded.openFilters]);
   const tooMany = applyBlocked || (plan.status === "blocked" && plan.reason === "too-many");
   const canApply = plan.status !== "blocked";
 

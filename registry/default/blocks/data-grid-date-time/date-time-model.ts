@@ -69,15 +69,35 @@ export const zoneOf = (options: DateTimeOptions | undefined): string => options?
 const MIN_INSTANT = Date.parse("0000-01-01T00:00:00.000Z");
 const MAX_INSTANT = Date.parse("9999-12-31T23:59:59.999Z");
 
+/** True for an instant inside the years 0000 to 9999; false for `NaN`. */
+export const hasIsoYear = (ms: number): boolean => ms >= MIN_INSTANT && ms <= MAX_INSTANT;
+
 /** The canonical `toISOString` text of the instant, or `null` outside the years 0000 to 9999. */
 export function canonicalInstant(ms: number): string | null {
-  return Number.isFinite(ms) && ms >= MIN_INSTANT && ms <= MAX_INSTANT ? new Date(ms).toISOString() : null;
+  return hasIsoYear(ms) ? new Date(ms).toISOString() : null;
+}
+
+// a real day in the `toISOString` form; February 29 needs the year, so it takes the general reader
+const CANONICAL_TEXT = /^\d{4}-(?:(?:0[1-9]|1[0-2])-(?:0[1-9]|1\d|2[0-8])|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)T(?:[01]\d|2[0-3])(?::[0-5]\d){2}\.\d{3}Z$/;
+
+const twoDigits = (text: string, at: number) => text.charCodeAt(at) * 10 + text.charCodeAt(at + 1) - 528;
+
+/** The instant of a {@link CANONICAL_TEXT} match in plain arithmetic: a sort reads two texts per comparison. */
+function canonicalMs(text: string): number {
+  const month = twoDigits(text, 5);
+  // the year starts in March, so the leap day ends it
+  const year = twoDigits(text, 0) * 100 + twoDigits(text, 2) - (month < 3 ? 1 : 0);
+  const leapDays = Math.floor(year / 4) - Math.floor(year / 100) + Math.floor(year / 400);
+  const days = 365 * year + leapDays + Math.floor((153 * ((month + 9) % 12) + 2) / 5) + twoDigits(text, 8) - 719_469;
+  const seconds = ((days * 24 + twoDigits(text, 11)) * 60 + twoDigits(text, 14)) * 60 + twoDigits(text, 17);
+  return seconds * 1000 + twoDigits(text, 20) * 10 + text.charCodeAt(22) - 48;
 }
 
 /** The instant a stored value holds in ms, `NaN` for a value that holds none. */
 export function instantMsOf(value: unknown): number {
   if (value instanceof Date) return value.getTime();
   if (typeof value !== "string") return Number.NaN;
+  if (value.length === 24 && CANONICAL_TEXT.test(value)) return canonicalMs(value);
   const read = readDateTimeText(value);
   return read?.kind === "instant" ? read.ms : Number.NaN;
 }

@@ -1,6 +1,6 @@
 import type { FilterOperator, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { hasBlankOperand } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { canonicalInstant, dayOfWall, instantMsOf, readDateTimeText } from "./date-time-model";
+import { dayOfWall, hasIsoYear, instantMsOf, readDateTimeText } from "./date-time-model";
 import { instantOfWall, midnight, startOfDay, utcDayMs, wallPartsOf } from "./zoned-time";
 
 export const isBlank = (value: unknown) => value == null || value === "";
@@ -8,7 +8,7 @@ export const isBlank = (value: unknown) => value == null || value === "";
 /** The day `yyyy-mm-dd` of the value in the zone; `null` without an instant, outside the years 0000 to 9999 there, or for a zone `Intl` rejects. */
 export function dayOf(value: unknown, timeZone: string): string | null {
   const ms = instantMsOf(value);
-  if (Number.isNaN(ms) || canonicalInstant(ms) === null) return null;
+  if (!hasIsoYear(ms)) return null;
   try {
     const wall = wallPartsOf(ms, timeZone);
     return wall.year < 0 || wall.year > 9999 ? null : dayOfWall(wall);
