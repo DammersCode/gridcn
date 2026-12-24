@@ -238,16 +238,30 @@ function restartForCount<TData, TCursor>(env: ScrollEnv<TData, TCursor>, core: C
   return keep;
 }
 
-function sizeRows<TData, TCursor>(env: ScrollEnv<TData, TCursor>, core: Core<TData>, nextCount: number, keep: KeptRows<TData> | null): void {
+/** The rows past the server's count whose save is pending, such as an insert at the end: the count does not know them yet. */
+function pendingTail<TData, TCursor>(env: ScrollEnv<TData, TCursor>, { read, range }: Landing<TData>, nextCount: number): (prev: readonly (TData | undefined)[]) => (TData | undefined)[] {
+  const saving = env.guard.savingRows();
+  if (saving === null) return () => [];
+  const idOf = env.live.current.options.getRowId;
+  return (prev) => {
+    const tail = prev.slice(nextCount).filter((row, index) => row !== undefined && saving.has(idOf(row, nextCount + index)));
+    if (tail.length === 0) return tail;
+    const answered = new Set(read.rows.map((row, index) => (row === undefined ? undefined : idOf(row, range.start + index))));
+    return tail.filter((row, index) => row !== undefined && !answered.has(idOf(row, nextCount + index)));
+  };
+}
+
+function sizeRows<TData, TCursor>(env: ScrollEnv<TData, TCursor>, core: Core<TData>, landing: Landing<TData>, { nextCount, keep }: { nextCount: number; keep: KeptRows<TData> | null }): void {
+  const tailOf = pendingTail(env, landing, nextCount);
   if (core.rowsLength !== nextCount || keep !== null) {
     const idOf = env.live.current.options.getRowId;
     env.setRows((prev) => {
       if (keep !== null && keep.guarded !== null) stashGuardedRows(prev, keep.ranges, keep.guarded, keep.displaced, idOf, keep.orphans);
-      return new Array<TData | undefined>(nextCount);
+      return new Array<TData | undefined>(nextCount).concat(tailOf(prev));
     });
     core.rowsLength = nextCount;
   } else {
-    env.setRows((prev) => (prev.length === nextCount ? prev : Object.assign(prev.slice(0, nextCount), { length: nextCount })));
+    env.setRows((prev) => (prev.length === nextCount ? prev : Object.assign(prev.slice(0, nextCount), { length: nextCount }).concat(tailOf(prev))));
   }
 }
 
@@ -299,7 +313,7 @@ function landRandom<TData, TCursor>(engine: ScrollEngine<TData, TCursor>, landin
   const refire = first || nextCount !== core.count;
   const keep = !first && nextCount !== core.count ? restartForCount(env, core, range, guard) : null;
   if (first) core.ready = true;
-  sizeRows(env, core, nextCount, keep);
+  sizeRows(env, core, landing, { nextCount, keep });
   core.count = nextCount;
   env.setCount(nextCount);
   if (refire) env.setLoadedCount(0);
