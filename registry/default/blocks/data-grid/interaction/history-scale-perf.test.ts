@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { applyChange, createHistory } from "./history";
+import { buildRollback, rebaseOntoCurrent } from "./rollback";
 import type { DataChange, DataOp } from "../types";
 import { fastestRatio, plainIdMap } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
@@ -66,5 +67,26 @@ describe("rollbackPart scale guard", () => {
     const { ratio, subjectMs, referenceMs } = fastestRatio(rollbackOf(4_000), rollbackOf(500), { warmup: 3, rounds: 7 });
     // Idle runs measured 8 to 23; mapping every newer row per cell measured 62 to 90.
     expect(ratio, `4,000 rows ${subjectMs.toFixed(2)} ms, 500 rows ${referenceMs.toFixed(2)} ms`).toBeLessThan(32);
+  }, 60_000);
+});
+
+describe("undo and rollback of wide rows", () => {
+  type WideRow = { id: string } & Record<string, unknown>;
+
+  it.each([
+    ["rebaseOntoCurrent", rebaseOntoCurrent<WideRow>],
+    ["buildRollback", (change: DataChange<WideRow>, source: Parameters<typeof buildRollback<WideRow>>[1]) => buildRollback(change, source)],
+  ])("%s copies a row once, so a cell of a 300-column row costs about as much as a cell of a 5-column row", (_name, run) => {
+    const pasteOver = (rowCount: number, columnCount: number) => {
+      const columns = Array.from({ length: columnCount }, (_, c) => ({ id: `c${c}`, accessorKey: `c${c}` }));
+      // parsed like a server answer: V8 copies a parsed wide row slowly, a row spread from one literal fast
+      const rowsOf = (value: number): WideRow[] => JSON.parse(JSON.stringify(Array.from({ length: rowCount }, (_, r) => ({ id: `r${r}`, ...Object.fromEntries(columns.map(({ id }) => [id, value])) }))));
+      const [before, data] = [rowsOf(1), rowsOf(2)];
+      const ops = data.map((row, r): DataOp<WideRow> => ({ type: "update", rowId: row.id, row, prev: before[r]!, cells: columns.map(({ id }) => ({ columnId: id, value: 2, prev: 1 })) }));
+      return () => expect(run({ source: "paste", ops }, { data, getRowId: (row) => row.id, columns }).ops).toHaveLength(rowCount);
+    };
+    const { ratio, subjectMs, referenceMs } = fastestRatio(pasteOver(50, 300), pasteOver(3_000, 5), { warmup: 3, rounds: 7 });
+    // Idle runs measured 2 to 4; one copy of the row per cell measured 54 to 83.
+    expect(ratio, `300 columns ${subjectMs.toFixed(2)} ms, 5 columns ${referenceMs.toFixed(2)} ms`).toBeLessThan(15);
   }, 60_000);
 });
