@@ -77,6 +77,8 @@ export function applyChangeWith<TData>(
   { rowOfUpdate, indexById: knownIndexes }: ApplyChangeOptions<TData> = {},
 ): TData[] {
   if (change.ops.every((op) => op.type === "update")) return applyUpdates(data, change.ops, knownIndexes ?? firstIndexOfIds(data, new Set(change.ops.map((op) => op.rowId)), getRowId), rowOfUpdate);
+  // an insert names no row of the data, so an append to a long log reads no row id
+  if (change.ops.every((op) => op.type === "insert")) return insertRows(data, change.ops);
   const indexById = new Map<string, number>();
   const idByIndex = new Array<string>(data.length);
   let hasDuplicateId = false;
@@ -88,7 +90,7 @@ export function applyChangeWith<TData>(
   }
 
   const deleteIndices = new Set<number>();
-  const inserts: Extract<DataOp<TData>, { type: "insert" }>[] = [];
+  const inserts: InsertOp<TData>[] = [];
   let postDelete: TData[];
 
   if (!hasDuplicateId) {
@@ -162,11 +164,15 @@ export function applyChangeWith<TData>(
     }
   }
 
+  return inserts.length === 0 ? postDelete : insertRows(postDelete, inserts);
+}
+
+type InsertOp<TData> = Extract<DataOp<TData>, { type: "insert" }>;
+
+function insertRows<TData>(rows: readonly TData[], inserts: readonly InsertOp<TData>[]): TData[] {
   // a negative or NaN index inserts at the start, so no two rows compete for one slot
-  if (inserts.length === 0) return postDelete;
   const sorted = inserts.map((op) => ({ row: op.row, index: Math.max(0, op.index) || 0 })).sort((a, b) => a.index - b.index);
-  const total = postDelete.length + sorted.length;
-  if (total === 0) return [];
+  const total = rows.length + sorted.length;
 
   // Fenwick slot placement keeps the clamped insert order.
   const bit = new Int32Array(total + 1);
@@ -191,7 +197,7 @@ export function applyChangeWith<TData>(
   };
 
   for (let q = sorted.length - 1; q >= 0; q--) {
-    const at = Math.min(itemAt(sorted, q).index, postDelete.length + q);
+    const at = Math.min(itemAt(sorted, q).index, rows.length + q);
     const pos = findFreeSlot(at + 1);
     insertAt[pos] = q;
     addFree(pos);
@@ -201,7 +207,7 @@ export function applyChangeWith<TData>(
   let original = 0;
   for (let pos = 0; pos < total; pos++) {
     const q = itemAt(insertAt, pos);
-    out[pos] = q === -1 ? itemAt(postDelete, original++) : itemAt(sorted, q).row;
+    out[pos] = q === -1 ? itemAt(rows, original++) : itemAt(sorted, q).row;
   }
   return out;
 }
@@ -360,40 +366,53 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       const at = undoStack.findIndex((entry) => rootOf(entry) === root);
       const own = undoStack[at];
       if (own === undefined) return change;
-      // the oldest newer entry that writes each cell
-      const owners = new Map<string, DataChange<TData>>();
+      // the length keeps ids that hold the separator apart
+      const keyOf = (rowId: string, columnId: string) => `${columnId.length}:${columnId}${rowId}`;
+      type CellWrite = NonNullable<Extract<DataOp<TData>, { type: "update" }>["cells"]>[number];
+      // the oldest newer entry that writes each cell, and the cells it takes over from the change in write order
+      const owners = new Map<string, { entry: DataChange<TData>; taken: CellWrite[] | null }>();
       for (const entry of undoStack.slice(at + 1)) {
         for (const o of entry.ops) {
           if (o.type !== "update" || !o.cells) continue;
-          for (const c of o.cells) if (!owners.has(`${o.rowId}\n${c.columnId}`)) owners.set(`${o.rowId}\n${c.columnId}`, entry);
+          for (const c of o.cells) {
+            const key = keyOf(o.rowId, c.columnId);
+            if (!owners.has(key)) owners.set(key, { entry, taken: null });
+          }
         }
       }
-      const ownerOf = (rowId: string, columnId: string) => owners.get(`${rowId}\n${columnId}`);
+      if (owners.size === 0) return own;
+      const ownerOf = (rowId: string, columnId: string) => owners.get(keyOf(rowId, columnId));
+      const kept: DataOp<TData>[] = [];
       const handed = new Map<DataChange<TData>, DataChange<TData>>();
       for (const op of own.ops) {
-        if (op.type !== "update" || !op.cells) continue;
+        if (op.type !== "update" || !op.cells) {
+          kept.push(op);
+          continue;
+        }
+        const cells: CellWrite[] = [];
         for (const cell of op.cells) {
           const owner = ownerOf(op.rowId, cell.columnId);
-          if (!owner) continue;
-          const base = handed.get(owner) ?? owner;
-          handed.set(owner, {
-            ...base,
-            ops: base.ops.map((o) =>
-              o.type === "update" && o.rowId === op.rowId && o.cells
-                ? { ...o, cells: o.cells.map((c) => (c.columnId === cell.columnId && Object.is(c.prev, cell.value) ? { ...c, prev: cell.prev } : c)) }
-                : o,
-            ),
-          });
+          if (!owner) {
+            cells.push(cell);
+            continue;
+          }
+          if (owner.taken) owner.taken.push(cell);
+          else owner.taken = [cell];
+          handed.set(owner.entry, owner.entry);
         }
+        if (cells.length > 0) kept.push({ ...op, cells });
+      }
+      for (const entry of handed.keys()) {
+        const handOver = (rowId: string, c: CellWrite): CellWrite => {
+          const owner = ownerOf(rowId, c.columnId);
+          let prev = c.prev;
+          if (owner?.entry === entry) for (const cell of owner.taken ?? []) if (Object.is(prev, cell.value)) prev = cell.prev;
+          return Object.is(prev, c.prev) ? c : { ...c, prev };
+        };
+        handed.set(entry, { ...entry, ops: entry.ops.map((o) => (o.type === "update" && o.cells ? { ...o, cells: o.cells.map((c) => handOver(o.rowId, c)) } : o)) });
       }
       if (handed.size > 0) rewrite((entry) => handed.get(entry) ?? entry);
-      if (owners.size === 0) return own;
-      const ops = own.ops.flatMap((op) => {
-        if (op.type !== "update" || !op.cells) return [op];
-        const cells = op.cells.filter((cell) => !ownerOf(op.rowId, cell.columnId));
-        return cells.length > 0 ? [{ ...op, cells }] : [];
-      });
-      return { ...own, ops };
+      return { ...own, ops: kept };
     },
     undo(rebase) {
       const entry = undoStack.pop();

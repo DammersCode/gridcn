@@ -27,7 +27,13 @@ export type GroupBuildInput = {
 export type GroupBucket = { node: GroupNode; parent: GroupBucket | null; groups: GroupBucket[] | null; leaves: number[] | null };
 
 /** `pivot` holds the held set of a client pivot: its innermost groups never lay out their rows. */
-export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket> | undefined; leavesInOrder?: number[] | undefined; pivot?: ServerPivotLayout | undefined };
+export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket> | undefined; leavesInOrder?: number[] | undefined; pivot?: ServerPivotLayout | undefined; reduced?: ReducedNumbers | undefined };
+
+/** The numbers that the named reducers read from each row of `data`, kept between ticks so a tick reads only the rows it wrote; `null` until a second tick in a row needs them. */
+type ReducedNumbers = { data: readonly unknown[]; numbers: Map<string, Float64Array> | null };
+
+/** The data arrays before and after a write. */
+type DataWrite = { previous: readonly unknown[]; next: readonly unknown[] };
 
 /** A built group view: the view index and its group layout. */
 export type GroupedView = { viewIndex: number[]; layout: GroupLayout };
@@ -243,11 +249,52 @@ export function groupIdsOfRow(tree: GroupTree, dataIndex: number): string[] {
   return ids;
 }
 
+/** Carries the kept numbers of `tree` through a write to `touchedRows`, also one that no aggregate column names: a derived column can read any field. */
+export function followReducedNumbers(tree: GroupTree, touchedRows: readonly number[], accessor: CellAccessor, { previous, next }: DataWrite): void {
+  if (tree.reduced?.data !== previous) return;
+  tree.reduced.data = next;
+  const source = rawSource(accessor);
+  const owners = ownersOf(tree);
+  for (const [key, column] of tree.reduced.numbers ?? []) {
+    const reducer = key.slice(0, key.indexOf(" ")) as NamedReducer; // keptNumbers starts each key with the reducer name
+    const value = source(key.slice(reducer.length + 1));
+    for (const row of touchedRows) if (owners.has(row)) column[row] = aggregateNumber(reducer, value(row));
+  }
+}
+
+/**
+ * The numbers of `next` for the named reducers. `undefined` while reading the stale groups costs less: they hold under half of
+ * the rows, or no earlier tick in a row needed the numbers, so a grid whose ticks and edits alternate never builds them in vain.
+ */
+function keptNumbers(tree: GroupTree, stale: ReadonlySet<GroupBucket>, source: Source, next: readonly unknown[]): NumbersOf | undefined {
+  const followed = tree.reduced?.data === next;
+  if (!followed || !tree.reduced?.numbers) {
+    let reads = 0;
+    for (const bucket of stale) reads += bucket.leaves?.length ?? 0;
+    if (reads * 2 < tree.leafCount) return undefined;
+    tree.reduced = { data: next, numbers: followed ? new Map() : null };
+  }
+  const { numbers } = tree.reduced;
+  if (!numbers) return undefined;
+  const owners = ownersOf(tree);
+  return (columnId, reducer) => {
+    const key = `${reducer} ${columnId}`;
+    let column = numbers.get(key);
+    if (!column) {
+      const value = source(columnId);
+      column = new Float64Array(next.length);
+      for (const row of owners.keys()) column[row] = aggregateNumber(reducer, value(row));
+      numbers.set(key, column);
+    }
+    return column;
+  };
+}
+
 /**
  * Reduces again the groups that hold the touched rows, and their parents, over the kept buckets; `null` reduces every group.
- * Returns the replaced nodes by id; the buckets point at the new nodes afterwards.
+ * Returns the replaced nodes by id; the buckets point at the new nodes afterwards. `write` names the data arrays before and after the write to `touchedRows`.
  */
-export function refreshGroupAggregates(tree: GroupTree, touchedRows: readonly number[] | null, input: Pick<GroupBuildInput, "accessor" | "aggregates" | "rowAt" | "onReducerError">): Map<string, GroupNode> {
+export function refreshGroupAggregates(tree: GroupTree, touchedRows: readonly number[] | null, input: Pick<GroupBuildInput, "accessor" | "aggregates" | "rowAt" | "onReducerError">, write?: DataWrite): Map<string, GroupNode> {
   const source = rawSource(input.accessor);
   const stale = new Set<GroupBucket>();
   if (touchedRows === null) {
@@ -264,8 +311,10 @@ export function refreshGroupAggregates(tree: GroupTree, touchedRows: readonly nu
   }
   const replaced = new Map<string, GroupNode>();
   const leavesOf = (bucket: GroupBucket): number[] => bucket.leaves ?? bucket.groups?.flatMap(leavesOf) ?? [];
+  if (touchedRows && write) followReducedNumbers(tree, touchedRows, input.accessor, write);
+  const numbersOf = touchedRows && write ? keptNumbers(tree, stale, source, write.next) : undefined;
   for (const bucket of stale) {
-    bucket.node = { ...bucket.node, aggregates: aggregatesOf(leavesOf(bucket), input, source) };
+    bucket.node = { ...bucket.node, aggregates: aggregatesOf(leavesOf(bucket), input, source, numbersOf) };
     replaced.set(bucket.node.id, bucket.node);
   }
   return replaced;

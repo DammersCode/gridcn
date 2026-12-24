@@ -159,8 +159,10 @@ function textKeys(
     const id = ids[position] ?? 0;
     lo[position] = id === EMPTY_ID ? emptyKey : descending ? rank - (rankOfId[id] ?? 0) : (rankOfId[id] ?? 0);
   }
-  return { lo, hi: null, bytes: emptyKey > 0xffffff ? 4 : emptyKey > 0xffff ? 3 : emptyKey > 0xff ? 2 : 1, emptyKey };
+  return { lo, hi: null, bytes: rankBytes(emptyKey), emptyKey };
 }
+
+const rankBytes = (emptyKey: number): number => (emptyKey > 0xffffff ? 4 : emptyKey > 0xffff ? 3 : emptyKey > 0xff ? 2 : 1);
 
 type Buffers = { order: Uint32Array; spareOrder: Uint32Array; lo: Uint32Array; spareLo: Uint32Array; hi: Uint32Array; spareHi: Uint32Array };
 
@@ -309,47 +311,127 @@ function sameKeys(a: Keys, b: Keys): boolean {
   return true;
 }
 
+/** How a column's text keys read a row (`null` for an empty cell, `undefined` for a value they cannot rank) and order two texts. */
+type TextSource = { read: (row: number) => string | null | undefined; order: Intl.Collator | ((a: string, b: string) => number) };
+
+function textSourceOf(accessor: CellAccessor, columnId: string, reader: SortKeyReader | undefined): TextSource {
+  if (!reader || reader.kind === "untyped") {
+    return { read: (row) => accessor.getText(row, columnId) || null, order: sortCollator() };
+  }
+  return {
+    read: (row) => {
+      const value = reader.read(row);
+      if (value === EMPTY_SORT_VALUE) return null;
+      return typeof value === "string" ? value : undefined;
+    },
+    order: reader.kind === "ranked" ? reader.compare : sortCollator(),
+  };
+}
+
 function buildKeys(indices: readonly number[], accessor: CellAccessor, columnId: string, descending: boolean): Keys | null {
   const reader = accessor.sortKeys?.(columnId);
+  if (reader?.kind === "number") return numberKeys(indices, reader.read, descending, true);
   if (reader?.kind === "untyped") {
     const numbers = numberKeys(indices, reader.read, descending, false);
     if (numbers) return numbers;
     // Numbers mixed with text need the two-tier comparator; text alone keys exactly by its collation.
     if (indices.some((row) => isSortNumber(reader.read(row)))) return null;
-    return textKeys(
-      indices.length,
-      (position) => {
-        const text = accessor.getText(indices[position] ?? 0, columnId);
-        return text === "" ? null : text;
-      },
-      sortCollator(),
-      descending,
-    );
   }
-  if (reader) {
-    if (reader.kind === "number") return numberKeys(indices, reader.read, descending, true);
-    const order = reader.kind === "ranked" ? reader.compare : sortCollator();
-    return textKeys(
-      indices.length,
-      (position) => {
-        const value = reader.read(indices[position] ?? 0);
-        if (value === EMPTY_SORT_VALUE) return null;
-        return typeof value === "string" ? value : undefined;
-      },
-      order,
-      descending,
-    );
+  if (!reader && accessor.compare?.(columnId)) return null;
+  const { read, order } = textSourceOf(accessor, columnId, reader);
+  return textKeys(indices.length, (position) => read(indices[position] ?? 0), order, descending);
+}
+
+/** Where the rows of one data array sit in the next one: the new index of each row (-1 for a removed row), and the new indices of the rows it did not hold. */
+export type RowAlignment = { nextIndexOf: Int32Array; added: readonly number[] };
+
+/**
+ * The ascending keys {@link buildKeys} gives for every row after a few rows changed, from the `kept` keys of the rows before:
+ * only the added rows are read and ranked. `null` when the column needs a fresh build.
+ */
+export function deriveSortKeys(kept: SortKeys, accessor: CellAccessor, columnId: string, alignment: RowAlignment, rowCount: number): SortKeys | null {
+  return kept.hi ? deriveNumberKeys(kept.lo, kept.hi, accessor, columnId, alignment, rowCount) : deriveTextKeys(kept, accessor, columnId, alignment, rowCount);
+}
+
+function deriveNumberKeys(keptLo: Uint32Array, keptHi: Uint32Array, accessor: CellAccessor, columnId: string, { nextIndexOf, added }: RowAlignment, rowCount: number): SortKeys | null {
+  const own = buildKeys(added, accessor, columnId, false);
+  if (!own?.hi) return null;
+  const lo = new Uint32Array(rowCount);
+  const hi = new Uint32Array(rowCount);
+  for (let row = 0; row < nextIndexOf.length; row++) {
+    const index = nextIndexOf[row] ?? -1;
+    if (index < 0) continue;
+    lo[index] = keptLo[row] ?? 0;
+    hi[index] = keptHi[row] ?? 0;
   }
-  if (accessor.compare?.(columnId)) return null;
-  return textKeys(
-    indices.length,
-    (position) => {
-      const text = accessor.getText(indices[position] ?? 0, columnId);
-      return text === "" ? null : text;
-    },
-    sortCollator(),
-    descending,
-  );
+  for (let i = 0; i < added.length; i++) {
+    lo[at(added, i)] = own.lo[i] ?? 0;
+    hi[at(added, i)] = own.hi[i] ?? 0;
+  }
+  return { lo, hi, bytes: 8, emptyKey: ALL_ONES };
+}
+
+function deriveTextKeys(kept: SortKeys, accessor: CellAccessor, columnId: string, { nextIndexOf, added }: RowAlignment, rowCount: number): SortKeys | null {
+  const reader = accessor.sortKeys?.(columnId);
+  if (reader?.kind === "number" || (reader?.kind === "untyped" && added.some((row) => isSortNumber(reader.read(row))))) return null;
+  const { read, order } = textSourceOf(accessor, columnId, reader);
+  const compare = typeof order === "function" ? order : order.compare;
+  // One row per kept rank stands for its text; a rank whose rows all left closes up.
+  const rowOfRank = new Int32Array(kept.emptyKey).fill(-1);
+  for (let row = 0; row < nextIndexOf.length; row++) {
+    const index = nextIndexOf[row] ?? -1;
+    const key = kept.lo[row] ?? 0;
+    if (index >= 0 && key !== kept.emptyKey) rowOfRank[key] = index;
+  }
+  const ranks: number[] = [];
+  for (let rank = 0; rank < rowOfRank.length; rank++) if ((rowOfRank[rank] ?? -1) >= 0) ranks.push(rank);
+  const placed: { row: number; text: string; slot: number; held: boolean }[] = [];
+  const emptyRows: number[] = [];
+  for (const row of added) {
+    const text = read(row);
+    if (text === undefined) return null;
+    if (text === null) {
+      emptyRows.push(row);
+      continue;
+    }
+    let low = 0;
+    let high = ranks.length;
+    let held = false;
+    while (low < high && !held) {
+      const middle = (low + high) >>> 1;
+      const step = compare(read(rowOfRank[at(ranks, middle)] ?? 0) ?? "", text);
+      if (step === 0) [low, held] = [middle, true];
+      else if (step < 0) low = middle + 1;
+      else high = middle;
+    }
+    placed.push({ row, text, slot: low, held });
+  }
+  // A new text goes before the kept rank at its slot, so a held text comes after the new ones there.
+  placed.sort((a, b) => a.slot - b.slot || Number(a.held) - Number(b.held) || compare(a.text, b.text));
+  const lo = new Uint32Array(rowCount);
+  const nextRank = new Uint32Array(kept.emptyKey + 1);
+  let rank = 0;
+  let k = 0;
+  for (let slot = 0; slot <= ranks.length; slot++) {
+    let last: string | null = null;
+    for (let entry = placed[k]; entry?.slot === slot && !entry.held; entry = placed[++k]) {
+      if (last !== null && compare(last, entry.text) !== 0) rank++;
+      last = entry.text;
+      lo[entry.row] = rank;
+    }
+    if (last !== null) rank++;
+    for (let entry = placed[k]; entry?.slot === slot; entry = placed[++k]) lo[entry.row] = rank;
+    if (slot < ranks.length) nextRank[at(ranks, slot)] = rank++;
+  }
+  // An untyped column of only empty cells keys as numbers.
+  if (rank === 0 && reader?.kind === "untyped") return null;
+  nextRank[kept.emptyKey] = rank;
+  for (const row of emptyRows) lo[row] = rank;
+  for (let row = 0; row < nextIndexOf.length; row++) {
+    const index = nextIndexOf[row] ?? -1;
+    if (index >= 0) lo[index] = nextRank[kept.lo[row] ?? 0] ?? 0;
+  }
+  return { lo, hi: null, bytes: rankBytes(rank), emptyKey: rank };
 }
 
 /**

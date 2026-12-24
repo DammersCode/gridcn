@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, memo, type CSSProperties, type ReactNode } from "react";
+import { shallow } from "zustand/vanilla/shallow";
 import type { GridRect, OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
@@ -26,6 +27,13 @@ const FALLBACK_PRESENCE_COLOR = "var(--color-primary)";
 export function safePresenceColor(color: string): string {
   if (typeof CSS === "undefined" || typeof CSS.supports !== "function") return color;
   return CSS.supports("color", color) ? color : FALLBACK_PRESENCE_COLOR;
+}
+
+/** Props equality with the rect compared by value: an update of one user resolves new rects for all of them. */
+function sameHighlight<P extends { rect: GridRect }>(before: P, after: P): boolean {
+  const { rect: a, ...restBefore } = before;
+  const { rect: b, ...restAfter } = after;
+  return shallow(a, b) && shallow(restBefore, restAfter);
 }
 
 /** One remote user's selection-range fill + border, grid-line placed like core's own RangeOverlay; color comes from the highlight itself via `--presence-color`, not a shadcn token. Memoized: the resolved rects keep identity across overlay renders (see `createPresenceOverlay`'s memo), so an unchanged highlight never re-renders its divs on a local keystroke. */
@@ -63,7 +71,7 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
       })}
     />
   ));
-});
+}, sameHighlight);
 
 /** The remote user's name chip, anchored at a highlight range's top-left VISIBLE corner — only rendered by the caller when that corner survives the window clamp. */
 const PresenceLabelChip = memo(function PresenceLabelChip({
@@ -104,7 +112,7 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
       </span>
     </div>
   );
-});
+}, sameHighlight);
 
 /**
  * Resolves rowId-native entries to view-index {@link ViewRangePresenceHighlight}s via the caller's

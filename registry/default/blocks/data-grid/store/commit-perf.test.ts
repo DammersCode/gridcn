@@ -49,8 +49,8 @@ function makeMutatingWrites(columnCount: number): Write[] {
   return writes;
 }
 
-function makeMutatingRows(columnCount: number): WideRow[] {
-  return Array.from({ length: ROW_COUNT }, (_, row) => {
+function makeMutatingRows(columnCount: number, rowCount = ROW_COUNT): WideRow[] {
+  return Array.from({ length: rowCount }, (_, row) => {
     const entry: WideRow = { id: `row-${row}` };
     for (let column = 0; column < columnCount; column++) {
       entry[`c${column}`] = row;
@@ -58,6 +58,23 @@ function makeMutatingRows(columnCount: number): WideRow[] {
     return entry;
   });
 }
+
+describe("batch writes to wide rows", () => {
+  it.each(["edits", "patches"])("copies a 500-column row once for all its %s", (kind) => {
+    const makeBatch = (rowCount: number, columnCount: number) => {
+      const columns = makeMutatingColumns(columnCount);
+      const rows = makeMutatingRows(columnCount, rowCount);
+      const writes = rows.flatMap((_, row) => columns.map((column) => ({ viewRowIndex: row, columnId: column.id, value: -1 })));
+      const s = { ...makeState(columns, rows), saveStatus: new Map() } as unknown as DataGridStoreState;
+      const patches = writes.map(({ viewRowIndex, columnId, value }) => ({ rowId: `row-${viewRowIndex}`, columnId, value }));
+      const rowIndex = new Map(rows.map((row, i) => [row.id, i]));
+      return () => (kind === "edits" ? computeRowEditsBatch(s, writes) : computeCellPatchBatch(s, patches, rowIndex, true));
+    };
+    // the same 20,000 cells; one copy per cell makes the wide batch about 50 times slower
+    const { ratio } = fastestRatio(makeBatch(40, 500), makeBatch(1000, 20));
+    expect(ratio).toBeLessThan(15);
+  }, 60_000);
+});
 
 describe("computeRowEditsBatch perf (100k rows)", () => {
   it("keeps a 200k-write mutating batch within a few same-run row copies", () => {

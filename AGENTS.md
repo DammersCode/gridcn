@@ -298,6 +298,16 @@ A change to anything a user can see (grid, add-on, example, docs site) needs a b
 - Conventional prefixes (`feat:`, `fix:`, `docs:`, `chore:`, `test:`), imperative subject.
 - Never add a `Co-Authored-By` trailer. Once per clone, run `git config core.hooksPath .githooks`: its `commit-msg` hook rejects AI attribution in commit messages. PR and issue text is not checked; keep it free of attribution too.
 
+### Releases
+
+Every push or merge to `main` that the user asks for ships a release. Do these steps without a further question:
+
+1. When the work is done, add the commit `release: X.Y.Z`. It raises the version in `package.json` and in `gridcn-version` of every `skills/*/SKILL.md`, holds the output of `node scripts/sync-skills.mjs`, and renames `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - YYYY-MM-DD`. Without an `Unreleased` section, add the heading with one line on the change.
+2. Raise the patch number for fixes, performance, and internal changes, and the minor number for a set of new features. A **Breaking:** entry alone does not raise a higher number. A major number needs the user's word.
+3. Open the pull request, wait until every check is green, fix what fails, and merge it with a merge commit.
+4. Tag the merge commit `vX.Y.Z`, push the tag, and publish the GitHub release `gridcn X.Y.Z` from the changelog section.
+5. Check that the tag, the release, and `package.json` on `main` name the same version.
+
 ### Changelog
 
 A user-facing change to the registry (component behavior, props, API, new item, or a removal or rename) or to the docs examples gets an entry under `## Unreleased` in `CHANGELOG.md` (Keep a Changelog style, `**Breaking:**` marker where applicable) in the same commit. Docs prose edits and internal/test-only changes: no entry.

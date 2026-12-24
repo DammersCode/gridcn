@@ -11,6 +11,7 @@ import { callIsolated, type SaveAck } from "./write-ack";
 import { createFrameTimer, type FrameTimer } from "./frame-timer";
 import { createEchoSequence, recordEmit, type EchoSequence } from "./echo-sequence";
 import { searchAfterWrite, writtenRowsOf } from "./search-after-write";
+import { followSortKeys } from "./sort-key-cache";
 import { pendingRows, resetDeferredRows } from "./deferred-rows";
 import { resolveCellRef, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { movesTreeCells, refreshedGroups, treeViewActive, viewInputSorts } from "./group-patch";
@@ -112,6 +113,7 @@ export function warnViewIndexIds(ctx: DataWriteContext, rowIds: readonly unknown
  */
 export function writeThenEmit(ctx: DataWriteContext, s: DataGridStoreState, { next, change }: { next: readonly unknown[]; change: DataChange<unknown> }, write: () => void): void {
   recordEmit(ctx.echoes, next);
+  followSortKeys(ctx, s.data, next, change.ops.length);
   followStaleRows(ctx, change.ops);
   markChangedRows(s.actions, change, next, (rowId) => next[ctx.rowIndexCache.resolve(next, s.getRowId).get(rowId) ?? -1]);
   if (s.dataControlled && !s.onDataChange && !s.onSave && change.source !== "rollback" && !ctx.warnedUnreceivedWrite) {
@@ -197,6 +199,7 @@ export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[]
 
 /** The view of `data` under the sorts, filters, page, and grouping of `s`. */
 export function viewIndexOf(s: DataGridStoreState, data = s.data): number[] {
+  followSortKeys(s.dataWrite, s.data, data, 0);
   return computeViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFiltersOf(s), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
 }
 

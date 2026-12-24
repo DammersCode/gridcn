@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getCellValue,
   useDataGridCellTypes,
@@ -33,6 +33,13 @@ export function useDataGridSelectionStats(): SelectionStats {
   const cellTypes = useDataGridCellTypes();
   const data = useDataGridSelector((s) => s.data);
   const groupLayout = useDataGridSelector((s) => s.groupLayout);
+  // Under checkSubtree the checked rows that have no view row (under a closed parent) follow the view as extra rows.
+  const viewIndex = useMemo(() => {
+    if (!checked?.length) return shownViewIndex;
+    const shown = new Set(shownViewIndex);
+    const extra = checked.filter((dataRow) => !shown.has(dataRow));
+    return extra.length > 0 ? [...shownViewIndex, ...extra] : shownViewIndex;
+  }, [checked, shownViewIndex]);
   const [stats, setStats] = useState(EMPTY_SELECTION_STATS);
   const computeRef = useRef<() => void>(() => {});
   const timerRef = useRef<number | undefined>(undefined);
@@ -50,11 +57,8 @@ export function useDataGridSelectionStats(): SelectionStats {
   useEffect(() => {
     const columns: readonly AnyColumnDef[] = visibleColumns;
     const rects = selectionRects(shownSelection, shownViewIndex.length, columns.length);
-    // Under checkSubtree the checked rows that have no view row (under a closed parent) follow the view as extra rows.
-    const shown = checked?.length ? new Set(shownViewIndex) : null;
-    const extra = shown && checked ? checked.filter((dataRow) => !shown.has(dataRow)) : [];
-    const viewIndex = extra.length > 0 ? [...shownViewIndex, ...extra] : shownViewIndex;
-    if (extra.length > 0) rects.push({ x: 0, y: shownViewIndex.length, width: columns.length, height: extra.length });
+    const extraRows = viewIndex.length - shownViewIndex.length;
+    if (extraRows > 0) rects.push({ x: 0, y: shownViewIndex.length, width: columns.length, height: extraRows });
     let area = 0;
     for (const rect of rects) area += rect.width * rect.height;
     if (area === 0) {
@@ -107,7 +111,7 @@ export function useDataGridSelectionStats(): SelectionStats {
       timerRef.current = undefined;
       computeRef.current();
     }, SELECTION_STATS_SETTLE_MS);
-  }, [shownSelection, shownViewIndex, checked, unloaded, visibleColumns, cellTypes, data, groupLayout]);
+  }, [shownSelection, shownViewIndex, viewIndex, checked, unloaded, visibleColumns, cellTypes, data, groupLayout]);
 
   return stats;
 }

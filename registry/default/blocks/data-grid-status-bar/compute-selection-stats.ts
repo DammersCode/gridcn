@@ -55,10 +55,20 @@ export type SelectionStatsInput = {
   maxCells?: number | undefined;
 };
 
+/** True when no two rects share a `start`-axis position, so no cell is in two of them. */
+function apartOn(rects: readonly GridRect[], start: "x" | "y", size: "width" | "height"): boolean {
+  let end = -Infinity;
+  for (const rect of [...rects].sort((a, b) => a[start] - b[start])) {
+    if (rect[start] < end) return false;
+    end = Math.max(end, rect[start] + rect[size]);
+  }
+  return true;
+}
+
 export function computeSelectionStats(input: SelectionStatsInput): SelectionStats {
   const { rects, rowCount, colCount, valueAt, isEmptyAt, columnIdAt } = input;
   const maxCells = input.maxCells ?? MAX_STATUS_CELLS;
-  const seen = rects.length > 1 ? new Set<number>() : null;
+  const seen = apartOn(rects, "y", "height") || apartOn(rects, "x", "width") ? null : new Set<number>();
   let visited = 0;
   let cells = 0;
   let count = 0;

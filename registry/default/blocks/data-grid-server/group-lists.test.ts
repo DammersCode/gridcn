@@ -186,3 +186,16 @@ describe("pivot eviction under an open group", () => {
     expect(shape(after)).not.toContain("6:g5/c0");
   });
 });
+
+describe("an answer longer than a block", () => {
+  it("is no shift while each group keeps its offset in the next block", () => {
+    const store = createGroupStore<string>(["region"], SIZE);
+    const top = listFor(store, [], null);
+    const groups = Array.from({ length: 8 }, (_, i) => group(`g${i}`, 1));
+    landGroups(store, top, 0, groups.slice(0, SIZE), 8, 1);
+    landGroups(store, top, 1, groups.slice(SIZE), 8, 2);
+    expect(landGroups(store, top, 0, groups, 8, 3)).toBe("ok");
+    expect([...top.blocks.keys()]).toEqual([0, 1]);
+    expect(landGroups(store, top, 0, [...groups].reverse(), 8, 4)).toBe("shifted");
+  });
+});

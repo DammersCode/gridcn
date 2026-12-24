@@ -1,6 +1,6 @@
 import { validateContextsFor, type CellValidateContext } from "../validation/validate-context";
 import type { ViewCoord, CellType, DataChange, DataOp, GridBulkValidationError } from "../types";
-import { getCellValue, setCellValue } from "../columns/column-helpers";
+import { getCellValue, rowWriter, setCellValue } from "../columns/column-helpers";
 import { warnDev } from "../is-dev";
 import { isStandardSchema, runValidateSync, type ValidateResult } from "../validation/validate-cell";
 import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
@@ -32,6 +32,8 @@ export type CommitResult =
 
 /** Per-row accumulator: the row as edited so far, plus its per-column cell deltas (columnId -> entry). */
 export type RowEdit = { row: unknown; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
+
+type OpenRowEdit = RowEdit & { writer: ReturnType<typeof rowWriter<unknown>> };
 
 /**
  * Warns once per instance (per passed Set) for every column whose `type` resolves to nothing in
@@ -310,7 +312,7 @@ export function computeRowEditsBatch(
   writes: { viewRowIndex: number; columnId: string; value: unknown }[],
   rejected: GridBulkValidationError[] = [],
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[]; touchedRows: number[] } | null {
-  const rowEdits = new Map<number, RowEdit>();
+  const rowEdits = new Map<number, OpenRowEdit>();
   const columnById = new Map(s.visibleColumns.map((column) => [column.id, column] as const));
   const viewRows = new Map<number, number>();
 
@@ -321,22 +323,22 @@ export function computeRowEditsBatch(
     if (!column) continue;
 
     const entry = rowEdits.get(dataRowIndex);
-    const baseRow = entry?.row ?? s.data[dataRowIndex];
+    const writer = entry?.writer ?? rowWriter<unknown>(s.data[dataRowIndex]);
+    const baseRow = writer.row();
     if (baseRow === undefined) continue;
+    if (typeof column.readOnly === "function") writer.seal();
     if (isColumnReadOnly(column, baseRow, s)) continue;
 
-    // explicit TData=unknown: baseRow's `undefined`-narrowed type ({} | null) would otherwise drive
-    // inference instead of column's own already-unknown TData, tripping ColumnDef<unknown>'s setValue.
-    const prevValue = getCellValue<unknown, typeof column>(baseRow, column);
+    const prevValue = writer.read(column);
     if (sameCellValue(s.cellTypes, column, prevValue, write.value)) continue;
 
-    const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
+    writer.write(column, write.value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     // last write to this row/column wins; `prev` stays the value before ANY write in this batch.
     const earlier = cells.get(column.id);
     const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value: write.value, prev: existingPrev });
-    rowEdits.set(dataRowIndex, { row, cells });
+    rowEdits.set(dataRowIndex, { row: writer.row(), cells, writer });
     viewRows.set(dataRowIndex, write.viewRowIndex);
   }
 
@@ -403,7 +405,7 @@ export function computeCellPatchBatch(
 } {
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
   const priorIds = new Map<number, string>();
-  const rowEdits = new Map<number, RowEdit>();
+  const rowEdits = new Map<number, OpenRowEdit>();
   const skipped: UpdateCellsSkip[] = [];
   const rejected: PatchRejection[] = [];
   const warnings = new Map<string, CellErrorEntry>();
@@ -428,11 +430,13 @@ export function computeCellPatchBatch(
     }
 
     const entry = rowEdits.get(dataRowIndex);
-    const baseRow = entry?.row ?? s.data[dataRowIndex];
+    const writer = entry?.writer ?? rowWriter<unknown>(s.data[dataRowIndex]);
+    const baseRow = writer.row();
     if (baseRow === undefined) {
       skipped.push({ patchIndex, reason: "hole" });
       continue;
     }
+    if (typeof column.readOnly === "function") writer.seal();
     const columnRefused = columnRefusal(s, column, baseRow, source);
     if (columnRefused) {
       skipped.push({ patchIndex, reason: columnRefused });
@@ -459,12 +463,12 @@ export function computeCellPatchBatch(
       } else value = validated.value;
     }
 
-    const prevValue = getCellValue<unknown, typeof column>(baseRow, column);
+    const prevValue = writer.read(column);
     if (sameCellValue(s.cellTypes, column, prevValue, value)) {
       skipped.push({ patchIndex, reason: "no-op" });
       continue;
     }
-    const row = setCellValue<unknown, typeof column>(baseRow, column, value);
+    writer.write(column, value);
     const warningKey = cellErrorKey(patch.rowId, column.id);
     if (warning === undefined) warnings.delete(warningKey);
     else warnings.set(warningKey, { rowId: patch.rowId, columnId: column.id, message: warning });
@@ -473,7 +477,7 @@ export function computeCellPatchBatch(
     const earlier = cells.get(column.id);
     const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value, prev: existingPrev });
-    rowEdits.set(dataRowIndex, { row, cells });
+    rowEdits.set(dataRowIndex, { row: writer.row(), cells, writer });
     priorIds.set(dataRowIndex, patch.rowId);
   }
 

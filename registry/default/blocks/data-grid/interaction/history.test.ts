@@ -181,6 +181,14 @@ describe("invertChange", () => {
 });
 
 describe("applyChange", () => {
+  it("appends rows without reading a row id", () => {
+    let reads = 0;
+    const added = [{ id: "x", name: "X", age: 1 }, { id: "y", name: "Y", age: 2 }];
+    const change: DataChange<Row> = { source: "app", ops: added.map((row, i) => ({ type: "insert", rowId: row.id, row, index: rows.length + i })) };
+    expect(applyChange(rows, change, (row) => (reads++, row.id))).toEqual([...rows, ...added]);
+    expect(reads).toBe(0);
+  });
+
   it("replaces the row found by id for update ops, ignoring stored index", () => {
     const change: DataChange<Row> = {
       source: "edit",
@@ -499,6 +507,22 @@ describe("createHistory", () => {
     expect(history.canUndo).toBe(false);
     expect(history.canRedo).toBe(false);
     expect(history.size).toBe(0);
+  });
+});
+
+describe("createHistory rollbackPart", () => {
+  it("keeps cells apart whose row and column ids join to the same text", () => {
+    type R = { id: string };
+    const write = (rowId: string, columnId: string, prev: number, value: number): DataChange<R> => ({
+      source: "edit",
+      ops: [{ type: "update", rowId, row: { id: rowId }, prev: { id: rowId }, cells: [{ columnId, value, prev }] }],
+    });
+    const failed = write("a", "b\nc", 0, 1);
+    const history = createHistory<R>();
+    history.push(failed);
+    history.push(write("a\nb", "c", 1, 2));
+    expect(history.rollbackPart(failed)).toEqual(failed);
+    expect(history.undo()?.ops[0]).toMatchObject({ rowId: "a\nb", cells: [{ columnId: "c", value: 1 }] });
   });
 });
 

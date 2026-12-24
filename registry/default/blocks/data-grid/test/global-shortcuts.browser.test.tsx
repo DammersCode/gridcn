@@ -328,6 +328,46 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
     expect(gridCells()[1]!.textContent).toBe(originalText);
   });
 
+  describe("a flag that changes at runtime", () => {
+    function ToggleGrid({ first }: { first: boolean }) {
+      const [undo, setUndo] = useState(first);
+      const grid = useDataGridState(makeRows(5), { getRowId: (r) => r.id });
+      return (
+        <div>
+          <button id="toggle" onClick={() => setUndo(!undo)}>toggle</button>
+          <DataGrid {...grid} columns={columns} className="h-[300px]">
+            <DataGridGlobalShortcuts undo={undo} />
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGrid>
+        </div>
+      );
+    }
+
+    async function editThenToggle(first: boolean) {
+      await render(<ToggleGrid first={first} />);
+      await expect.element(page.getByRole("grid")).toBeInTheDocument();
+      const originalText = gridCells()[1]!.textContent;
+      await userEvent.click(gridCells()[1]!);
+      await userEvent.keyboard("Edited");
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByText("Edited")).toBeInTheDocument();
+      await userEvent.click(document.getElementById("toggle")!);
+      await userEvent.keyboard("{Control>}z{/Control}");
+      return originalText;
+    }
+
+    it("turned off, the shortcut stops at once", async () => {
+      await editThenToggle(true);
+      expect(gridCells()[1]!.textContent).toBe("Edited");
+    });
+
+    it("turned on, the shortcut works at once", async () => {
+      const originalText = await editThenToggle(false);
+      expect(gridCells()[1]!.textContent).toBe(originalText);
+    });
+  });
+
   it("stays out of the way while a popup edit session is open (Ctrl+Z in the select list undoes nothing)", async () => {
     type RoleRow = { id: string; name: string; role: string };
     const roleColumns: readonly ColumnDef<RoleRow, unknown>[] = [

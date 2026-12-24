@@ -1,5 +1,5 @@
 import { numberCellType, type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
-import { createTextMatcher, dataIndexOf, stripDiacritics, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { createTextMatcher, dataIndexOf, stripDiacritics, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, selectionRects, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { fieldOf, at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Longest find or replacement text; longer input is cut. */
@@ -197,7 +197,14 @@ export function planReplace(
   const { data } = state;
   const onlySelected = scope === "selection";
   const viewIndex = onlySelected ? state.viewIndex : fullViewOf(state.viewIndex);
-  for (let viewRow = 0; viewRow < viewIndex.length; viewRow++) {
+  let firstRow = 0;
+  let endRow = viewIndex.length;
+  if (onlySelected) {
+    const rects = selectionRects(state.selection, viewIndex.length, columns.length);
+    firstRow = rects.reduce((first, rect) => Math.min(first, rect.y), endRow);
+    endRow = rects.reduce((end, rect) => Math.max(end, rect.y + rect.height), 0);
+  }
+  for (let viewRow = Math.max(firstRow, 0); viewRow < Math.min(endRow, viewIndex.length); viewRow++) {
     const dataIndex = dataIndexOf(viewIndex, viewRow);
     const row = dataIndex === undefined ? undefined : data[dataIndex];
     if (dataIndex === undefined || row === undefined) continue;
