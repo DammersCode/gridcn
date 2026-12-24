@@ -11,7 +11,7 @@ import { firstIndexOfIds } from "../interaction/history";
 import { takenIdUpdates } from "./row-id-claims";
 import type { DataChange } from "../types";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
-import { spareRowShown } from "./spare-row-view";
+import { blankRowCount, spareRowShown } from "./spare-row-view";
 import { createSpareRows } from "./spare-row";
 import type { GateRun } from "./gate-signal";
 
@@ -67,6 +67,12 @@ export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly stri
 export function spareRowOf(store: DataGridStoreWrapper): number | null {
   const s = storesByWrapper.get(store)?.getState();
   return s && spareRowShown(s) ? s.viewIndex.length : null;
+}
+
+/** How many blank rows a fill can reach after the last row; 0 for the classic spare row. */
+export function blankRowsOf(store: DataGridStoreWrapper): number {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? blankRowCount(s) : 0;
 }
 
 /** The rows a fill or paste into the spare row adds through `createRow` with `source`: results or promises of them; `null` when it threw or the grid has no `createRow`. */

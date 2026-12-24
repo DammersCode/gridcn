@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useDataGridReadOnly } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridRootContext, useDataGridSelector, type InteractionLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridLayoutGeometry, useDataGridRootContext, type InteractionLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useFillHandle, type UseFillHandleOptions } from "./use-fill-handle";
 import type { FillStoreApi } from "./fill-store";
 
@@ -10,7 +10,7 @@ import type { FillStoreApi } from "./fill-store";
 function useInteractionLayoutFromContext(): InteractionLayout {
   const ctx = useDataGridRootContext();
   const { layout, headerHeight, pinnedTopHeight, pinnedBottomHeight, direction } = ctx;
-  const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
+  const rowGeometry = useDataGridLayoutGeometry();
   return useMemo(() => {
     // the marker column (when present) is always pinned-left before every data column — same
     // derivation as root.tsx's own interactionLayout memo.

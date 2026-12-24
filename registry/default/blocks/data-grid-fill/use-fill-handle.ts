@@ -37,6 +37,7 @@ import {
   sourceRefusal,
   warnDevOnce,
   spareRowOf,
+  blankRowsOf,
   createSpareRowsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
@@ -387,19 +388,21 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
     },
     [actions, gates, guard, storeApi, callbacksRef],
   );
-  // a strip that reaches the spare row first adds that row through createRow, then writes with it as one change
+  // a strip that reaches past the last row first adds those rows through createRow, then writes with them as one change
   const finishFill = useCallback(
     (now: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
-      if (strip.y + strip.height - 1 !== spareRowOf(storeApi)) return writeFill(now, source, strip, processed);
+      const firstSpareRow = spareRowOf(storeApi);
+      const missing = firstSpareRow === null ? 0 : strip.y + strip.height - firstSpareRow;
+      if (missing <= 0) return writeFill(now, source, strip, processed);
       const run = gates.begin("createRow", fillRefused);
-      const rows = createSpareRowsOf(storeApi, 1, "fill", run);
+      const rows = createSpareRowsOf(storeApi, missing, "fill", run);
       if (!rows) return;
       if (!rows.some(isThenable)) return writeFill(now, source, strip, processed, rows);
       const settle = holdRun(gates, heldRunRef, run);
       const inPlace = sameFillCells(now, source, strip);
       void Promise.all(rows).then((resolved) => {
         const current = storeApi.getState();
-        if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === strip.y + strip.height - 1) writeFill(current, source, strip, processed, resolved);
+        if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === firstSpareRow) writeFill(current, source, strip, processed, resolved);
       }, (error: unknown) => {
         if (settle()) reportCallbackError("createRow rejected, so the fill is cancelled:", error, "[data-grid-fill]");
       }).catch(fillThrew);
@@ -675,11 +678,12 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     const drag = dragRef.current;
     if (!scrollElement || !pointer || !drag) return;
     const s = storeApi.getState();
-    const rowCount = s.viewIndex.length;
+    const blankRows = blankRowsOf(storeApi);
+    const rowCount = s.viewIndex.length + blankRows;
     const colCount = s.visibleColumns.length;
     const pointed = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
     // the spare row is one more row a fill can reach, but not while it sticks over rows further up
-    const spare = spareRowOf(storeApi) !== null;
+    const spare = blankRows === 0 && spareRowOf(storeApi) !== null;
     const overSpare = spare && pointed?.row === rowCount - 1 && scrollElement.ownerDocument.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-spare-row]") != null;
     const coord = overSpare && pointed ? { ...pointed, row: rowCount } : pointed;
     fillStore.getState().setFillPreview(computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount: rowCount + (spare ? 1 : 0), colCount }));

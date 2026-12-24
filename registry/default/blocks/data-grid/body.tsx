@@ -510,6 +510,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           // contiguous rendered span for clamping; an appended off-window active row lies outside it
           clampRowStart={start}
           clampRowEnd={end}
+          pluginRowEnd={blankCount > 0 ? rowWindow.end : undefined}
           // total visible columns (real index space), not the rendered window size — bands and
           // pin-zone segmentation must span the FULL grid width
           colCount={layout.pins.length}
@@ -523,6 +524,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         )}
         {/* the end edge of the `renderHeaderEnd` track down the rendered rows; the track holds no cells */}
         {end > start && (layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
+        {/* an absolute overlay finds no grid line below the data rows unless an item in the flow makes the tracks */}
+        {rowWindow.end > rowCount && <div aria-hidden="true" style={{ gridColumnStart: 1, gridRowStart: rowWindow.end - gridOrigin }} />}
         {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}
         {spareMode === "inline" && blankCount === 0 && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>

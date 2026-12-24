@@ -16,11 +16,11 @@ const columns = [
 // an async schema that accepts every value
 const asyncNumber = { "~standard": { version: 1 as const, vendor: "test", validate: (value: unknown) => Promise.resolve({ value }) } };
 
-type HarnessProps = { changes: DataChange<Row>[]; created: string[]; rowCount?: number; pending?: Promise<void>; processing?: Promise<void>; asyncValue?: boolean; onSetColumns?: (set: (next: typeof columns) => void) => void; onSetRows?: (set: (next: (rows: readonly Row[]) => readonly Row[]) => void) => void };
+type HarnessProps = { changes: DataChange<Row>[]; created: string[]; rowCount?: number; pending?: Promise<void>; processing?: Promise<void>; asyncValue?: boolean; blank?: boolean; onSetColumns?: (set: (next: typeof columns) => void) => void; onSetRows?: (set: (next: (rows: readonly Row[]) => readonly Row[]) => void) => void };
 
 const asyncColumns = columns.map((column) => (column.id === "value" ? { ...column, validate: asyncNumber } : column));
 
-function Harness({ changes, created, rowCount = 2, pending, processing, asyncValue = false, onSetRows, onSetColumns }: HarnessProps) {
+function Harness({ changes, created, rowCount = 2, pending, processing, asyncValue = false, blank = false, onSetRows, onSetColumns }: HarnessProps) {
   const { plugin } = useDataGridFill(processing ? { processFill: (fill) => processing.then(() => fill.cells) } : {});
   const [shown, setShown] = useState(columns);
   onSetColumns?.(setShown);
@@ -32,7 +32,7 @@ function Harness({ changes, created, rowCount = 2, pending, processing, asyncVal
       columns={asyncValue ? asyncColumns : shown}
       getRowId={(r) => r.id}
       plugins={[plugin]}
-      spareRow
+      spareRow={blank ? "grow" : true}
       createRow={(index, ctx) => {
         created.push(ctx.source ?? "");
         const row = { id: `n${index}`, label: "", value: null };
@@ -150,5 +150,42 @@ describe("fill into the spare row", () => {
     await vi.waitFor(() => expect(changes).toHaveLength(1));
     expect(created).toEqual([]);
     expect(changes[0]!.ops.length).toBeLessThan(40);
+  });
+});
+
+describe("a fill into the blank rows of spareRow=\"grow\"", () => {
+  async function dragIntoBlanks(offset: number, props: Partial<HarnessProps> = {}) {
+    const changes: DataChange<Row>[] = [];
+    const created: string[] = [];
+    await render(<Harness changes={changes} created={created} blank {...props} />);
+    await vi.waitFor(() => expect(cellOf(1, 1)).toBeTruthy());
+    await userEvent.click(cellOf(0, 1));
+    cellOf(1, 1).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, shiftKey: true, pointerId: 1 }));
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("fillHandle"))).toBeTruthy());
+    const rowHeight = cellOf(0, 1).getBoundingClientRect().height;
+    const layer = document.querySelector<HTMLElement>("[data-grid-blank-rows]")!.getBoundingClientRect();
+    const at = { clientX: cellOf(0, 1).getBoundingClientRect().left + 5, clientY: layer.top + (offset + 0.5) * rowHeight };
+    document.querySelector<HTMLElement>(gridAttrSelector("fillHandle"))!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 2, ...at }));
+    await frame();
+    const preview = document.querySelector<HTMLElement>(gridAttrSelector("fillPreview"))?.getBoundingClientRect();
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 2 }));
+    return { changes, created, preview, layer, rowHeight };
+  }
+
+  it("creates every row the drag covers and continues the series, as one change", async () => {
+    const { changes, created, preview, layer, rowHeight } = await dragIntoBlanks(2);
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(created).toEqual(["fill", "fill", "fill"]);
+    expect(changes[0]!.ops.map((op) => (op.type === "insert" ? op.row.value : null))).toEqual([6, 8, 10]);
+    expect(Math.abs(preview!.top - layer.top)).toBeLessThan(1);
+    expect(Math.abs(preview!.height - 3 * rowHeight)).toBeLessThan(1);
+  });
+
+  it("waits for the promises of createRow", async () => {
+    const { changes } = await dragIntoBlanks(1, { pending: Promise.resolve() });
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]!.ops.map((op) => (op.type === "insert" ? op.row.value : null))).toEqual([6, 8]);
   });
 });

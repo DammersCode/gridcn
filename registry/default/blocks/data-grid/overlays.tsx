@@ -255,6 +255,8 @@ export type DataGridOverlaysProps = {
    */
   clampRowStart?: number | undefined;
   clampRowEnd?: number | undefined;
+  /** The clamp end of the plugin overlays when blank rows follow the data rows; default `clampRowEnd`. */
+  pluginRowEnd?: number | undefined;
   /** Total number of visible columns (real index space) — NOT the rendered column-window size, so pin-zone segmentation can reach a pinned-right zone far outside the current window. */
   colCount: number;
   /** 1-based grid-column offset added to every data-space rect.x; 2 when a marker column occupies track 1, else 1 (default). */
@@ -305,7 +307,7 @@ export function hasAnyPin(pinTrack: PinTrackData | undefined): pinTrack is PinTr
  * BEFORE the active-cell ring, so local focus always wins visually over plugin content.
  */
 export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
-  const { windowStart, rowCount, clampRowStart, clampRowEnd, colCount, colOffset = 1, pinTrack } = props;
+  const { windowStart, rowCount, clampRowStart, clampRowEnd, pluginRowEnd, colCount, colOffset = 1, pinTrack } = props;
   // The compiler can't lower a binary expression as a destructure default; resolve the defaults here.
   const clampedRowStart = clampRowStart ?? windowStart;
   const clampedRowEnd = clampRowEnd ?? windowStart + rowCount;
@@ -422,7 +424,7 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
             key={name}
             windowStart={windowStart}
             clampRowStart={clampedRowStart}
-            clampRowEnd={clampedRowEnd}
+            clampRowEnd={pluginRowEnd ?? clampedRowEnd}
             colCount={colCount}
             colOffset={colOffset}
             pinTrack={pinTrack}
