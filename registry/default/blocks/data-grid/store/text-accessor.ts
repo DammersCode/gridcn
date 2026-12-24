@@ -1,7 +1,7 @@
 import type { CellType } from "../types";
 import { defaultCompareText, type CellAccessor } from "../sort-filter";
 import { builtinKeyPlan } from "../sort-filter/builtin-sort-keys";
-import { EMPTY_SORT_VALUE, type SortKeyReader } from "../sort-filter/keyed-sort";
+import { deriveSortKeys, EMPTY_SORT_VALUE, type SortKeyReader } from "../sort-filter/keyed-sort";
 import { untypedSort } from "../sort-filter/untyped-sort";
 import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCase } from "../cell-types/capabilities";
 import { toSafeText } from "../cell-types/safe-text";
@@ -206,7 +206,7 @@ export function textAccessorFor(
     };
     return { ...rest, read } as SortKeyReader; // rest plus read makes up the sort key reader
   };
-  if (errorScope) accessor.sortKeyCache = sortKeyCacheOf(errorScope, data, cellTypes, (columnId) => byId.get(columnId));
+  if (errorScope) accessor.sortKeyCache = sortKeyCacheOf(errorScope, data, cellTypes, (columnId) => byId.get(columnId), (kept, columnId, alignment) => deriveSortKeys(kept, accessor, columnId, alignment, data.length));
 
   accessor.isEmpty = (rowIndex, columnId) => {
     const column = byId.get(columnId);
