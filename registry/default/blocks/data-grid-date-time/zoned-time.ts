@@ -3,33 +3,52 @@ export type WallTime = { year: number; month: number; day: number; hour: number;
 
 const DAY_MS = 86_400_000;
 const MAX_ZONES = 1000;
-const OFFSET_TEXT = /^GMT(?:([+-])(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+const OFFSET_TEXT = /\bGMT(?:([+-])(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
 
-const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+const MAX_DAYS = 10_000;
+
+type OffsetSpan = { from: number; to: number; offset: number };
+type ZoneOffsets = { format: Intl.DateTimeFormat; days: Map<number, OffsetSpan> };
+
+const zones = new Map<string, ZoneOffsets>();
 
 // The offset name, not the wall parts: Intl writes year 0 as year 1 BC, and its parts drop the milliseconds.
-function offsetFormat(timeZone: string): Intl.DateTimeFormat {
-  let format = offsetFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset", year: "numeric" });
-    if (offsetFormats.size >= MAX_ZONES) offsetFormats.clear();
-    offsetFormats.set(timeZone, format);
+function zoneOffsets(timeZone: string): ZoneOffsets {
+  let zone = zones.get(timeZone);
+  if (!zone) {
+    zone = { format: new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset", year: "numeric" }), days: new Map() };
+    if (zones.size >= MAX_ZONES) zones.clear();
+    zones.set(timeZone, zone);
   }
-  return format;
+  return zone;
+}
+
+function readOffset(format: Intl.DateTimeFormat, instantMs: number, timeZone: string): number {
+  const match = OFFSET_TEXT.exec(format.format(instantMs));
+  if (!match) throw new RangeError(`no UTC offset for the time zone ${timeZone}`);
+  if (match[1] === undefined) return 0;
+  const ms = (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000;
+  return match[1] === "-" ? -ms : ms;
 }
 
 /** The offset from UTC in ms of `timeZone` at the instant; throws a `RangeError` for a zone `Intl` rejects. */
 function offsetAt(instantMs: number, timeZone: string): number {
   // the column default; its offset is 0 at every instant, so the Intl call is skipped
   if (timeZone === "UTC") return 0;
-  const name = offsetFormat(timeZone)
-    .formatToParts(instantMs)
-    .find((part) => part.type === "timeZoneName")?.value;
-  const match = OFFSET_TEXT.exec(name ?? "");
-  if (!match) throw new RangeError(`no UTC offset for the time zone ${timeZone}`);
-  if (match[1] === undefined) return 0;
-  const ms = (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000;
-  return match[1] === "-" ? -ms : ms;
+  const { format, days } = zoneOffsets(timeZone);
+  const day = Math.floor(instantMs / DAY_MS);
+  const span = days.get(day);
+  // no zone changes its offset and back within one day, so two reads of a day that agree hold between them
+  if (span && instantMs >= span.from && instantMs <= span.to) return span.offset;
+  const offset = readOffset(format, instantMs, timeZone);
+  if (!span) {
+    if (days.size >= MAX_DAYS) days.clear();
+    days.set(day, { from: instantMs, to: instantMs, offset });
+  } else if (span.offset === offset) {
+    span.from = Math.min(span.from, instantMs);
+    span.to = Math.max(span.to, instantMs);
+  }
+  return offset;
 }
 
 /** The wall time as ms since the epoch read as UTC; `setUTCFullYear` keeps the years 0 to 99. */
