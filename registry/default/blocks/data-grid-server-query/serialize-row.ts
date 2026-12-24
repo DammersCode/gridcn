@@ -84,7 +84,8 @@ export function serializeRow(row: Record<string, unknown>, projection: readonly 
   for (const column of projection) {
     const value = serializeValue(Object.hasOwn(row, column.id) ? row[column.id] : null, column);
     // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
-    Object.defineProperty(out, column.id, { value, enumerable: true, writable: true, configurable: true });
+    if (column.id === "__proto__") Object.defineProperty(out, column.id, { value, enumerable: true, writable: true, configurable: true });
+    else out[column.id] = value;
   }
   return out;
 }
