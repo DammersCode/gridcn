@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createGroupStore, landGroups, landRows, layoutView, listFor } from "./group-lists";
 import type { ServerGroupRow } from "./read-groups-answer";
-import { layoutTreeView, treeListFor } from "./tree-lists";
+import { checkTreeShift, layoutTreeView, treeListFor } from "./tree-lists";
 import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 /** A 100k-root tree under the default held-row budget: 10k roots loaded, 100 of them open with 50 loaded children each. */
@@ -47,6 +47,18 @@ describe("server tree layout perf", () => {
     const reference = bestMs(() => layoutView(groups, () => true, () => undefined));
     const laid = bestMs(() => layoutTreeView(tree, options));
     expect(laid).toBeLessThan(budget({ floor: 60, cap: 600, k: 6, reference }));
+  });
+
+  it("checks a landed block against 10k loaded roots without indexing them", () => {
+    const store = treeStore();
+    const top = listFor(store, [], null);
+    const landed = top.entries.slice(0, BLOCK);
+    const writes = vi.spyOn(Map.prototype, "set");
+    const checked = checkTreeShift(store, top, 0, landed);
+    const count = writes.mock.calls.length;
+    writes.mockRestore();
+    expect(checked).toBe("ok");
+    expect(count).toBeLessThan(2 * BLOCK);
   });
 
   it("lays out a 255-deep chain of lists that each claim 10,000,000 rows in the time of a chain that claims 1", () => {

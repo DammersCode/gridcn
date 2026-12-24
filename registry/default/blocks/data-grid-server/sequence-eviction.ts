@@ -34,15 +34,15 @@ export function evictedBlocksIn(blocks: readonly SeqBlock[], range: RowRange): S
   return found;
 }
 
-/** Moves the blocks after a local insert (`delta` 1) or delete (`delta` -1) at `index`. */
+/** Moves the blocks after a local insert (`delta` 1) or delete (`delta` -1) at `index`, in place; returns them without an emptied block. */
 export function shiftBlocks(blocks: SeqBlock[], index: number, delta: 1 | -1): SeqBlock[] {
-  const shifted: SeqBlock[] = [];
+  let emptied = false;
   for (const block of blocks) {
-    if (block.local >= index + (delta === 1 ? 0 : 1)) shifted.push({ ...block, local: block.local + delta });
-    else if (index < block.local + block.length) shifted.push({ ...block, length: block.length + delta });
-    else shifted.push(block);
+    if (block.local >= index + (delta === 1 ? 0 : 1)) block.local += delta;
+    else if (index < block.local + block.length) block.length += delta;
+    if (block.length <= 0) emptied = true;
   }
-  return shifted.filter((block) => block.length > 0);
+  return emptied ? blocks.filter((block) => block.length > 0) : blocks;
 }
 
 type EvictInput<TData> = {

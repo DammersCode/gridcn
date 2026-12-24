@@ -230,3 +230,17 @@ describe("tree lists", () => {
     expect([...failed.keys()]).toEqual(["|0"]);
   });
 });
+
+describe("a tree answer longer than a block", () => {
+  it("is no shift while each row keeps its offset in the next block", () => {
+    const store = createGroupStore<{ id: string }>([], 2, false, { idOf: (row) => row.id, isOpen: () => false });
+    const top = listFor(store, [], null);
+    const rows = ["a", "b", "c", "d"].map((id) => ({ id }));
+    landRows(store, top, 0, rows.slice(0, 2), 4, 1, () => false);
+    landRows(store, top, 1, rows.slice(2), 4, 2, () => false);
+    expect(checkTreeShift(store, top, 0, rows)).toBe("ok");
+    expect(top.conflicts).toBe(0);
+    expect(checkTreeShift(store, top, 0, [...rows].reverse())).toBe("ok");
+    expect(top.conflicts).toBe(1);
+  });
+});

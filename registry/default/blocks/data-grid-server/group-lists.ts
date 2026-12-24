@@ -92,12 +92,14 @@ export function landGroups<TData>(store: GroupStore<TData>, list: GroupList<TDat
   if (list.kind !== "groups") return "failed";
   const size = store.blockSize;
   const start = block * size;
+  let landed: Set<string> | undefined;
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
+    landed ??= new Set(groups.map((group) => groupKeyText(group.key)));
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
       const entry = list.entries[offset];
-      if (entry) elsewhere.set(groupKeyText(entry.key), offset);
+      if (entry && landed.has(groupKeyText(entry.key))) elsewhere.set(groupKeyText(entry.key), offset);
     }
   }
   const shifted = groups.some((group, index) => {
@@ -208,7 +210,7 @@ function shellOf<TData>(store: GroupStore<TData>, list: GroupList<TData>, group:
 }
 
 // An unchanged group keeps its slot object, so the grid keeps its group node and the row skips its render.
-const slotOfEntry = new WeakMap<object, { list: object; slot: ServerGroupSlot }>();
+const slotOfEntry = new WeakMap<object, { list: object; id: string; slot: ServerGroupSlot }>();
 
 /** Lays the open lists out as view rows. A child list that is not loaded yet shows as unloaded rows, sized by the `childCount` of its group. `topWindow` cuts the top level to one page of groups. The walk stops at `cap` view rows (default `MAX_ROW_COUNT`) and calls `onCapped` once. Under pivot a group of the innermost level never opens and has `childCount: 0`, so no rows list is laid. */
 export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: string, level: number) => boolean, statusOf: (groupId: string) => "loading" | "failed" | undefined, topWindow?: { start: number; end: number }, { cap = MAX_ROW_COUNT, onCapped }: { cap?: number | undefined; onCapped?: (() => void) | undefined } = {}): GroupView<TData> {
@@ -242,15 +244,16 @@ export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: st
         view.holes++;
         continue;
       }
-      const path = [...list.path, { columnId: at(store.groupBy, list.path.length), key: group.key }];
-      const id = groupIdOf(path);
+      const cached = slotOfEntry.get(group);
+      const reused = cached?.list === list ? cached : undefined;
+      const path = reused?.slot.path ?? [...list.path, { columnId: at(store.groupBy, list.path.length), key: group.key }];
+      const id = reused?.id ?? groupIdOf(path);
       const leaf = pivoted && path.length === store.groupBy.length;
       const open = !leaf && isOpen(id, path.length);
       const status = open ? statusOf(id) : undefined;
       const viewRow = view.data.length;
       const childCount = leaf ? 0 : group.childCount;
-      const reused = slotOfEntry.get(group);
-      const same = reused?.list === list && reused.slot.viewRow === viewRow && reused.slot.childCount === childCount && reused.slot.status === status;
+      const same = reused !== undefined && reused.slot.viewRow === viewRow && reused.slot.childCount === childCount && reused.slot.status === status;
       if (same && reused.slot.count === group.totalRowCount && reused.slot.label === group.label && reused.slot.aggregates === group.aggregates && reused.slot.pivotCells === group.cells) view.slots.push(reused.slot);
       else {
         const slot: ServerGroupSlot = {
@@ -263,11 +266,11 @@ export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: st
           ...(group.cells ? { pivotCells: group.cells } : null),
           ...(status ? { status } : null),
         };
-        slotOfEntry.set(group, { list, slot });
+        slotOfEntry.set(group, { list, id, slot });
         view.slots.push(slot);
       }
       view.data.push(undefined);
-      if (open) walk(listFor(store, path, group.childCount));
+      if (open) walk(store.lists.get(id) ?? listFor(store, path, group.childCount));
       if (capped) return;
     }
   }
