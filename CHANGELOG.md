@@ -7,7 +7,7 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 2.3.5 - 2026-12-24
 
 - **Breaking:** `getRowId` is required for a row type without a string or number `id` field, also for an optional one such as `id?: string`. This covers `DataGrid`, `DataGridProvider`, `useDataGridStoreProps`, `useDataGridState`, `useDataGridServerRows` in both modes, and `applyChange`. Before, such a grid compiled and threw at the first read of a row id. Pass `getRowId`, or make `id` required in the row type. A wrapper that passes on `DataGridProps<TRow>` needs `TRow extends { id: string | number }`, or `DataGridProps<TRow> & RowIdProps<TRow>` as its props. <!-- row: required-get-row-id -->
 - **Breaking:** `getRowId` in the result of `useDataGridState` is always a function. Without the option, it is the default that reads the `id` field. Code that builds a `UseDataGridStateResult` by hand, such as a test, needs a `getRowId`. Code that spreads the result into a grid needs no change. <!-- row: state-result-get-row-id -->
@@ -21,7 +21,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Made a live tick on a grouped grid with aggregates about 3.6 times faster at 100,000 rows. The aggregate values do not change, to the last digit.
 - Made the quick search and Find faster for words that no number can contain, for example 49 ms down to 27 ms per keystroke at 100,000 rows. The matches do not change.
 - Made the `dateTime` column faster at 100,000 rows: a sort fell from about 2.4 s to 0.35 s, and the header filter list in a named time zone from about 0.9 s to 0.15 s.
-- Made the status bar stats faster for two or more ranges (61 ms down to 4 ms for 200,000 cells) and for a selection move beside checked tree rows.
+- Made the status bar stats faster for two or more ranges (27 ms down to 4 ms for 200,000 cells) and for a selection move beside checked tree rows.
 - Made a keystroke in the search box of the header filter faster in a project without the React Compiler: 71 ms down to 37 ms in Chromium at 100,000 values.
 - Made a replace in the selection read only the selected rows, and made the presence overlay render only the highlight that moved.
 - Made `useDataGridServerRows` faster with many loaded rows or groups: a repeated layout of 10,000 groups, the arrival of a block in a long group or tree list, and row inserts and deletes in scroll mode. `data-grid-server-query` writes the rows of an answer 2 to 3 times faster.
