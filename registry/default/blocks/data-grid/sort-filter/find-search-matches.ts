@@ -18,6 +18,13 @@ export function followSearchHit(matches: readonly SearchMatch[], hit: SearchHit 
   return found;
 }
 
+/** A character that `String(n)` writes for no number: not a digit, sign, point, or letter of `NaN`, `Infinity`, and `1e21`. */
+const NOT_IN_NUMBER_TEXT = /[^-+.0-9aefinty]/i;
+const missesNumbers = new WeakSet<(text: string) => boolean>();
+
+/** Whether a {@link createTextMatcher} test matches the plain text of no number, so a scan can leave numbers unread. */
+export const neverMatchesNumbers = (test: (text: string) => boolean): boolean => missesNumbers.has(test);
+
 /**
  * The cell-text predicate behind the quick search: the trimmed `search` as a literal substring (or,
  * with `wholeCell`, the whole text), case-insensitive unless `matchCase`, without the accent marks
@@ -30,7 +37,9 @@ export function createTextMatcher(search: string, options: SearchOptions & { ign
   const needle = fold(trimmed);
   // A text of only marks U+0300 to U+036F folds to "", which every text contains.
   if (needle === "") return null;
-  return options.wholeCell ? (text) => fold(text) === needle : (text) => fold(text).includes(needle);
+  const test = options.wholeCell ? (text: string) => fold(text) === needle : (text: string) => fold(text).includes(needle);
+  if (NOT_IN_NUMBER_TEXT.test(needle)) missesNumbers.add(test);
+  return test;
 }
 
 /** Most words of one search; later words are dropped. */
@@ -80,6 +89,9 @@ export function matchedColumns(matchers: readonly ((text: string) => boolean)[],
   return found.size === matchers.length ? columns : null;
 }
 
+/** Rows that a one-word scan reads cell by cell before it goes column by column. */
+const FIRST_SCAN_ROWS = 4096;
+
 /**
  * Finds every cell of `columnIds` that matches a word of `search`, in the rows where each word matches
  * some cell (one word with `options.byWord: false`), in row-major order: the order next/prev navigation
@@ -103,13 +115,21 @@ export function findSearchMatches(
   const readSearchText = searchTextReader(accessor);
   const [only] = matchers;
   if (only && matchers.length === 1) {
-    // the one-word scan is the hot path at 100k rows, so it allocates nothing per row
-    for (let row = 0; row < rowCount; row++) {
+    /** Adds the hits of one row; whether the cap is reached. */
+    const scanRow = (row: number): boolean => {
       for (const columnId of columnIds) {
         if (!only(readSearchText(row, columnId))) continue;
         matches.push({ row, columnId });
-        if (maxMatches !== undefined && matches.length >= maxMatches) return matches;
+        if (maxMatches !== undefined && matches.length >= maxMatches) return true;
       }
+      return false;
+    };
+    const cellByCell = accessor.searchRows ? Math.min(rowCount, FIRST_SCAN_ROWS) : rowCount;
+    for (let row = 0; row < cellByCell; row++) if (scanRow(row)) return matches;
+    // A rare word walks many rows: whole columns find its rows first, in blocks that double so a common word still stops early.
+    for (let from = cellByCell, size = cellByCell; from < rowCount; from += size, size *= 2) {
+      const block = Array.from({ length: Math.min(size, rowCount - from) }, (_, i) => from + i);
+      for (const row of accessor.searchRows?.(columnIds, only, block) ?? block) if (scanRow(row)) return matches;
     }
     return matches;
   }

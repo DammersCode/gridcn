@@ -28,7 +28,7 @@ import { selectCell } from "../selection/selection-ops";
 import { keepsCheckedRows } from "./hidden-checked-rows";
 import { carryViewShape, viewShapeOfView } from "./view-shape";
 import { groupedPageSpan } from "./view-paging";
-import { dataIndexOf, recordKeyAt, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
+import { dataIndexOf, groupLayoutOfView, recordKeyAt, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { computeGroupedView, type GroupingInput } from "./group-view";
 import { treeHitsToView, treeLeavesOf } from "./feature-slots";
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
@@ -588,6 +588,19 @@ export function computeSearchMatches(base: SearchSource, next?: Partial<SearchSo
     getSearchText: (viewRow, columnId) => pivotText(viewRow, columnId) ?? readSearchText(dataIndexOf(rows, viewRow) ?? -1, columnId),
     getValue: (viewRow, columnId) => dataAccessor.getValue?.(dataIndexOf(rows, viewRow) ?? -1, columnId),
     filterMatch: (columnId, operator) => dataAccessor.filterMatch?.(columnId, operator),
+    // Only over a flat view of every row, so no row is read that the cell-by-cell scan leaves out.
+    searchRows:
+      rows.length !== data.length || groupLayoutOfView(rows) !== null || rows !== searched
+        ? undefined
+        : (columnIds, test, viewRows) => {
+            const mark = new Uint8Array(data.length);
+            for (const viewRow of viewRows) mark[at(rows, viewRow)] = 1;
+            // data order, not view order: a sorted view would jump through memory once per column
+            const dataRows: number[] = [];
+            for (let row = 0; row < mark.length; row++) if (mark[row] === 1) dataRows.push(row);
+            for (const row of dataAccessor.searchRows?.(columnIds, test, dataRows) ?? dataRows) mark[row] = 2;
+            return viewRows.filter((viewRow) => mark[at(rows, viewRow)] === 2);
+          },
   };
   const scanned = findSearchMatches(
     rows.length,

@@ -2,7 +2,9 @@ import type { CellType } from "../types";
 import { defaultCompareText, type CellAccessor } from "../sort-filter";
 import { builtinKeyPlan } from "../sort-filter/builtin-sort-keys";
 import { deriveSortKeys, EMPTY_SORT_VALUE, type SortKeyReader } from "../sort-filter/keyed-sort";
+import { neverMatchesNumbers } from "../sort-filter/find-search-matches";
 import { untypedSort } from "../sort-filter/untyped-sort";
+import { numberCellType } from "../cell-types/number";
 import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCase } from "../cell-types/capabilities";
 import { toSafeText } from "../cell-types/safe-text";
 import { reportTextThrow } from "../cell-types/display-text";
@@ -34,6 +36,10 @@ function searchTextFor(column: AnyColumnDef, cellTypes: Record<string, CellType>
 }
 
 type SearchEntry = { column: AnyColumnDef; toSearchText: ((value: unknown) => string) | null };
+
+/** Whether the column searches a number as `String(n)`: it has no declared type, or the built-in `number` type. */
+const writesPlainNumbers = ({ column, toSearchText }: SearchEntry, cellTypes: Record<string, CellType> | undefined): boolean =>
+  toSearchText === null || (column.type !== undefined && cellTypes?.[column.type]?.toSearchText === numberCellType.toSearchText);
 
 const searchTextOf = (entry: SearchEntry, value: unknown): string => (value == null ? "" : entry.toSearchText ? entry.toSearchText(value) : toSafeText(value));
 
@@ -110,7 +116,13 @@ export function textAccessorFor(
       }
       // the columns read cell by cell run last, over the rows the dictionaries left
       for (const entry of cellByCell) {
-        for (const row of rows) if (hit[row] === 0 && test(accessor.getSearchText?.(row, entry.column.id) ?? "")) hit[row] = 1;
+        const skipsNumbers = neverMatchesNumbers(test) && writesPlainNumbers(entry, cellTypes);
+        for (const rowIndex of rows) {
+          const row = data[rowIndex];
+          if (hit[rowIndex] !== 0) continue;
+          const value = row === undefined ? undefined : rawCellValue(entry.column, row);
+          if (!(skipsNumbers && typeof value === "number") && test(searchTextOf(entry, value))) hit[rowIndex] = 1;
+        }
       }
       return rows.filter((row) => hit[row] === 1);
     },
