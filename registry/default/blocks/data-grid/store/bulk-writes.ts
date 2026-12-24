@@ -175,7 +175,8 @@ function withoutGapRows(s: DataGridStoreState, ops: readonly DataOp<unknown>[], 
 
 /** The cursor where the user has it; rows that opened the next page take a cursor in the blank rows with them. */
 function keptCursor(s: DataGridStoreState, next: DataGridStoreState): Partial<DataGridStoreState> {
-  if (next.page === s.page || s.activeCell === null || s.activeCell.row < s.viewIndex.length) return {};
+  // set even when it stays: a cursor that is not in the patch moves down with the last row
+  if (next.page === s.page || s.activeCell === null || s.activeCell.row < s.viewIndex.length) return { activeCell: s.activeCell, selection: s.selection };
   const activeCell = { row: s.activeCell.row - s.viewIndex.length, col: s.activeCell.col };
   return { activeCell, selection: selectCellOf(next, activeCell) };
 }

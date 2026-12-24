@@ -12,7 +12,7 @@ type Col = ColumnDef<Row, unknown>;
 const col = (id: string, extra: Partial<Col> = {}): Col => ({ id, header: id, accessorKey: id, ...extra });
 const row = (id: string): Row => ({ id, a: `a-${id}`, b: `b-${id}` });
 
-type Extra = Partial<Pick<DataGridSyncProps<Row>, "onBeforeEditStart" | "enablePasteNewRows" | "sortState" | "pageSize" | "page" | "gateTimeoutMs" | "spareColumn" | "createRow" | "readOnly" | "onError">>;
+type Extra = Partial<Pick<DataGridSyncProps<Row>, "onBeforeEditStart" | "enablePasteNewRows" | "sortState" | "pageSize" | "page" | "gateTimeoutMs" | "spareColumn" | "createRow" | "readOnly" | "onError" | "spareRow" | "columns" | "defaultFilterState">>;
 
 /** An app whose `insert` answers only when the test says so. */
 function mount({ rows = [row("r0"), row("r1")], extra = {}, define = (id: string) => col(id), sync = false, byIndex = false }: { rows?: Row[]; extra?: Extra; define?: (id: string) => Col; sync?: boolean; byIndex?: boolean } = {}) {
@@ -518,6 +518,58 @@ describe("texts typed across a blank row while createRow answers", () => {
     await grid.settle();
     expect(grid.get().data).toHaveLength(4);
     expect(grid.get().data[3]).toMatchObject(end === "commits" ? { a: "x", right0: "z" } : { right0: "z" });
+  });
+
+  it.each<number | "grow">([3, "grow"])("open the second one on the row the first one made (spareRow=%s)", async (spareRow) => {
+    const { grid, start, settleRows } = mountSlow({ spareRow });
+    start({ row: 2, col: 0 }, "x");
+    act(() => grid.get().actions.selectCellAt({ row: 2, col: 1 }));
+    await grid.settle();
+    act(() => grid.get().actions.startEditingAt({ row: 2, col: 1 }, "y"));
+    await settleRows();
+    expect(grid.get()).toMatchObject({ activeCell: { row: 2, col: 1 }, editing: { coord: { row: 2, col: 1 }, initialText: "y" } });
+    act(() => grid.get().actions.commitEditing("y"));
+    await grid.settle();
+    expect(grid.get().data).toHaveLength(3);
+    expect(grid.get().data[2]).toMatchObject({ a: "x", b: "y" });
+  });
+
+  it("keep a start that onBeforeEditStart decides on when the row becomes real", async () => {
+    const { grid, start, settleRows } = mountSlow({ onBeforeEditStart: () => true });
+    grid.type({ row: 2, col: 2 }, "z");
+    await grid.settle();
+    await grid.answer();
+    start({ row: 2, col: 1 }, "y");
+    await settleRows();
+    expect(grid.get().data).toHaveLength(3);
+    expect(grid.get()).toMatchObject({ activeCell: { row: 2, col: 1 }, editing: { coord: { row: 2, col: 1 }, initialText: "y" } });
+  });
+
+  it("both land when a filter hides the row the first one made", async () => {
+    const { grid, start, settleRows } = mountSlow({ pageSize: 5, defaultFilterState: [{ columnId: "a", operator: "contains", value: "a-" }] });
+    start({ row: 2, col: 0 }, "x");
+    act(() => grid.get().actions.selectCellAt({ row: 2, col: 1 }));
+    await grid.settle();
+    act(() => grid.get().actions.startEditingAt({ row: 2, col: 1 }, "y"));
+    await settleRows();
+    expect(grid.get().data).toHaveLength(3);
+    expect(grid.get().data[2]).toMatchObject({ a: "x", b: "y" });
+  });
+
+  it.each(["rejects", "times out"])("land when the async validate of a checkbox in the blank rows %s", async (end) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let fail!: (error: Error) => void;
+    const validate: NonNullable<Col["validate"]> = { "~standard": { version: 1, vendor: "test", validate: () => new Promise((_, reject) => (fail = reject)) } };
+    const grid = mount({ extra: { columns: [col("a"), { ...col("b"), type: "checkbox", validate }], gateTimeoutMs: end === "times out" ? 20 : undefined } });
+    act(() => grid.internal()._activateCellAt({ row: 2, col: 1 }));
+    expect(grid.get().spareDraft).not.toBeNull();
+    if (end === "rejects") await act(async () => fail(new Error("offline")));
+    else await act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+    await grid.settle();
+    expect(grid.get().spareDraft).toBeNull();
+    act(() => grid.internal()._landBlankWrites([{ coord: { row: 2, col: 0 }, rowId: null, columnId: "a", text: "z" }]));
+    await grid.settle();
+    expect(grid.get().data[2]).toMatchObject({ a: "z" });
   });
 
   it("keep the start in a blank row when a text in a blank column lands meanwhile", async () => {

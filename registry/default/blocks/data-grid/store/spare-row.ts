@@ -66,7 +66,8 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
   /** Another write made the row real while `createRow` answered: the edit starts there. */
   const startOnRealRow = (): void => {
     const { at, text } = start;
-    if (at.coord.row === -1 || at.coord.col === -1) return;
+    // a filter, a page, or a hidden column keeps the cell out of view
+    if (at.coord.row === -1 || at.coord.col === -1) return keepText();
     if (activate) getInternalActions(api)._activateCellAt(at.coord);
     else get().actions.startEditingAt(at.coord, text);
   };
@@ -181,12 +182,16 @@ export function commitSpareActivation(env: WriteEnv, coord: ViewCoord, value: un
   if (!draft || !column || gestureRefusal(s)) return null;
   const result = computeCommit(withSpareDraft(s), coord, value, verdict);
   const ref = { rowId: draft.rowId, columnId: column.id };
-  if ("pending" in result) return env.verdicts.holdCell(ref, result.pending, (settled) => {
+  if ("pending" in result) {
+    const held = env.verdicts.holdCell(ref, result.pending, (settled) => {
       const now = get();
       // rows and columns can move while the schema answers
       const at = { row: draftRowOf(now), col: now.visibleColumns.findIndex((shown) => shown.id === column.id) };
       return now.spareDraft === draft ? commitSpareActivation(env, at, value, settled) : null;
     });
+    // no answer, no write: the draft has no editor that would drop it
+    return held.finally(() => get().spareDraft === draft && set({ spareDraft: null }));
+  }
   if ("error" in result) {
     set({ spareDraft: null });
     env.emitBulkRejections("edit", [{ ...ref, viewRowIndex: coord.row, value, message: result.error }]);
