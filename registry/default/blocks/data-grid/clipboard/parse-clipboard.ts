@@ -22,7 +22,7 @@ function rawMatchesCell(raw: string, cell: Element): boolean {
 /** Converts a table cell's DOM content to text, treating `<br>` as a newline and separating block-level children (e.g. Apple Numbers' `<p>` per line) with one. */
 function cellNodeToText(cell: Element): string {
   const raw = cell.getAttribute("data-gridcn-raw");
-  if (raw !== null && rawMatchesCell(raw, cell)) return raw;
+  if (raw !== null && ((cell.childElementCount === 0 && cell.textContent === raw) || rawMatchesCell(raw, cell))) return raw;
 
   let out = "";
   for (const node of Array.from(cell.childNodes)) {
