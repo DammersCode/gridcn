@@ -6,7 +6,7 @@ import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { rowGestureAt } from "./row-gestures";
 import type { StoreKit } from "./store-kit";
 import type { DataGridInternalActions } from "./types";
-import { lastCursorRow } from "./spare-row-view";
+import { blankRowsFor, lastCursorRow } from "./spare-row-view";
 
 type MoveOptions = Parameters<DataGridInternalActions["_moveActiveCell"]>[1];
 
@@ -37,7 +37,7 @@ function moveActiveCell({ set, get }: StoreKit, d: Parameters<DataGridInternalAc
   else set({ activeCell: next, selection: selectCellOf(s, next), lastHighlightedRow: next.row, lastHighlightedCol: next.col });
 }
 
-type SelectionInternals = Pick<DataGridInternalActions, "_armRowDragAnchor" | "_cancelSelection" | "_moveActiveCell">;
+type SelectionInternals = Pick<DataGridInternalActions, "_armRowDragAnchor" | "_cancelSelection" | "_moveActiveCell" | "_fitBlankRows">;
 
 /** The selection seams of the pointer and keyboard handlers. */
 export function createSelectionInternals(kit: StoreKit): SelectionInternals {
@@ -62,5 +62,13 @@ export function createSelectionInternals(kit: StoreKit): SelectionInternals {
       });
     },
     _moveActiveCell: (d, opts) => moveActiveCell(kit, d, opts),
+    _fitBlankRows(offset, settled) {
+      const s = get();
+      if (s.spareRow !== "grow") return;
+      const cursor = s.activeCell === null ? 0 : s.activeCell.row - s.viewIndex.length;
+      const wanted = blankRowsFor(Math.max(offset, cursor));
+      const blankRows = settled && s.spareDraft === null ? wanted : Math.max(wanted, s.blankRows);
+      if (blankRows !== s.blankRows) set({ blankRows });
+    },
   };
 }

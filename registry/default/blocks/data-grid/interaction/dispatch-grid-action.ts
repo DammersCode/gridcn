@@ -29,7 +29,7 @@ import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
-import { hasBlankRows, isSpareRow } from "../store/spare-row-view";
+import { hasBlankRows, isSpareRow, layoutGeometryOf } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -268,7 +268,7 @@ const NAVIGATION_HANDLERS: { [A in GridAction]?: Handler<A> } = {
 
 function pageStep(d: Dispatch, up: boolean): void {
   d.preventDefault();
-  const visibleRows = pageRows(d.scrollRef.current, d.state.rowGeometry, d.state.activeCell?.row ?? 0, up, d.pageInset);
+  const visibleRows = pageRows(d.scrollRef.current, layoutGeometryOf(d.state), d.state.activeCell?.row ?? 0, up, d.pageInset);
   moveAndScroll(d, { dx: 0, dy: up ? -visibleRows : visibleRows });
 }
 

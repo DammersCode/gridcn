@@ -1,5 +1,6 @@
 import { selectCell as selectCellPure } from "../selection";
 import { clampCursor, fullViewOf, pageStartOf, selectCellOf } from "./compute";
+import { withBlankRows, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataGridStoreState } from "./types";
 import { viewShapeOf } from "./view-shape";
 import { gestureRefusal } from "./write-refusal";
@@ -34,6 +35,22 @@ export function spareRowCount(s: Omit<DataGridStoreState, "viewIndex"> & { viewI
   if (!hasBlankRows(s)) return 1;
   const wanted = typeof s.spareRow === "number" ? Math.min(MAX_BLANK_ROWS, Math.floor(s.spareRow)) : s.blankRows;
   return s.pageSize === null ? wanted : Math.max(1, Math.min(wanted, s.pageSize - s.viewIndex.length));
+}
+
+/** The blank rows of a sheet area; 0 for the classic spare row. */
+export const blankRowCount = (s: DataGridStoreState): number => (hasBlankRows(s) ? spareRowCount(s) : 0);
+
+const layoutGeometries = new WeakMap<RowGeometry, { count: number; geometry: RowGeometry }>();
+
+/** The row geometry with the blank rows, for the scroll range, the pointer, and the page keys. */
+export function layoutGeometryOf(s: DataGridStoreState): RowGeometry {
+  const count = blankRowCount(s);
+  if (count === 0) return s.rowGeometry;
+  const known = layoutGeometries.get(s.rowGeometry);
+  if (known?.count === count) return known.geometry;
+  const geometry = withBlankRows(s.rowGeometry, count);
+  layoutGeometries.set(s.rowGeometry, { count, geometry });
+  return geometry;
 }
 
 /** How the spare row draws while it shows; a scroll source (`totalRowCount`) draws it after the last row only. */

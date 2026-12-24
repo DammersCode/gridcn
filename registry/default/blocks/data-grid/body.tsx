@@ -35,6 +35,8 @@ import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
 import { FLASH_KEYFRAMES } from "./cell";
 import { DataGridSpareRow, useSpareRowMode } from "./rows/spare-row";
+import { DataGridBlankRows } from "./rows/blank-rows";
+import { blankRowCount, layoutGeometryOf } from "./store/spare-row-view";
 import { COLUMN_BORDER } from "./columns/column-border";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
@@ -431,7 +433,15 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // Data row 0 starts below the header AND any pinned-top band; the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
   // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
-  const { start, end, windowTop, measured, element: scrollElement, inView } = useRowWindow(scrollRef, { rowCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry, overscan: virtualized ? undefined : Infinity });
+  const blankCount = useDataGridStore(blankRowCount);
+  const layoutGeometry = useDataGridStore(layoutGeometryOf);
+  const rowWindow = useRowWindow(scrollRef, { rowCount: rowCount + blankCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry: layoutGeometry, overscan: virtualized ? undefined : Infinity });
+  const { measured, element: scrollElement } = rowWindow;
+  // The window counts the blank rows after the data rows; the rows below are the data rows in it.
+  const start = Math.min(rowWindow.start, rowCount);
+  const end = Math.min(rowWindow.end, rowCount);
+  const windowTop = start === rowWindow.start ? rowWindow.windowTop : rowCount * rowHeight;
+  const inView = rowWindow.inView && { start: Math.min(rowWindow.inView.start, rowCount), end: Math.min(rowWindow.inView.end, rowCount) };
   const renderDetail = useDataGridSelector((s) => s.renderDetail);
   const { detail: detailFeature } = storeApi.getState();
   const DetailShadowMask = detailFeature?.ShadowMask;
@@ -513,7 +523,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         )}
         {/* the end edge of the `renderHeaderEnd` track down the rendered rows; the track holds no cells */}
         {end > start && (layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
-        {spareMode === "inline" && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
+        {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}
+        {spareMode === "inline" && blankCount === 0 && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>
       {/* after the last row while the rows are short, else stuck above the pinned-bottom band */}
       {spareMode === "sticky" && spareRow("sticky", `min(${rowsBottom}px, calc(100% - ${pinnedBottomHeight}px))`)}

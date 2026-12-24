@@ -57,6 +57,7 @@ import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 import { hasActiveFilters } from "./sort-filter/filter-tree";
 import { useSpareRowMode } from "./rows/spare-row";
+import { layoutGeometryOf, spareRowCount as countSpareRows } from "./store/spare-row-view";
 
 const HEADER_END_WIDTH = 36;
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
@@ -365,6 +366,7 @@ function useRootShape<TData>(props: DataGridRootProps<TData>) {
   const headerHeight = headerRowHeight * headerRowCount;
   const rowCount = useDataGridRowCount();
   const rowGeometry = useDataGridStore((s) => s.rowGeometry);
+  const layoutGeometry = useDataGridStore(layoutGeometryOf);
   const dataLength = useDataGridStore((s) => s.data.length);
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
   const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
@@ -387,12 +389,12 @@ function useRootShape<TData>(props: DataGridRootProps<TData>) {
   const errorSlot = rowCount > 0 ? errorRowCount * Math.max(rowHeight, errorBarHeight) : 0;
   const pinnedTopHeight = topBandRowCount * rowHeight + errorSlot;
   const spareMode = useSpareRowMode();
-  const spareRowCount = spareMode === null ? 0 : 1;
+  const spareRowCount = useDataGridStore(countSpareRows);
   // The stuck spare row reserves its height like a pinned-bottom band.
   const pinnedBottomHeight = (bottomBandRowCount + (spareMode === "sticky" ? 1 : 0)) * rowHeight;
   // Where data row 0 starts: the header track plus the pinned-top band and the error bar.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
-  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, spareMode, spareRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
+  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, layoutGeometry, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, spareMode, spareRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
 }
 
 type RootShape = ReturnType<typeof useRootShape>;
@@ -400,7 +402,7 @@ type RootShape = ReturnType<typeof useRootShape>;
 /** The column layout, the interaction over it, and the root's registrations, warnings, and scroll-driven writers. */
 function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootShape) {
   const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, rowHeight: rowHeightProp, markerWidth: markerWidthProp, density, renderHeaderMenu, renderHeaderFilter, renderHeaderEnd, headerEndWidth = HEADER_END_WIDTH } = props;
-  const { scrollRef, viewportRef, rowHeight, rowGeometry, effectiveHeaderHeight, pinnedBottomHeight, direction, visibleColumns } = shape;
+  const { scrollRef, viewportRef, rowHeight, rowGeometry, layoutGeometry, effectiveHeaderHeight, pinnedBottomHeight, direction, visibleColumns } = shape;
   // a boolean, not the full activeCell: a ViewCoord subscription would re-render the root on every cell move
   const hasActiveCell = useDataGridHasActiveCell();
   const storeApi = useDataGridRawStore();
@@ -421,8 +423,8 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
   const keymap = useDataGridKeymap();
   const readOnly = useDataGridReadOnly();
   const interactionLayout: InteractionLayout = useMemo(
-    () => ({ trackLefts: lefts, trackRights: rights, rowGeometry, dataRowTop: effectiveHeaderHeight, pinnedBottomHeight, ...pinnedBandWidths(layout.markerWidth, widths, pins), pins, direction }),
-    [lefts, rights, rowGeometry, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction],
+    () => ({ trackLefts: lefts, trackRights: rights, rowGeometry: layoutGeometry, dataRowTop: effectiveHeaderHeight, pinnedBottomHeight, ...pinnedBandWidths(layout.markerWidth, widths, pins), pins, direction }),
+    [lefts, rights, layoutGeometry, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction],
   );
   const hasPinnedLeft = interactionLayout.pinnedLeftWidth > 0;
   const hasPinnedRight = interactionLayout.pinnedRightWidth > 0;
@@ -462,14 +464,14 @@ const usableOverscan = (overscan: number | undefined): number | undefined => (ov
 
 /** The rendered columns, the content height, and the styles of the scroll box and the viewport. */
 function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
-  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction, spareMode } = shape;
+  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction, spareMode, spareRowCount } = shape;
   const { widths, pins, totalWidth } = layout;
   const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: enableVirtualization ? usableOverscan(columnOverscan) : Infinity }, visibleColumns.length);
 
   const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useScaledContentHeight(scrollRef, enableScrollScaling, {
     effectiveHeaderHeight,
-    // an inline spare row adds its height after the last row
-    pinnedBottomHeight: pinnedBottomHeight + (spareMode === "inline" ? rowHeight : 0),
+    // inline spare rows add their height after the last row
+    pinnedBottomHeight: pinnedBottomHeight + (spareMode === "inline" ? spareRowCount * rowHeight : 0),
     rowCount,
     rowHeight,
     rowGeometry,
