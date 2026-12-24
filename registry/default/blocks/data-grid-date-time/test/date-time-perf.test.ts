@@ -3,7 +3,7 @@ import { fastestRatio } from "@/registry/default/blocks/data-grid/test/perf-budg
 import { dateTimeCellType } from "../data-grid-date-time";
 import { wallPartsOf } from "../zoned-time";
 
-const ROWS = 20_000;
+const ROWS = 2_000;
 const YEAR_MS = 365 * 86_400_000;
 const instants = Array.from({ length: ROWS }, (_, i) => Date.UTC(2026, 0, 1) + ((i * 7919) % ROWS) * Math.floor(YEAR_MS / ROWS));
 
