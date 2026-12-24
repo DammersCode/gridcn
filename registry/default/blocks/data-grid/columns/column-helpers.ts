@@ -1,3 +1,4 @@
+import { isRecord } from "../lib/typed";
 import { warnDevOnce } from "../is-dev";
 import { isPromise, refusePromise } from "../store/async-gate";
 import type { AnyCellType } from "../store/types";
@@ -153,4 +154,32 @@ export function setCellValue<TData, const TCol extends AccessorLike<TData>>(
   }
   if (column.accessorKey) return { ...row, [column.accessorKey]: value };
   throw new Error(`[data-grid] column "${column.id}" is not writable (no setValue or accessorKey)`);
+}
+
+/**
+ * Writes several cells of one row with one copy of the row. App code that saw the copy (`accessorFn`, `setValue`)
+ * can cache by row identity, so the next write after such a call copies again; call `seal` before other app code gets it.
+ */
+export function rowWriter<TData>(start: TData) {
+  let row = start;
+  let own: Record<string, unknown> | null = null;
+  return {
+    row: () => row,
+    seal(): void {
+      own = null;
+    },
+    read(column: AccessorLike<TData>): unknown {
+      if (column.accessorFn) own = null;
+      return getCellValue(row, column);
+    },
+    write(column: AccessorLike<TData>, value: unknown): void {
+      const key = column.setValue ? undefined : column.accessorKey;
+      if (own && key && Object.hasOwn(own, key)) {
+        own[key] = value;
+        return;
+      }
+      row = setCellValue(row, column, value);
+      own = key && isRecord(row) ? row : null;
+    },
+  };
 }

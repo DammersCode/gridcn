@@ -1,35 +1,10 @@
 import type { DataChange } from "../types";
-import { getCellValue, setCellValue, type AccessorLike } from "../columns/column-helpers";
+import { getCellValue, rowWriter, setCellValue } from "../columns/column-helpers";
 import { firstIndexOfIds, invertChange } from "./history";
-import { at as itemAt, fieldOf, isRecord } from "../lib/typed";
+import { at as itemAt, fieldOf } from "../lib/typed";
 import { warnDevOnce } from "../is-dev";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
-
-/**
- * Writes several cells of one row with one copy of the row. App code that saw the copy (`accessorFn`, `setValue`)
- * can cache by row identity, so the next write after such a call copies again.
- */
-function rowWriter<TData>(start: TData) {
-  let row = start;
-  let own: Record<string, unknown> | null = null;
-  return {
-    row: () => row,
-    read(column: AccessorLike<TData>): unknown {
-      if (column.accessorFn) own = null;
-      return getCellValue(row, column);
-    },
-    write(column: AccessorLike<TData>, value: unknown): void {
-      const key = column.setValue ? undefined : column.accessorKey;
-      if (own && key && Object.hasOwn(own, key)) {
-        own[key] = value;
-        return;
-      }
-      row = setCellValue(row, column, value);
-      own = key && isRecord(row) ? row : null;
-    },
-  };
-}
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = {

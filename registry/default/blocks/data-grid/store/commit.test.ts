@@ -59,6 +59,24 @@ describe("computeInsertRowsBatch", () => {
 });
 
 describe("computeRowEditsBatch", () => {
+  it("changes no row that readOnly, accessorFn or setValue saw earlier in the batch", () => {
+    const seen: { row: Row; copy: Row }[] = [];
+    const see = (row: Row) => (seen.push({ row, copy: { ...row } }), row);
+    const cols: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "guarded", header: "Guarded", accessorKey: "locked", readOnly: (row) => see(row).age < 0 },
+      { id: "derived", header: "Derived", accessorFn: (row) => see(row).name, setValue: (row, value) => ({ ...see(row), name: String(value) }) },
+      { id: "age", header: "Age", accessorKey: "age", type: "number" },
+    ];
+    const s = fakeState({ columns: cols, visibleColumns: cols } as unknown as Partial<DataGridStoreState>);
+    const values = [["name", "A"], ["guarded", "B"], ["age", 1], ["derived", "C"], ["age", 2], ["name", "D"], ["derived", "D"], ["age", 3]] as const;
+    const batch = computeRowEditsBatch(s, values.map(([columnId, value]) => ({ viewRowIndex: 0, columnId, value })));
+
+    expect(batch?.nextData[0]).toEqual({ id: "1", name: "D", age: 3, locked: "B" });
+    expect(seen.map(({ row }) => row)).toEqual(seen.map(({ copy }) => copy));
+    expect(s.data).toEqual(rows());
+  });
+
   it("preserves batch semantics while resolving columns by id", () => {
     const s = fakeState();
 
