@@ -59,7 +59,7 @@ export type DataWriteActions = Pick<
   | "clearSaveStatus"
   | "replaceRowId"
   | "replaceRowIds"
-> & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction" | "_addSpareRow"> & {
+> & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_applyCellUpdates" | "_skipRowAction" | "_addSpareRow"> & {
   applyCellUpdates: ApplyCellUpdatesAnyForm;
   /** Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch (the cut-capture seam). */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
@@ -118,6 +118,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     _deleteCellsById: (rowIds, columnIds) => deleteCellsById(env, rowIds, columnIds),
     _addSpareRow: () => addSpareRow(env),
     applyCellUpdates,
+    _applyCellUpdates: (updates, options, keepCursor) => applyCellUpdatesImpl(env, updates, options, keepCursor),
     updateCells: (patches, options) => updateCellsCore(env, patches, options),
     updateRows(updates, options) {
       if (updates.length === 0) return { applied: 0, skipped: [], pending: false };

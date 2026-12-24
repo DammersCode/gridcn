@@ -1,4 +1,4 @@
-import { clearErrorsForOps, mergeCellErrors } from "./compute";
+import { clearErrorsForOps, mergeCellErrors, selectCellOf } from "./compute";
 import { gestureRefusal, sourceRefusal } from "./write-refusal";
 import { computeRowEditsBatch, foldAppendedRows, withAppendedRows } from "./commit";
 import { warnDevOnce } from "../is-dev";
@@ -173,7 +173,14 @@ function withoutGapRows(s: DataGridStoreState, ops: readonly DataOp<unknown>[], 
   return ops.filter((op) => op.type !== "insert" || op.index >= firstWritten);
 }
 
-export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions): void {
+/** The cursor where the user has it; rows that opened the next page take a cursor in the blank rows with them. */
+function keptCursor(s: DataGridStoreState, next: DataGridStoreState): Partial<DataGridStoreState> {
+  if (next.page === s.page || s.activeCell === null || s.activeCell.row < s.viewIndex.length) return {};
+  const activeCell = { row: s.activeCell.row - s.viewIndex.length, col: s.activeCell.col };
+  return { activeCell, selection: selectCellOf(next, activeCell) };
+}
+
+export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions, keepCursor = false): void {
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
   if (sourceRefusal(s, source)) return;
@@ -197,11 +204,12 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   // rows grown at the spare row stay last, like a typed one
   const grownView = grown && (viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData));
   const cursor = grownView ? { ...page, ...shiftedRect(rect, "page" in page ? -s.viewIndex.length : 0, grownView.viewIndex.length) } : rect;
+  const placed = keepCursor ? { ...page, ...keptCursor(s, { ...s, ...page, ...grownView }) } : cursor;
   writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
     set(withRenames(s, renames, withChecks(s, {
       data: batch.nextData,
       cellErrors,
-      ...cursor,
+      ...placed,
       treeChecks: renames.state.treeChecks ?? s.treeChecks,
       ...(grownView ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...grownView } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
     }, (next) => dropShownChecks(next, s)))),

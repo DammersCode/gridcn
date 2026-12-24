@@ -7,7 +7,7 @@ import { viewShapeOf } from "./view-shape";
 import { gestureRefusal } from "./write-refusal";
 
 /** A cell past the last column: where it shows, and the row and column it belongs to; `null` while that row or column is blank. */
-type BlankCell = Pick<NonNullable<DataGridStoreState["blankEdit"]>, "coord" | "rowId" | "columnId">;
+export type BlankCell = Pick<NonNullable<DataGridStoreState["blankEdit"]>, "coord" | "rowId" | "columnId">;
 
 /** The width of a blank column: a new column without `width` takes the same place. */
 export const BLANK_COLUMN_WIDTH = DEFAULT_COLUMN_WIDTH;
@@ -58,6 +58,11 @@ function blankCellMover(s: DataGridStoreState, next: DataGridStoreState) {
     return col === cell.coord.col && row === cell.coord.row && rowId === cell.rowId ? cell : { ...cell, coord: { row, col }, rowId };
   };
   return { own, colShift, move };
+}
+
+/** Where a cell that was blank in `prev` is in `next`; the same object while it did not move. */
+export function blankCellAfter<T extends BlankCell>(prev: DataGridStoreState, next: DataGridStoreState, cell: T): T {
+  return next.visibleColumns === prev.visibleColumns && next.viewIndex === prev.viewIndex && next.data === prev.data ? cell : blankCellMover(prev, next).move(cell);
 }
 
 /** The view row of a row by its id; -1 when the view does not show it. */

@@ -455,6 +455,83 @@ describe("a text that waits while the grid changes", () => {
   });
 });
 
+describe("texts typed across a blank row while createRow answers", () => {
+  /** An app whose `createRow` promises settle in call order, one per `settleRow`. */
+  function mountSlow(extra: Extra = {}) {
+    const waits: (() => void)[] = [];
+    let made = 0;
+    const grid = mount({ extra: { ...extra, createRow: () => new Promise<Row>((resolve) => waits.push(() => resolve({ id: `made${made++}` }))) } });
+    const start = (at: { row: number; col: number }, text: string) => {
+      act(() => grid.get().actions.selectCellAt(at));
+      act(() => grid.get().actions.startEditingAt(at, text));
+    };
+    const settleRows = async () => {
+      for (let i = 0; i < 12; i++) {
+        await act(async () => waits.shift()?.());
+        await grid.settle();
+      }
+    };
+    return { grid, start, settleRows };
+  }
+
+  it.each([2, 4])("fill one row, from blank view row %i on", async (row) => {
+    const { grid, start, settleRows } = mountSlow();
+    start({ row, col: 0 }, "x");
+    start({ row, col: 1 }, "y");
+    await settleRows();
+    expect(grid.get().editing).toMatchObject({ coord: { row, col: 1 }, initialText: "y" });
+    act(() => grid.get().actions.commitEditing("y"));
+    await grid.settle();
+    expect(grid.get().data).toHaveLength(row + 1);
+    expect(grid.get().data[row]).toMatchObject({ a: "x", b: "y" });
+  });
+
+  it("fill one row when the cursor leaves both texts", async () => {
+    const { grid, start, settleRows } = mountSlow();
+    start({ row: 3, col: 0 }, "x");
+    start({ row: 3, col: 1 }, "y");
+    act(() => grid.get().actions.selectCellAt({ row: 0, col: 0 }));
+    await settleRows();
+    expect(grid.get().data).toHaveLength(4);
+    expect([grid.get().data[3], grid.get().activeCell]).toMatchObject([{ a: "x", b: "y" }, { row: 0, col: 0 }]);
+  });
+
+  it("fill one row on a full client page", async () => {
+    const { grid, start, settleRows } = mountSlow({ pageSize: 2 });
+    start({ row: 2, col: 0 }, "x");
+    start({ row: 2, col: 1 }, "y");
+    await settleRows();
+    act(() => grid.get().actions.commitEditing("y"));
+    await grid.settle();
+    expect(grid.get().data).toHaveLength(3);
+    expect(grid.get().data[2]).toMatchObject({ a: "x", b: "y" });
+  });
+
+  it.each(["commits", "is cancelled"])("wait for the open draft of the same row until it %s", async (end) => {
+    const grid = mount();
+    grid.type({ row: 3, col: 2 }, "z");
+    await grid.settle();
+    act(() => grid.get().actions.startEditingAt({ row: 3, col: 0 }, "x"));
+    await grid.answer();
+    expect([grid.get().data.length, grid.get().editing?.coord]).toEqual([2, { row: 3, col: 0 }]);
+    act(() => (end === "commits" ? grid.get().actions.commitEditing("x") : grid.get().actions.cancelEditing()));
+    await grid.settle();
+    expect(grid.get().data).toHaveLength(4);
+    expect(grid.get().data[3]).toMatchObject(end === "commits" ? { a: "x", right0: "z" } : { right0: "z" });
+  });
+
+  it("keep the start in a blank row when a text in a blank column lands meanwhile", async () => {
+    const { grid, start, settleRows } = mountSlow();
+    grid.type({ row: 0, col: 2 }, "z");
+    await grid.settle();
+    start({ row: 3, col: 0 }, "x");
+    await grid.answer();
+    expect(grid.extras()).toEqual(["r0.right0=z"]);
+    await settleRows();
+    expect(grid.get().editing).toMatchObject({ coord: { row: 3, col: 0 }, initialText: "x" });
+  });
+});
+
 describe("a paste beside blank rows and columns", () => {
   it("that starts on a row that is not loaded asks for no column", async () => {
     const grid = mount();

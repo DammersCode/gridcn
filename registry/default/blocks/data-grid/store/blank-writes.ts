@@ -104,6 +104,11 @@ async function landWrite(kit: StoreKit, id: number): Promise<Refused | null> {
     if (!write) return null;
     if (gestureRefusal(s) !== null) return { message: null };
     const missing = missingRows(s, write);
+    // an open draft makes its row real when it commits, and this text can belong to that row
+    if (missing > 0 && s.spareDraft !== null) {
+      await when(kit, (now) => now.spareDraft === null);
+      continue;
+    }
     if (missing > made.length) {
       const rows = await makeRows(kit, s, missing);
       if (!rows || rows.some((row) => row == null)) return { message: null };
@@ -116,8 +121,8 @@ async function landWrite(kit: StoreKit, id: number): Promise<Refused | null> {
     if (!("value" in accepted)) return accepted;
     const now = get();
     const latest = queued();
-    // the row became real, its distance to the last row changed, or its row or column went away, while the schema answered
-    if (!latest || latest.rowId !== write.rowId || missingRows(now, latest) !== missing || gestureRefusal(now) !== null || !targetExists(now, latest)) continue;
+    // the row became real, its distance to the last row changed, a draft opened, or its row or column went away, while the schema answered
+    if (!latest || latest.rowId !== write.rowId || missingRows(now, latest) !== missing || (missing > 0 && now.spareDraft !== null) || gestureRefusal(now) !== null || !targetExists(now, latest)) continue;
     applyText(kit, now, { write: latest, appended, ...accepted });
     return null;
   }
@@ -127,18 +132,10 @@ type AcceptedText = { write: BlankWrite; appended: readonly unknown[]; value: un
 
 function applyText(kit: StoreKit, now: DataGridStoreState, accepted: AcceptedText): void {
   const { write, appended, value, warnings } = accepted;
-  const { activeCell, selection, actions } = now;
   const viewRowIndex = write.rowId === null ? now.viewIndex.length + appended.length - 1 : viewRowOfId(now, write.rowId);
   const columnId = now.visibleColumns.find((column) => column.id === write.columnId)?.id;
   if (viewRowIndex === -1 || columnId === undefined) return writeHiddenCell(kit, now, accepted);
-  actions.applyCellUpdates([{ viewRowIndex, columnId, value }], { source: "edit", rejected: [], warnings, appended: appended.length > 0 ? appended : undefined });
-  kit.set((after) => {
-    if (after.page === now.page) return { activeCell, selection };
-    // the rows opened the next page: a cursor in the blank rows goes on there
-    if (activeCell === null || activeCell.row < now.viewIndex.length) return {};
-    const cell = { row: activeCell.row - now.viewIndex.length, col: activeCell.col };
-    return { activeCell: cell, selection: selectCellOf(after, cell) };
-  });
+  getInternalActions(kit.api)._applyCellUpdates([{ viewRowIndex, columnId, value }], { source: "edit", rejected: [], warnings, appended: appended.length > 0 ? appended : undefined }, true);
 }
 
 /** Writes a cell that a filter, a page, or a hidden column keeps out of view. */

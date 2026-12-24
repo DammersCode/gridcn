@@ -4,6 +4,7 @@ import type { RowHeightsInternalActions } from "./row-heights";
 import type { GateTracker } from "./gate-signal";
 import type { ColumnActionRecord } from "./sync-props-types";
 import type { ColumnReplayResult } from "./column-actions";
+import type { ApplyCellUpdatesOptions } from "./action-types";
 import type {
   AutosizeMeasureContext,
   CellErrorEntry,
@@ -40,6 +41,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _closeCellEdit(movement?: { dx: number; dy: number }): void;
   /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. `fillsBlankRows` marks inserts that make the first blank rows real. */
   _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[], fillsBlankRows?: boolean): void;
+  /** @internal {@link DataGridActions.applyCellUpdates}; `keepCursor` leaves the cursor where the user has it. */
+  _applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions, keepCursor?: boolean): void;
   /**
    * @internal Sets `editingError` and bumps `editingRejectionCount` (the editors' commit-guard re-arm
    * nonce) without touching `editing`/`data`. An async `validate` resolves after `commitEditing` would

@@ -2,7 +2,7 @@ import type { ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
-import { noteOwnRows } from "./blank-columns";
+import { blankCellAfter, noteOwnRows, type BlankCell } from "./blank-columns";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { isColumnSelectable } from "./group-positions";
@@ -30,7 +30,7 @@ export function createSpareRows(s: DataGridStoreState, count: number, source: "f
 }
 
 // The start an async `createRow` holds up, so the keys typed meanwhile join it.
-const pendingStarts = new WeakMap<GateRun, { columnId: string; offset: number; text: string | undefined }>();
+const pendingStarts = new WeakMap<GateRun, { at: BlankCell; text: string | undefined }>();
 /** Per gate tracker, the typed start that waits on an async `createRow`: a click must not drop its text. */
 const waitingStartOf = new WeakMap<object, GateRun>();
 
@@ -41,39 +41,49 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
   const createRow = s.createRow;
   if (!column || !createRow || !isColumnSelectable(column) || !isSpareRow(s, coord.row)) return;
   if (Boolean(s.cellTypes[column.type ?? "text"]?.activate) !== (activate !== undefined)) return;
-  // the empty rows between the last row and this one
-  const offset = coord.row - s.viewIndex.length;
   const held = edits.slot.run;
   const waiting = held && !held.aborted ? pendingStarts.get(held) : undefined;
-  if (waiting?.columnId === column.id && waiting.offset === offset) {
+  if (waiting?.at.columnId === column.id && waiting.at.coord.row === coord.row) {
     if (initialText !== undefined) waiting.text = (waiting.text ?? "") + initialText;
     return;
   }
   supersede(gates, edits.slot);
   const last = s.data.length - 1;
   const lastRow = s.data[last];
-  const start = { columnId: column.id, offset, text: initialText };
-  const onCell = (now: DataGridStoreState, cell: ViewCoord | null): boolean => cell !== null && isSpareRow(now, cell.row) && cell.row - now.viewIndex.length === offset && now.visibleColumns[cell.col]?.id === column.id;
-  const run = gates.begin("createRow", (now) => {
+  // the empty rows between the last row and this one
+  const offset = coord.row - s.viewIndex.length;
+  const start: { at: BlankCell; text: string | undefined } = { at: { coord, rowId: null, columnId: column.id }, text: initialText };
+  const run = gates.begin("createRow", (now, prev) => {
     if (!spareRowShown(now)) return true;
-    if (now.activeCell === s.activeCell || onCell(now, now.activeCell)) return false;
-    keepText(now);
+    start.at = blankCellAfter(prev, now, start.at);
+    const { at } = start;
+    const here = now.activeCell === s.activeCell || (now.activeCell?.row === at.coord.row && now.activeCell.col === at.coord.col);
+    if (here && at.rowId === null) return false;
+    // the watch runs inside a store write
+    queueMicrotask(here ? startOnRealRow : keepText);
     return true;
   });
-  /** The user went on while the row is made: a blank row takes the text all the same, unless the app decides on each edit. */
-  const keepText = (now: DataGridStoreState): void => {
-    const { text } = start;
-    const col = now.visibleColumns.findIndex((c) => c.id === column.id);
-    if (!text || !hasBlankRows(now) || now.onBeforeEditStart || col === -1) return;
-    // the watch runs inside a store write
-    queueMicrotask(() => getInternalActions(api)._landBlankWrites([{ coord: { row: get().viewIndex.length + offset, col }, rowId: null, columnId: column.id, text }]));
+  /** Another write made the row real while `createRow` answered: the edit starts there. */
+  const startOnRealRow = (): void => {
+    const { at, text } = start;
+    if (at.coord.row === -1 || at.coord.col === -1) return;
+    if (activate) getInternalActions(api)._activateCellAt(at.coord);
+    else get().actions.startEditingAt(at.coord, text);
   };
-  const open = (rows: readonly unknown[]): void => {
+  /** The user went on while the row is made: the cell takes the text all the same, unless the app decides on each edit. */
+  const keepText = (): void => {
+    const { at, text } = start;
     const now = get();
+    if (text && hasBlankRows(now) && !now.onBeforeEditStart) getInternalActions(api)._landBlankWrites([{ ...at, text }]);
+  };
+  const open = (created: readonly unknown[]): void => {
+    const now = get();
+    const at = start.at.coord;
+    // rows that became real above this one meanwhile drop out
+    const rows = created.slice(-(at.row - now.viewIndex.length + 1));
     const row = rows.at(-1);
-    const at = { row: now.viewIndex.length + offset, col: now.visibleColumns.findIndex((c) => c.id === column.id) };
-    if (rows.some((created) => created == null) || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
-    const ref = { rowId: now.getRowId(row, now.data.length + offset), columnId: column.id };
+    if (rows.some((made) => made == null) || !isSpareRow(now, at.row) || at.col === -1 || columnRefusal(now, column, row, "edit")) return;
+    const ref = { rowId: now.getRowId(row, now.data.length + rows.length - 1), columnId: column.id };
     const draft = { row, rowId: ref.rowId, gap: rows.slice(0, -1) };
     // an open edit on the old draft would stay behind without it
     if (now.editing && editsSpareDraft(now, now.editing)) getInternalActions(api)._cancelEditing("replaced");
