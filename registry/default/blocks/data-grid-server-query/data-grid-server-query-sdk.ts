@@ -11,5 +11,5 @@ export { defaultOperatorsFor, type BuiltInOperatorName } from "./describe-filter
 export { rowScopePredicate } from "./row-scope";
 export { resolveLimits, DEFAULT_LIMITS, type ResolvedLimits, type ResolvedQueryLimits } from "./limits";
 export { statusForCode } from "./errors";
-export type { Operand, Test, Predicate, OrderTerm, RowsPlan, ValuesPlan, AggregatesPlan, GroupsPlan, QueryPlan, QueryRequestKind, PlanOf, PivotKey } from "./plan";
+export type { Operand, Test, Predicate, OrderTerm, RowsPlan, ValuesPlan, AggregatesPlan, GroupsPlan, TreePlan, QueryPlan, QueryRequestKind, PlanOf, PivotKey } from "./plan";
 export { createSqlRenderer, sqlCapabilities, type SqlAlgebra, type CustomHandler } from "./render-sql";

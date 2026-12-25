@@ -58,11 +58,12 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
       if (!isExpression(value)) throw new Error("customOperators: a handler must return a Kysely expression");
       return sql`${value}`;
     },
+    table: sql.id(...table),
   };
   const renderer = createSqlRenderer(algebra, new Map(Object.entries<CustomHandler>(options.customOperators ?? {})));
   // `sql<R>` names the row type of a raw select, as Kysely's own API does
   const run = async <R extends Row>(query: RawBuilder<R>): Promise<R[]> => (await query.execute(db)).rows;
-  const capabilities = sqlCapabilities(dialect);
+  const capabilities = { ...sqlCapabilities(dialect), treeFilter: true };
   const from = sql`from ${sql.id(...table)}`;
   const aliasList = (items: { alias: string; expr: KyselyFragment }[]): KyselyFragment => sql.join(items.map(({ alias, expr }) => sql`${expr} as ${sql.id(alias)}`));
 

@@ -18,7 +18,7 @@ aliases: ["server query sdk", "sql renderer", "like escape"]
 | `ResolvedQueryLimits` | `type` | Every query limit with its value set. `ResolvedLimits` is the read-only form of it. |
 | `MAX_FILTER_DEPTH` | `2` | The deepest nesting of filter groups. |
 | `MAX_TOTAL_ROW_COUNT` | `10_000_000` | The largest `totalRowCount` that an answer carries. The grid clamps to the same bound. |
-| `mapOf` | `(columns) => { byId, visible, tieBreaker }` | The lookup tables of a column map. |
+| `mapOf` | `(columns) => { byId, visible, tieBreaker, parentKey? }` | The lookup tables of a column map. |
 | `isTextual` | `(column) => boolean` | True for a `text` or `select` column. |
 | `isBuiltInOperatorId` | `(id) => boolean` | True when the id names one of the 15 built-in filter operators. |
 | `defaultOperatorsFor` | `(typeName) => operator ids` | The operators that the client offers for a cell type name. |
@@ -48,10 +48,10 @@ The four ORM adapters wrap `createGridQuery`. An adapter for another ORM supplie
 | `CreateGridQueryOptions` | `{ columns, executor, rowScope?, rowCount?, limits?, timeZone?, paging? }` | The options of `createGridQuery`. The defaults match the [factory options](/docs/data-modes/query-layer#options). |
 | `QueryExecutor` | `{ capabilities, selectRows, countRows, selectValues, aggregate, selectGroups, countGroups, where, orderBy, ... }` | The part that an adapter supplies: it renders plans and runs them. `selectPivotKeys` is required while `capabilities.pivot` is on. The optional `QueryExecutor.nativeValue` turns a written value into the driver form. |
 | `RawGroupRow` | `{ key, count, childCount, aggregates, pivotCells? }` | One group row as the database returns it from `selectGroups`. `pivotCells` holds one value for each key and aggregate, key first. |
-| `Paging` | `"offset" \| "cursor"` | How a query pages: by row offset, or by the cursor of the last row. Cursor paging cannot group. |
+| `Paging` | `"offset" \| "cursor"` | How a query pages: by row offset, or by the cursor of the last row. Cursor paging cannot group or read a tree. |
 | `ParseQueryOptions` | `{ columns, request, rowCount?, limits?, timeZone?, paging?, capabilities? }` | The options of `parseQuery`. `request` is a `QueryRequestKind`. |
 | `CustomHandler` | `({ column, value }) => unknown` | The handler of a custom filter operator. It returns the SQL piece for the column and the filter value. |
-| `SqlAlgebra` | `{ dialect, raw, param, column, cat, native }` | The SQL pieces that an adapter gives `createSqlRenderer`: raw text, a bound value, and a column reference. `cat` joins pieces with no separator, and `native` wraps what a custom operator handler returned. `dialect` is `"pg"` or `"sqlite"`. |
+| `SqlAlgebra` | `{ dialect, raw, param, column, cat, native, table? }` | The SQL pieces that an adapter gives `createSqlRenderer`: raw text, a bound value, and a column reference. `cat` joins pieces with no separator, and `native` wraps what a custom operator handler returned. `dialect` is `"pg"` or `"sqlite"`. `table` is the table name, which the `kept` test needs. |
 
 ## Query plans [#plans]
 
@@ -62,12 +62,13 @@ The four ORM adapters wrap `createGridQuery`. An adapter for another ORM supplie
 | `QueryRequestKind` | `"rows" \| "page" \| "values" \| "aggregates"` | What `parseQuery` reads. `"rows"` refuses a grouped request. `"page"` reads either, and yields a `GroupsPlan` or a `RowsPlan`. |
 | `PlanOf` | A plan type | The plan that `parseQuery` yields for a `QueryRequestKind`. |
 | `QueryPlan` | `RowsPlan \| ValuesPlan \| AggregatesPlan \| GroupsPlan` | A parsed request that an executor runs. |
-| `RowsPlan` | `{ kind: "rows", where, orderBy, rowRange, runCount, projection, keyText? }` | The filter, the total order, and the page of a rows request. `runCount` says whether to count the result. |
+| `RowsPlan` | `{ kind: "rows", where, orderBy, rowRange, runCount, projection, keyText?, tree? }` | The filter, the total order, and the page of a rows request. `runCount` says whether to count the result. |
+| `TreePlan` | `{ key, parent, list, match, scope }` | The `tree` of a `RowsPlan`: the primary key, the parent key, and the test of the list. `match` holds the filters and the search, and `scope` the `rowScope`. |
 | `ValuesPlan` | `{ kind: "values", where, column, query }` | A set values request for one column. |
 | `AggregatesPlan` | `{ kind: "aggregates", where, columns }` | An aggregates request: one reducer for each column. |
 | `GroupsPlan` | `{ kind: "groups", where, level, nextLevel?, direction, rowRange, countRows, aggregates, pivot? }` | One page of the child groups of one level. `where` holds the filters, the search, and the path equalities. |
 | `Predicate` | `{ t: "true" }`, `{ t: "false" }`, `{ t: "and" \| "or", items }`, `{ t: "not", item }`, or `{ t: "leaf", column, test }` | The filter of a plan: a tree of AND, OR, and NOT over column tests. |
-| `Test` | `{ k: "eq" \| "ne" \| "text" \| "cmp" \| "range" \| "in" \| "exact" \| "blank" \| "custom" \| "ids" \| "key", ... }` | One test of a column. `ne` and the negated text, list, and `blank` tests include `NULL` rows, as the client does. |
+| `Test` | `{ k: "eq" \| "ne" \| "text" \| "cmp" \| "range" \| "in" \| "exact" \| "blank" \| "custom" \| "ids" \| "key" \| "kept", ... }` | One test of a column. `ne` and the negated text, list, and `blank` tests include `NULL` rows, as the client does. `kept` keeps the matching rows of a tree and the rows above them. Only an adapter with the `treeFilter` capability gets it. |
 | `Operand` | `{ kind, v }` | A parsed filter value. `kind` is `text`, `number`, `bigint`, `boolean`, `date`, or `instant`. An int is a `bigint`, and another number is canonical decimal text. |
 | `OrderTerm` | `{ column, direction }` | One sort key of a plan. `direction` is `"asc"` or `"desc"`. |
 | `PlanColumn` | `{ id, field, kind, filterable, sortable, operators, ... }` | A column of the column map after validation, with every default set. |

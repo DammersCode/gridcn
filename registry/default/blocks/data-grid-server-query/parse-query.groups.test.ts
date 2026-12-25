@@ -200,7 +200,7 @@ describe("grouped request refusals", () => {
 });
 
 describe("tree requests", () => {
-  it("refuses a request for the roots or the children of a parent, so no child request answers the roots", () => {
+  it("without parentKey, refuses a request for the roots or the children of a parent, so no child request answers the roots", () => {
     for (const tree of [{ parentId: null }, { parentId: "r1" }]) {
       expect(refusal(() => page({}, { tree }))).toEqual({ code: "unsupported", path: "tree" });
       expect(refusal(() => parseQuery({ spec: { sorts: [], filters: [] }, start: 0, end: 10, tree }, { columns, request: "rows" }))).toEqual({ code: "unsupported", path: "tree" });
@@ -208,7 +208,7 @@ describe("tree requests", () => {
   });
 
   it("names the fix in the message of the tree refusal", () => {
-    expect(() => page({}, { tree: { parentId: null } })).toThrow("unsupported at tree: answer a tree request in your own handler; read the id with parseTreeParent and query the children by parameter");
+    expect(() => page({}, { tree: { parentId: null } })).toThrow("unsupported at tree: set parentKey on the column that holds the parent id, or answer a tree request in your own handler");
   });
 
   it("plans a request without a tree key as rows", () => {

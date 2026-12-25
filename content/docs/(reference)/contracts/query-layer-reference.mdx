@@ -27,6 +27,7 @@ This page lists the exact rules of the [query layer](/docs/data-modes/query-laye
 | `scale` | Decimal places of a `decimal` column. A column with `scale` returns decimal strings. | None |
 | `field` | The physical column name when it differs from the id. | The id |
 | `primaryKey` | The final sort key. At most one column. | `false` |
+| `parentKey` | The column holds the primary key of the parent row, and `NULL` or `""` on a top-level row. `fetchRows` then answers [tree requests](/docs/data-modes/tree-server-rows). At most one column, of the type of the primary key. | `false` |
 | `serverOnly` | Never selected, filtered, sorted, searched, or aggregated for the client. `rowScope` can use it. | `false` |
 | `searchable` | Quick search covers the column. At most 16 columns. | `false` |
 | `filterable`, `sortable` | `false` rejects a filter or a sort on the column. | `true` |

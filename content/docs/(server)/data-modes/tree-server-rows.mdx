@@ -1,0 +1,111 @@
+---
+title: Tree server rows
+icon: ListTree
+description: Load a tree of rows from your database, one list at a time, with a filter that keeps the parents of each match.
+type: task
+aliases: ["server tree", "parentKey", "parent id column", "childCount", "hierarchy from a database", "recursive query", "tree filter"]
+---
+
+A table often stores a hierarchy as a parent id in each row. The grid asks your server for one list at a time: the top-level rows, or the children of one parent. The [query layer](/docs/data-modes/query-layer) answers these requests from that parent column.
+
+<ComponentPreview name="data-grid-server-tree-demo" />
+
+The demo answers each request from rows in memory. The steps connect the same grid to a database.
+
+## Mark the parent column [#parent-key]
+
+Set `parentKey` on the column that holds the id of the parent row:
+
+```ts title="lib/tasks-query.ts"
+import { defineColumnMap } from "@/components/data-grid-server-query/data-grid-server-query";
+import { createKyselyGridQuery } from "@/components/data-grid-server-query-kysely/data-grid-server-query-kysely";
+import { db } from "./db";
+
+export type Task = {
+  id: number;
+  parentId: number | null;
+  title: string;
+  childCount: number;
+};
+
+const columns = defineColumnMap({
+  id: { type: "number", numeric: "int8", primaryKey: true },
+  parentId: {
+    type: "number", numeric: "int8", field: "parent_id", parentKey: true,
+  },
+  title: { type: "text", searchable: true },
+});
+
+export const tasksQuery = createKyselyGridQuery<Task>({
+  db, table: "tasks", dialect: "pg", columns,
+});
+```
+
+The parent column has the type of the primary key. `NULL` or `""` marks a top-level row. With Drizzle, set `parentKey` in the `overrides` of `columnsFromDrizzleTable`. The route is the one of the [query layer](/docs/data-modes/query-layer#route).
+
+Add an index on the parent column, because every request for children reads it. A foreign key on it keeps each row reachable.
+
+## Connect the grid [#connect]
+
+Each row of the answer carries `childCount`, the number of its children. Pass it as `hasChildren`:
+
+```tsx
+"use client";
+
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { treeData } from "@/components/data-grid/tree-data";
+import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
+import type { Task } from "../lib/tasks-query";
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Task", accessorKey: "title" },
+]);
+
+export function TasksGrid() {
+  const server = useDataGridServerRows<Task>({
+    mode: "scroll",
+    getRowId: (row) => String(row.id),
+    getParentId: (row) =>
+      row.parentId === null ? null : String(row.parentId),
+    hasChildren: (row) => row.childCount,
+    fetchRows: async ({ signal, ...request }) => {
+      const init = { method: "POST", body: JSON.stringify(request), signal };
+      const response = await fetch("/api/tasks", init);
+      if (!response.ok) throw new Error("The tasks did not load");
+      return response.json();
+    },
+  });
+  return (
+    <DataGrid
+      aria-label="Tasks" {...server.gridProps} columns={columns} tree={treeData}
+    />
+  );
+}
+```
+
+## Which rows a list holds [#lists]
+
+- The sort, the page, and `totalRowCount` apply to one list. The server never sorts across lists.
+- A filter or a search keeps the rows that match and the rows above them, at every level. `childCount` counts only the children that the filter keeps, so a parent without such a child is a leaf.
+- `rowScope` applies to every row on the path. A match below a row of another tenant does not keep the rows above that row.
+- An unknown parent id answers an empty list.
+- A row whose parent id matches no row is in no list, and neither is a cycle of rows without a top-level row.
+
+A filtered list reads the matching rows of the whole table, then climbs to their parents by primary key. No parent is read twice, so a cycle ends. On the maintainer's machine, a filter that matched 1,000 of 100,000 rows took 20 ms on SQLite and 140 ms on PostgreSQL (PGlite).
+
+## Refused requests [#refused]
+
+| Request | Answer |
+|---|---|
+| A tree without `parentKey` in the column map | `unsupported` |
+| A tree with a filter or a search through the Prisma adapter | `unsupported`, because its object API has no recursive query |
+| A tree through the Supabase adapter without [`rpc`](/docs/server-data-examples/orm-examples/supabase-example#grid-function) | `unsupported` |
+| A tree on a factory with `paging: "cursor"` | `unsupported` |
+| `tree` and `groupBy` in one request | `invalid-request` |
+| A `parentId` that is not `null` or a text of 1 to 1,024 characters | `invalid-value` |
+
+## Related
+
+- [Tree data](/docs/rows-pages-menus/tree-data#server-mode): the props, the keys, and the server mode of the grid
+- [Query layer](/docs/data-modes/query-layer): the column map, the route, and `rowScope`
+- [Check server requests](/docs/contracts/server-request-checks#parse-tree-parent): a tree handler without the query layer

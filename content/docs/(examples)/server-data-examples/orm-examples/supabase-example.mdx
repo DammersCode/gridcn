@@ -53,7 +53,7 @@ The client is the one in the [Drizzle example](/docs/server-data-examples/orm-ex
 
 ## The grid function [#grid-function]
 
-Set values, aggregates, groups, pivots, long URLs, and large reads run in the grid function. Run `grid-query.sql` once per database. After each update of the add-on, run it again. Your wrappers keep working. Then create one wrapper per table. List the fields of the mapped columns in its allow-list:
+Set values, aggregates, groups, pivots, trees, long URLs, and large reads use the function. Run `grid-query.sql` once per database. After each update of the add-on, run it again. Your wrappers keep working. Then create one wrapper per table. List the fields of the mapped columns in its allow-list:
 
 ```sql title="supabase/migrations/items_grid.sql"
 create or replace function public.items_grid(plan jsonb)

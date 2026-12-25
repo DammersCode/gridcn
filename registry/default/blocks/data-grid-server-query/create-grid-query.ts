@@ -1,12 +1,13 @@
-import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
+import { CHILD_COUNT, type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import { QueryError } from "./errors";
-import { assertLimits, type QueryLimits, resolveLimits } from "./limits";
+import { assertLimits, type QueryLimits, type ResolvedLimits, resolveLimits } from "./limits";
 import { isSubMillisecond } from "./operands";
 import { assertCursorColumns, cursorAfter, cursorBytes, decodeCursor, keyTextAliases, planHash, resumePredicate } from "./cursor";
 import { type Paging, type RowCountMode, parseQuery, pivotKeyTest } from "./parse-query";
+import { treeKeyOperand } from "./parse-tree";
 import { parseSelection, selectionBodyBytes } from "./parse-selection";
-import type { AggregatesPlan, GroupsPlan, Operand, Predicate, RowsPlan, Test, ValuesPlan } from "./plan";
-import { combine } from "./plan";
+import type { AggregatesPlan, GroupsPlan, Operand, Predicate, RowsPlan, Test, TreePlan, ValuesPlan } from "./plan";
+import { combine, leaf, treeWhere } from "./plan";
 import { type RowScope, rowScopePredicate } from "./row-scope";
 import { serializeRow, serializeValue, significantDigits } from "./serialize-row";
 import { toSafeText } from "./safe-text";
@@ -63,6 +64,11 @@ export type AdapterCapabilities = {
    * is `unsupported`. A `time` pivot column is `unsupported` on every adapter, because the keys read at millisecond precision.
    */
   pivot?: boolean | undefined;
+  /**
+   * The adapter renders the `kept` test, a recursive walk from the matching rows up to their parents. Default `false`: a
+   * `tree` request with a filter or a search is `unsupported`. Without them a tree needs `groupBy` only, which counts the children.
+   */
+  treeFilter?: boolean | undefined;
 };
 
 /**
@@ -156,7 +162,11 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
   /**
    * A request with `childKind: "groups"` answers a {@link GroupsAnswer}, every other request a {@link RowsAnswer}. A cursor
    * factory answers `{ rows, hasMore, nextCursor }`: a request with `cursor` resumes after that cursor's row, one without
-   * reads from `start`; a cursor of another filter or order is `bad-cursor`, and a grouped request `unsupported`.
+   * reads from `start`; a cursor of another filter or order is `bad-cursor`, and a grouped or tree request `unsupported`.
+   *
+   * A request with `tree: { parentId }` reads one list of the tree that `parentKey` of the column map sets: the children of
+   * that row, or the top-level rows for `null`. A filter or a search keeps the rows that match or hold a match below them.
+   * Each row also carries `childCount`, the number of its children under the same filter, so `TRow` holds `childCount: number`.
    */
   fetchRows(input: unknown, ...opts: GridQueryCallArgs<TContext>): Promise<RowsAnswer<TRow, TCursor> | GroupsAnswer>;
   filterValues(input: unknown, ...opts: GridQueryCallArgs<TContext>): Promise<ValuesAnswer>;
@@ -263,9 +273,12 @@ function createQueryScope<TContext, TWhere, TOrder>(options: CreateGridQueryOpti
     if (callOptions?.context === undefined) throw new Error("rowScope: the call has no `context`; pass `{ context }` to every call of a query that sets rowScope");
     return rowScopePredicate(columns, rowScope(callOptions.context), resolveLimits(limits).maxNumberLength);
   };
-  const withScope = <P extends { where: Predicate }>(plan: P, callOptions: CallScope<TContext>): P => {
+  const withScope = <P extends { where: Predicate; tree?: TreePlan | undefined }>(plan: P, callOptions: CallScope<TContext>): P => {
     const scope = scoped(callOptions);
-    return scope ? { ...plan, where: combine("and", [plan.where, scope]) } : plan;
+    if (!scope) return plan;
+    if (!plan.tree) return { ...plan, where: combine("and", [plan.where, scope]) };
+    const tree = { ...plan.tree, scope };
+    return { ...plan, tree, where: treeWhere(tree, tree.list) };
   };
   const register = (plan: RowsPlan): RowsPlan => {
     internal.set(plan, deepFreeze(clone(plan)));
@@ -367,11 +380,34 @@ function createGroupFetch<TWhere, TOrder>(executor: QueryExecutor<TWhere, TOrder
   return fetchGroups;
 }
 
+/** The number of children under the filter and the scope of `tree`, for each of `rows`. */
+async function childCounts<TWhere, TOrder>(executor: QueryExecutor<TWhere, TOrder>, tree: TreePlan, rows: readonly Record<string, unknown>[], limits: ResolvedLimits, signal: AbortSignal | undefined): Promise<number[]> {
+  const { key, parent } = tree;
+  // The operand is one form of an id for both columns, where a decimal key can read `1` and its parent key `1.00`.
+  const idOf = (raw: unknown, column: PlanColumn): Operand | null => treeKeyOperand(column, toSafeText(serializeValue(raw, column) ?? ""), limits);
+  const ids = rows.map((row) => idOf(row[key.id], key));
+  const values = ids.flatMap((id) => (id ? [id] : []));
+  // Half of the bound, so the values of `rowScope` fit next to the ids.
+  const size = Math.max(1, Math.floor(Math.min((executor.capabilities.maxBoundIds ?? Infinity) / 2, values.length)));
+  const counts = new Map<string, number>();
+  for (let start = 0; start < values.length; start += size) {
+    alive(signal);
+    const part = values.slice(start, start + size);
+    const plan: GroupsPlan = { kind: "groups", where: treeWhere(tree, leaf(parent, { k: "ids", values: part, negate: false })), level: parent, direction: "asc", rowRange: { start: 0, end: part.length }, countRows: false, aggregates: [] };
+    for (const group of await executor.selectGroups(plan, { offset: 0, limit: part.length, signal })) {
+      const id = idOf(group.key, parent);
+      if (id) counts.set(String(id.v), countOf(group.count) ?? 0);
+    }
+  }
+  return ids.map((id) => (id && counts.get(String(id.v))) ?? 0);
+}
+
 /** `fetchRows` by offset, which also answers groups, and by keyset cursor. */
 function createRowFetch<TRow, TContext, TWhere, TOrder>(options: CreateGridQueryOptions<TContext, TWhere, TOrder>, withScope: QueryScope<TContext>["withScope"]) {
   const { columns, executor, rowCount, limits, timeZone } = options;
   const { capabilities } = executor;
   const keyTextAlias = keyTextAliases(columns);
+  const resolvedLimits = resolveLimits(limits);
   // `required` refuses blank writes and promises no NOT NULL, so only the primary key drops the NULL branch.
   const nonNull = (column: PlanColumn): boolean => column.primaryKey;
   const fetchGroups = createGroupFetch(executor, limits);
@@ -384,26 +420,30 @@ function createRowFetch<TRow, TContext, TWhere, TOrder>(options: CreateGridQuery
     const plan = planned;
     alive(callOptions?.signal);
     const size = plan.rowRange.end - plan.rowRange.start;
-    const [rows, count] = await Promise.all([
-      executor.selectRows(plan, { offset: plan.rowRange.start, limit: plan.runCount ? size : size + 1, signal: callOptions?.signal }),
-      plan.runCount ? executor.countRows(plan, callOptions?.signal) : Promise.resolve(undefined),
-    ]);
-    const page = rows.slice(0, size).map((row) => toRow(row, plan.projection));
-    if (plan.runCount) return { rows: page, totalRowCount: countOf(count) };
-    return { rows: page, hasMore: rows.length > size };
+    const signal = callOptions?.signal;
+    const readPage = async (): Promise<{ page: TRow[]; hasMore: boolean }> => {
+      const rows = await executor.selectRows(plan, { offset: plan.rowRange.start, limit: plan.runCount ? size : size + 1, signal });
+      const found = rows.slice(0, size);
+      const page = found.map((row) => toRow(row, plan.projection));
+      const hasMore = rows.length > size;
+      if (!plan.tree) return { page, hasMore };
+      const counts = await childCounts(executor, plan.tree, found, resolvedLimits, signal);
+      return { page: page.map((row, index) => ({ ...row, [CHILD_COUNT]: counts[index] })), hasMore };
+    };
+    const [{ page, hasMore }, count] = await Promise.all([readPage(), plan.runCount ? executor.countRows(plan, signal) : Promise.resolve(undefined)]);
+    return plan.runCount ? { rows: page, totalRowCount: countOf(count) } : { rows: page, hasMore };
   };
 
   const fetchCursorPage = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<RowsAnswer<TRow, string>> => {
     const parsed = parseQuery(input, { columns, request: "rows", limits, timeZone, paging: "cursor", capabilities });
-    const resolved = resolveLimits(limits);
     const terms = parsed.orderBy;
     const keyText = terms.flatMap(({ column }) => {
       const as = keyTextAlias.get(column);
       return as === undefined ? [] : [{ column, as }];
     });
     if (keyText.length > 0 && capabilities.exactInstantKeys === false) throw new QueryError("unsupported", ["spec", "sorts"], "the adapter cannot sort a time column exactly; sort by another column, or use an adapter with exactInstantKeys");
-    if ((cursorBytes(terms.map((term) => term.column), resolved) ?? Infinity) > resolved.maxCursorBytes) throw new QueryError("limit-exceeded", ["spec", "sorts"]);
-    const ctx = { terms, hash: planHash(parsed), limits: resolved, nonNull };
+    if ((cursorBytes(terms.map((term) => term.column), resolvedLimits) ?? Infinity) > resolvedLimits.maxCursorBytes) throw new QueryError("limit-exceeded", ["spec", "sorts"]);
+    const ctx = { terms, hash: planHash(parsed), limits: resolvedLimits, nonNull };
     const sent = isRecord(input) && Object.hasOwn(input, "cursor") ? input["cursor"] : undefined;
     const keys = sent === undefined || sent === null ? null : decodeCursor(sent, ctx);
     const scoped = withScope(parsed, callOptions);

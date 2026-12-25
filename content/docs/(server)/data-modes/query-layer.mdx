@@ -172,6 +172,7 @@ Declare the operator in the column map. Give `customOperators` a handler with th
 - `rowScope` applies to every group list and every row list.
 - The adapter runs one `group by` statement for each page of groups, and counts the groups and the child lists in the same pass.
 - `fetchRows` resolves `RowsAnswer | GroupsAnswer`. A direct caller narrows with `"groups" in answer`.
+- With `parentKey` on a column, `fetchRows` also answers a tree. See [Tree server rows](/docs/data-modes/tree-server-rows).
 
 ## Factory options [#options]
 

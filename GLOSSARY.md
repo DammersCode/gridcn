@@ -190,6 +190,8 @@ mirror the change there.
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | |
 | plan hash | The digest of a parsed plan's filter and order. A keyset cursor with another plan hash is stale. | |
 | key test | The `key` test: a raw comparison in the sort order of the database. | |
-| id list test | The `ids` test: exact primary-key membership, bound as one parameter. | |
+| id list test | The `ids` test: exact membership of a primary key or a parent key, bound as one parameter. | |
+| parent key | The column with `parentKey`: it holds the primary key of the parent row. The query layer reads the lists of a tree through it. | |
+| kept test | The `kept` test: the rows of a tree that match a filter, and every row above them. | |
 | validated change | What `query.validateChange` returns: the writes with scoped `where`s, and the refusals. | |
 | write refusal | One refused row or cell of a validated change, in the shape of a `SaveRejection`. | |

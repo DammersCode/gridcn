@@ -74,12 +74,13 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
       if (!(value instanceof SQL)) throw new Error("customOperators: a handler must return a Drizzle sql fragment");
       return value;
     },
+    table: sql`${table}`,
   };
   const renderer = createSqlRenderer(algebra, new Map(Object.entries<CustomHandler>(options.customOperators ?? {})));
   // DrizzleDatabase stays wide so test doubles assign; every Drizzle database has this shape
   const queryDb = db as DrizzleQueryDatabase;
   const selectFrom = (fields: Record<string, unknown>) => queryDb.select(fields).from(table);
-  const capabilities = sqlCapabilities(dialect);
+  const capabilities = { ...sqlCapabilities(dialect), treeFilter: true };
 
   return createGridQuery<TRow, TContext, SQL, SQL, string>({
     columns,

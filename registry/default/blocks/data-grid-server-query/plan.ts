@@ -13,10 +13,15 @@ export type Test =
   | { k: "exact"; value: Operand }
   | { k: "blank"; negate: boolean }
   | { k: "custom"; id: string; value: unknown }
-  /** Exact primary-key membership, the whole list bound as one parameter; a number or text key, never an empty list. */
+  /** Exact membership of a primary key or a parent key, the whole list bound as one parameter; a number or text key, never an empty list. */
   | { k: "ids"; values: readonly Operand[]; negate: boolean }
   /** A raw comparison in the database's sort order, with no blank guard: `gt`, `lt`, and `eq` carry `value`; `null` is `IS NULL`. */
-  | { k: "key"; op: "gt" | "lt" | "eq" | "null"; value?: Operand | undefined };
+  | { k: "key"; op: "gt" | "lt" | "eq" | "null"; value?: Operand | undefined }
+  /**
+   * On the primary key: the rows that pass `match` and, up the `parent` column, every row above them, while each passes `scope`.
+   * A row already found is not walked again, so a cycle ends. Only an adapter with the `treeFilter` capability gets it.
+   */
+  | { k: "kept"; parent: PlanColumn; match: Predicate; scope: Predicate };
 
 /** The filter of a query plan: a tree of and, or, and not over column tests. */
 export type Predicate =
@@ -40,7 +45,11 @@ export type RowsPlan = {
   projection: readonly PlanColumn[];
   /** Cursor pages: `selectRows` also reads each `time` key as exact text under `as`, an alias no column id takes. */
   keyText?: readonly { column: PlanColumn; as: string }[] | undefined;
+  /** A tree request: `where` keeps the rows of one list, the children of one parent or the top-level rows. */
+  tree?: TreePlan | undefined;
 };
+/** The list that a tree request reads. `match` holds the filters and the search, `scope` the `rowScope`; `true` tests nothing. */
+export type TreePlan = { key: PlanColumn; parent: PlanColumn; list: Predicate; match: Predicate; scope: Predicate };
 /** The plan of a set-values request for one column. */
 export type ValuesPlan = { kind: "values"; where: Predicate; column: PlanColumn; query: string };
 /** The plan of an aggregates request: one reducer per column. */
@@ -83,6 +92,12 @@ export function negate(item: Predicate): Predicate {
   if (item.t === "true") return FALSE;
   if (item.t === "false") return TRUE;
   return item.t === "not" ? item.item : { t: "not", item };
+}
+
+/** The rows of `rows` that match, or hold a match below them, within the scope of `tree`. */
+export function treeWhere({ key, parent, match, scope }: TreePlan, rows: Predicate): Predicate {
+  const kept = match.t === "true" || match.t === "false" ? match : leaf(key, { k: "kept", parent, match: combine("and", [match, scope]), scope });
+  return combine("and", [rows, kept, scope]);
 }
 
 /** Flattens, drops `true` from an `and` and `false` from an `or`, and short-circuits the other way. No adapter sees an empty group. */

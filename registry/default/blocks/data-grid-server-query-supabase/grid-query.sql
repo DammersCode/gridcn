@@ -40,6 +40,10 @@ begin
   if (select count(*) from jsonb_path_query(jsonb_build_array(plan -> 'where', plan -> 'pivot'), 'strict $.** ? (@.type() == "object" || @.type() == "boolean")')) > max_nodes then
     raise exception 'gridcn: the filter has over % nodes', max_nodes using errcode = '54000';
   end if;
+  -- Each `kept` node walks the table, so a plan holds one.
+  if (select count(*) from jsonb_path_query(plan -> 'where', 'strict $.** ? (@.type() == "object" && exists (@.kept))')) > 1 then
+    raise exception 'gridcn: the filter has over one kept node' using errcode = '54000';
+  end if;
   if exists (select 1 from jsonb_path_query(jsonb_build_array(plan -> 'where', plan -> 'pivot'), 'strict $.** ? (@.op == "in")') leaf where jsonb_typeof(leaf -> 'v') = 'array' and jsonb_array_length(leaf -> 'v') > max_list) then
     raise exception 'gridcn: an in list holds over % values', max_list using errcode = '54000';
   end if;
@@ -137,7 +141,7 @@ begin
   return found;
 end $$;
 
--- The SQL of one filter node, PostgREST's operators with PostgREST's semantics (`not` is plain NOT).
+-- The SQL of one filter node: PostgREST's operators with PostgREST's semantics (`not` is plain NOT), and `kept`, the tree filter.
 create or replace function gridcn.filter_sql(tbl regclass, allowed text[], node jsonb, path text[], depth int default 0)
 returns text
 language plpgsql stable security invoker
@@ -174,6 +178,21 @@ begin
       parts := parts || gridcn.filter_sql(tbl, allowed, item.value, path || array[op, item.i::text], depth + 1);
     end loop;
     return '(' || array_to_string(parts, case op when 'and' then ' AND ' else ' OR ' end) || ')';
+  end if;
+  -- The rows that pass `match`, and every row above them by the `parent` column, each within `scope`. The CTE holds the ids
+  -- above the matches only. UNION drops an id already found, so a cycle ends and no row is walked twice.
+  if node ? 'kept' then
+    if (select count(*) from jsonb_object_keys(node)) <> 1 or jsonb_typeof(node -> 'kept') is distinct from 'object'
+      or exists (select 1 from jsonb_object_keys(node -> 'kept') k where k not in ('c', 'parent', 'match', 'scope')) then
+      raise exception 'gridcn: a kept node holds c, parent, match, and scope only' using errcode = '22023';
+    end if;
+    col := gridcn.column_sql(tbl, allowed, node -> 'kept' ->> 'c');
+    return format(
+      '(%5$s OR %1$s %2$s ANY (WITH RECURSIVE gridcn_kept(id) AS (SELECT CAST(%3$s AS %6$s) FROM %4$s AS t WHERE %3$s IS NOT NULL AND %5$s UNION SELECT CAST(%3$s AS %6$s) FROM gridcn_kept AS k INNER JOIN %4$s AS t ON %1$s %2$s k.id WHERE %3$s IS NOT NULL AND %7$s) SELECT s.id FROM gridcn_kept AS s))',
+      col, gridcn.operator_sql(tbl, node -> 'kept' ->> 'c', '='), gridcn.column_sql(tbl, allowed, node -> 'kept' ->> 'parent'), gridcn.table_sql(tbl),
+      gridcn.filter_sql(tbl, allowed, node -> 'kept' -> 'match', path || array['kept', 'match'], depth + 1),
+      gridcn.column_type(tbl, node -> 'kept' ->> 'c'),
+      gridcn.filter_sql(tbl, allowed, node -> 'kept' -> 'scope', path || array['kept', 'scope'], depth + 1));
   end if;
   if exists (select 1 from jsonb_object_keys(node) k where k not in ('c', 'op', 'v')) then
     raise exception 'gridcn: a filter leaf holds c, op, and v only' using errcode = '22023';

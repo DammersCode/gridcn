@@ -35,6 +35,8 @@ export type SqlAlgebra<S> = {
   cat(...parts: S[]): S;
   /** Wraps a fragment a `customOperators` handler returned in the ORM's own type. */
   native(value: unknown): S;
+  /** The table of the columns, as a `FROM` clause names it. An adapter with the `treeFilter` capability needs it. */
+  table?: S | undefined;
 };
 
 /** The handler of a custom filter operator: it gets the column and the filter value. */
@@ -49,6 +51,9 @@ const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.to
 
 /** The CTE that holds the group keys of one pivot page, and its key column. */
 const pivotPage = { name: "gridcn_page", key: "k" } as const;
+
+/** The CTE that holds the ids above the matches of a tree filter. */
+const keptParents = "gridcn_kept";
 
 /** The algebra's joins, value operands, blank and LIKE tests, shared by every renderer part. */
 function sqlParts<S>(a: SqlAlgebra<S>) {
@@ -150,6 +155,18 @@ function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: R
   const { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard } = parts;
   const { inList, idList } = sqlLists(parts);
 
+  /** The matches, and the ids above them: a climb by primary key. `UNION` drops an id already found, so a cycle ends and no row is walked twice. */
+  function kept(key: S, { parent, match, scope }: Extract<Test, { k: "kept" }>): S {
+    if (a.table === undefined) throw new Error("createSqlRenderer: a tree filter needs `table` in the algebra; pass it, or leave the capability `treeFilter` off");
+    const select = cat(raw("SELECT "), ref(parent), raw(" FROM "), a.table);
+    const hasParent = cat(ref(parent), raw(" IS NOT NULL AND "));
+    return group(cat(
+      predicate(match), raw(" OR "), key, raw(` IN (WITH RECURSIVE "${keptParents}" ("id") AS (`), select, raw(" WHERE "), hasParent, predicate(match),
+      raw(" UNION "), select, raw(` INNER JOIN "${keptParents}" ON `), key, raw(` = "${keptParents}"."id" WHERE `), hasParent, predicate(scope),
+      raw(`) SELECT "id" FROM "${keptParents}")`),
+    ));
+  }
+
   function test(column: PlanColumn, t: Test): S {
     const col = ref(column);
     switch (t.k) {
@@ -184,6 +201,8 @@ function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: R
         // As in `idList`, a SQLite decimal binds as text, so the column's own affinity converts it, never a JS double.
         if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL[t.op]), param(t.value.v));
         return cat(col, raw(KEY_SQL[t.op]), operand(t.value, column));
+      case "kept":
+        return kept(col, t);
       case "custom": {
         const handler = customHandlers.get(t.id);
         if (!handler) throw new Error(`customOperators: no handler for "${t.id}"`);

@@ -8,7 +8,9 @@ export type FilterLeaf =
   | { c: string; op: "in"; v: string[] }
   | { c: string; op: "is" };
 /** A predicate in PostgREST's operators, which the URL and the grid function read alike. PostgREST `not` is plain SQL `NOT`. */
-export type FilterNode = { and: FilterNode[] } | { or: FilterNode[] } | { not: FilterNode } | FilterLeaf;
+export type FilterNode = { and: FilterNode[] } | { or: FilterNode[] } | { not: FilterNode } | KeptNode | FilterLeaf;
+/** The rows that pass `match` and every row above them by the `parent` column, each within `scope`. Only the grid function reads it. */
+export type KeptNode = { kept: { c: string; parent: string; match: Filter; scope: Filter } };
 /** `true` and `false` fold away inside groups, so they only stand at the root. */
 export type Filter = boolean | FilterNode;
 
@@ -136,6 +138,8 @@ function leafNode(column: PlanColumn, t: Test, twoValued: boolean): Filter {
       // No blank guard and no folding: the comparison follows ORDER BY.
       if (t.op === "null" || !t.value) return isNull(column);
       return twoValuedLeaf(column, { c, op: t.op, v: value(column, t.value) }, twoValued);
+    case "kept":
+      return { kept: { c, parent: t.parent.field, match: node(t.match, false), scope: node(t.scope, false) } };
     case "custom":
       throw new QueryError("unsupported", [column.id], "the Supabase adapter cannot render a custom filter on the column; answer it in your own handler");
   }
@@ -168,6 +172,7 @@ function nodeText(item: FilterNode): string {
   if (isLeaf(item)) return `${item.c}.${leafText(item)}`;
   if ("and" in item) return `and(${item.and.map(nodeText).join(",")})`;
   if ("or" in item) return `or(${item.or.map(nodeText).join(",")})`;
+  if ("kept" in item) throw new QueryError("unsupported", ["tree"], "PostgREST has no recursive filter, so the filter of a tree has no `where` text; read the rows with fetchRows");
   const inner = item.not;
   if (isLeaf(inner)) return `${inner.c}.not.${leafText(inner)}`;
   return "not" in inner ? `not.and(${nodeText(inner)})` : `not.${nodeText(inner)}`;

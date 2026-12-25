@@ -258,6 +258,13 @@ Decisions:
     no parent-id predicate. A follow-up issue adds `tree` to the query layer and its four adapters.
     Step 3c adds the refusal with its test: a request with a `tree` key to `parseQuery` answers
     `unsupported`, so that no child request silently answers the roots.
+    **Built in issue 109.** The column map takes `parentKey: true` on the parent column, next to `primaryKey`. It is typed by the
+    map, and every adapter gets it without an option of its own. A tree answer adds `childCount` to each row; `hasChildren`
+    returns it. A filter climbs from the matches to their parents by primary key (`WITH RECURSIVE`, `UNION`). The climb has no
+    depth limit: `UNION` drops an id already found, so a cycle ends and no row is walked twice. A limit would count from the
+    match, not from the root, and would drop the top-level row of a deep match. `rowScope` tests the match and every row of
+    the climb, so another tenant's row neither keeps a parent nor carries the climb. Prisma refuses a filter on a tree. A row
+    whose parent does not exist, and a cycle without a root, are in no list; the client tree shows such rows as roots.
 11. **Cycles on a server.** A row whose id is already on the ancestor path of its list is refused with
     one development warning and a test; `tree-index.ts` breaks cycles only for client rows. Lists keyed
     by parent id and `expanded` by id would otherwise let two lists hold each other and the layout never end.

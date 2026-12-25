@@ -7,6 +7,13 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Added tree rows to the query layer. Set `parentKey: true` on the parent id column of the column map, and `fetchRows` of the Drizzle, Kysely, Prisma, and Supabase adapters answers the `tree` requests of `useDataGridServerRows`. Each row carries `childCount` for `hasChildren`. A filter or a search keeps the parents of a match at every level. Without `parentKey`, a `tree` request stays `unsupported`. (#109)
+- The Prisma adapter answers a filter or a search on a tree with `unsupported`. The Supabase adapter needs `rpc` for a tree: run `grid-query.sql` again after the update.
+- Added to `data-grid-server-query-sdk`: the `treeFilter` capability, the `kept` test, `TreePlan`, `RowsPlan.tree`, and an optional `table` in `SqlAlgebra`. An adapter of your own answers trees without a filter as soon as it answers groups.
+- Changed the message of the `unsupported` error for a `tree` request: it names `parentKey`.
+
 ## 2.4.1 - 2026-12-25
 
 - Fixed the custom headers of `data-grid-custom-headers-demo` and `data-grid-playground-demo`: in a narrow column the text ends with an ellipsis, as a string header does. It wrapped and left the header row.

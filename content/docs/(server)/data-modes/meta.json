@@ -11,6 +11,7 @@
     "query-layer",
     "group-server-rows",
     "pivot-server-rows",
+    "tree-server-rows",
     "show-server-totals",
     "troubleshoot-server-data"
   ]

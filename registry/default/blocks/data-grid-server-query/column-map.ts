@@ -27,6 +27,8 @@ export type ColumnSpec = {
   /** Physical column name when it differs from the id. */
   field?: string | undefined;
   primaryKey?: boolean | undefined;
+  /** Holds the primary key of the parent row, NULL (or `''`) on a top-level row. `fetchRows` then answers `tree` requests. */
+  parentKey?: boolean | undefined;
   /** Never selected, filtered, sorted, searched, or aggregated for the client; usable by `rowScope`. */
   serverOnly?: boolean | undefined;
   /** Quick search covers only columns that set this. */
@@ -101,7 +103,12 @@ export type ColumnMap<Id extends string = string> = {
   readonly visible: readonly PlanColumn[];
   /** The columns that give rows a total order. */
   readonly tieBreaker: readonly [PlanColumn, ...PlanColumn[]];
+  /** The column that names the parent row, when one sets `parentKey`. */
+  readonly parentKey?: PlanColumn | undefined;
 };
+
+/** The field of a tree answer's rows that holds the number of their children. */
+export const CHILD_COUNT = "childCount";
 
 export const MAX_SEARCH_COLUMNS = 16;
 
@@ -202,6 +209,20 @@ function tieBreakerOf(byId: ReadonlyMap<string, PlanColumn>, primaryKey: PlanCol
   return [resolve(firstId), ...restIds.map(resolve)];
 }
 
+function parentKeyOf(byId: ReadonlyMap<string, PlanColumn>, primaryKey: PlanColumn | undefined, ids: readonly string[]): PlanColumn | undefined {
+  const [id, ...more] = ids;
+  const parent = id === undefined ? undefined : byId.get(id);
+  if (id === undefined || !parent) return undefined;
+  if (more.length > 0) throw new Error("defineColumnMap: at most one parentKey");
+  if (!primaryKey || primaryKey === parent) fail(id, "sets `parentKey` and needs another column with `primaryKey`");
+  if (primaryKey.kind !== "number" && !isTextual(primaryKey)) fail(id, "sets `parentKey` and needs a number or text `primaryKey`");
+  // Both are number columns or both are text, since only a number column has `numeric`.
+  const sameType = (parent.kind === "number" || isTextual(parent)) && parent.numeric === primaryKey.numeric && parent.native === primaryKey.native;
+  if (!sameType) fail(id, "sets `parentKey` and needs the type, `numeric`, and `native` of the primary key");
+  if (byId.has(CHILD_COUNT)) fail(CHILD_COUNT, "has the name of the child count that a tree answer adds to each row; rename the id and keep the column as `field`");
+  return parent;
+}
+
 /**
  * Validates the columns of a table and returns the map every query reads. A column maps to one physical column.
  *
@@ -219,13 +240,14 @@ export function defineColumnMap<const C extends Record<string, ColumnSpec>>(colu
   const primaryKeys = [...byId.values()].filter((column) => column.primaryKey);
   if (primaryKeys.length > 1) throw new Error("defineColumnMap: at most one primaryKey; use `tieBreaker` for a composite key");
   const tieBreaker = tieBreakerOf(byId, primaryKeys[0], options.tieBreaker ?? []);
+  const parentKey = parentKeyOf(byId, primaryKeys[0], Object.entries<ColumnSpec>(columns).flatMap(([id, spec]) => (spec.parentKey ? [id] : [])));
   const searchable = [...byId.values()].filter((column) => column.searchable && !column.serverOnly);
   if (searchable.length > MAX_SEARCH_COLUMNS) throw new Error(`defineColumnMap: at most ${MAX_SEARCH_COLUMNS} searchable columns`);
   const visible = [...byId.values()].filter((column) => !column.serverOnly);
-  return Object.freeze({ [columnMapBrand]: null, byId, visible, tieBreaker });
+  return Object.freeze({ [columnMapBrand]: null, byId, visible, tieBreaker, parentKey });
 }
 
 /** The internal view of a map. */
-export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly [PlanColumn, ...PlanColumn[]] } {
+export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly [PlanColumn, ...PlanColumn[]]; parentKey?: PlanColumn | undefined } {
   return columns;
 }
