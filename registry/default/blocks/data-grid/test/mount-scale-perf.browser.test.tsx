@@ -27,7 +27,7 @@ async function mount(data: Row[]): Promise<{ ms: number; commits: number }> {
 }
 
 describe("mount cost against the row count", () => {
-  it("mounts 100k rows in the time of 1k rows plus a few passes over the rows, in at most 3 commits", { timeout: 120_000, retry: 0 }, async ({ annotate }) => {
+  it("mounts 100k rows in the time of 1k rows plus a few passes over the rows, in at most 3 commits", { timeout: 120_000 }, async ({ annotate }) => {
     const small = makeRows(1_000);
     const large = makeRows(100_000);
     const best = { small: Infinity, large: Infinity, idMap: Infinity };

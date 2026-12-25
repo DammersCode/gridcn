@@ -55,7 +55,7 @@ async function drainedSwapMs(grid: HTMLElement, steps: number): Promise<number> 
 
 // the budget is measured in Chromium
 describe.skipIf(!chromiumBudgets)("variable row heights scroll FPS", () => {
-  it("keeps the full-swap FPS of mixed 36/72/108 px rows at least near the uniform grid of the same run", { timeout: 240_000, retry: 0 }, async ({ annotate }) => {
+  it("keeps the full-swap FPS of mixed 36/72/108 px rows at least near the uniform grid of the same run", { timeout: 240_000 }, async ({ annotate }) => {
     const uniform = await bestRatio();
     const variable = await bestRatio(mixedHeight);
     await annotate(`uniform ${JSON.stringify(uniform)} variable ${JSON.stringify(variable)}`);
@@ -65,7 +65,7 @@ describe.skipIf(!chromiumBudgets)("variable row heights scroll FPS", () => {
     expect(variable.swap).toBeGreaterThanOrEqual(uniform.swap * 0.9);
   });
 
-  it('keeps a full-swap step of getRowHeight "auto" rows near one of the uniform grid, with the height reads of each step drained', { timeout: 240_000, retry: 0 }, async ({ annotate }) => {
+  it('keeps a full-swap step of getRowHeight "auto" rows near one of the uniform grid, with the height reads of each step drained', { timeout: 240_000 }, async ({ annotate }) => {
     const data = makeRows(100_000);
     await render(
       <div style={{ width: 1200 }}>

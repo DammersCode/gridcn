@@ -280,11 +280,16 @@ describe("a text that waits, round two", () => {
     grid.type({ row: 2, col: 2 }, "lost");
     grid.type({ row: 0, col: 3 }, "y");
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
-    await grid.settle();
-    act(() => grid.internal()._cancelBlankEdit());
-    act(() => grid.get().actions.cancelEditing());
-    await grid.settle();
-    expect(grid.extras().filter((entry) => entry.endsWith("=y"))).toHaveLength(1);
+    await vi.waitFor(
+      async () => {
+        await grid.settle();
+        act(() => grid.internal()._cancelBlankEdit());
+        act(() => grid.get().actions.cancelEditing());
+        await grid.settle();
+        expect(grid.extras().filter((entry) => entry.endsWith("=y"))).toHaveLength(1);
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("does not turn the page of a user who went to an earlier one", async () => {

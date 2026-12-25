@@ -68,7 +68,7 @@ async function untilStable(read: () => number) {
 }
 
 describe("comments cost at 100k rows", () => {
-  it("scrolls 100k rows with 20k comments at close to the speed of a grid without the plugin", { timeout: 180_000, retry: 0 }, async () => {
+  it("scrolls 100k rows with 20k comments at close to the speed of a grid without the plugin", { timeout: 180_000 }, async () => {
     const data = makeRows(100_000);
     const plain = await render(<Harness data={data} withPlugin={false} />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();

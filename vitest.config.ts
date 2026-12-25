@@ -122,6 +122,8 @@ const unitTest = {
   setupFiles: ["./tests/setup.ts"],
   // a cold import of the XLSX or CSV parser under the compiler and a loaded machine passes the default 5 s; the timing assertions have their own bounds
   testTimeout: 20_000,
+  // a busy CI runner can miss a wait or a speed bound once; a real failure fails all three runs
+  retry: process.env["CI"] === "true" ? 2 : 0,
 };
 
 // Timing tests run one file at a time, after the other projects of the run, so no parallel file skews a measurement.
@@ -197,7 +199,6 @@ export default defineConfig({
         test: {
            name: "browser",
            // shared CI runners flake poll/matcher timeouts; a real failure fails all retries.
-           // Tests that assert a time, an FPS or a same-run ratio opt out with { retry: 0 }.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
            exclude: [COARSE_POINTER_TESTS, ...ciBrowserExclude],
@@ -251,7 +252,6 @@ export default defineConfig({
         test: {
            name: "browser-compiled",
            // shared CI runners flake poll/matcher timeouts; a real failure fails all retries.
-           // Tests that assert a time, an FPS or a same-run ratio opt out with { retry: 0 }.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
            fileParallelism: browserFileParallelism,

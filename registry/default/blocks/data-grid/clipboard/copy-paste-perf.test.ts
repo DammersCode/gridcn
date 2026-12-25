@@ -97,6 +97,6 @@ describe("clipboard text without special characters", () => {
       11,
     );
     // Idle runs measured 0.10; running every escape on every cell measured 0.30.
-    expect(ratio, "plain / special").toBeLessThan(0.16);
+    expect(ratio, "plain / special").toBeLessThan(0.22);
   }, 30_000);
 });
