@@ -471,8 +471,17 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     const touched = event.pointerType === "touch";
     blankPressRef.current = touched ? null : coord;
     if (coord && touched) blankTouchPress(env, coord, event);
-    else if (coord) actions.selectCellAt(coord);
-  }, [env, actions]);
+    else if (coord) {
+      // the commit of an open editor can remove the pressed line; Safari then sends no mousedown and drops the focus
+      const onRelease = () => {
+        if (blankPressRef.current !== coord) return;
+        blankPressRef.current = null;
+        storeApi.getState().focusImpl?.();
+      };
+      event.currentTarget.ownerDocument.addEventListener("mouseup", onRelease, { once: true });
+      actions.selectCellAt(coord);
+    }
+  }, [env, actions, storeApi]);
   const onBlankMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     const pressed = blankPressRef.current;
     blankPressRef.current = null;
