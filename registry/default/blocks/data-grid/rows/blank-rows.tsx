@@ -13,7 +13,7 @@ import { useDataGridRawStore, useDataGridStore } from "../store/provider";
 import { canGrowBlankRows, editsSpareDraft, layoutGeometryOf } from "../store/spare-row-view";
 import type { AnyColumnDef, DataGridStoreState } from "../store/types";
 import { getElementStore } from "../virtualization/use-scroll-snapshot";
-import { useLiveBlankCells } from "./live-blank-cells";
+import { ACTIVE_BLANK_PAINT, coversWrite, useLiveBlankCells } from "./live-blank-cells";
 import { markerContent } from "./marker-width";
 
 /** Asks the store for more blank rows while the user scrolls to their end, and gives them back once the scroll rests with data rows in view. */
@@ -40,12 +40,13 @@ function useBlankRowGrowth(scrollRef: RefObject<HTMLElement | null>, { dataRowTo
   }, [scrollRef, storeApi, dataRowTop, bottomInset]);
 }
 
-type RowLinesProps = { rows: readonly number[]; firstRow: number; rowHeight: number; numberOf?: ((row: number) => string) | undefined };
+type RowLinesProps = { rows: readonly number[]; firstRow: number; rowHeight: number; numberOf?: ((row: number) => string) | undefined; activeRow?: number | undefined };
 
 /** The bottom border of each blank row, and its number in the marker column. */
-function RowLines({ rows, firstRow, rowHeight, numberOf }: RowLinesProps): ReactNode {
+function RowLines({ rows, firstRow, rowHeight, numberOf, activeRow }: RowLinesProps): ReactNode {
   return rows.map((row) => (
-    <div key={row} className="pointer-events-none absolute inset-x-0 flex items-center justify-center border-b border-border text-xs tabular-nums text-muted-foreground" style={{ top: (row - firstRow) * rowHeight, height: rowHeight }}>
+    <div key={row} data-grid-blank-line={row} className="absolute inset-x-0 flex items-center justify-center border-b border-border text-xs tabular-nums text-muted-foreground data-hovered:bg-muted/50" style={{ top: (row - firstRow) * rowHeight, height: rowHeight }}>
+      {row === activeRow && <div className="absolute inset-0 bg-primary/10" />}
       {numberOf?.(row)}
     </div>
   ));
@@ -90,8 +91,8 @@ function BlankCell({ column, index, colOffset, isActive, editing }: BlankCellPro
       data-pinned={column.pin || undefined}
       data-readonly={column.readOnly === true || undefined}
       data-active
-      className="outline-none ring-2 ring-inset ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]"
-      style={{ gridColumnStart: index + colOffset, ...pinnedInsetStyle(column.pin, index), zIndex: cellLayer(Boolean(column.pin), true) }}
+      className={cn("border-b border-border outline-none", COLUMN_BORDER)}
+      style={{ gridColumnStart: index + colOffset, gridRow: 1, ...pinnedInsetStyle(column.pin, index), zIndex: cellLayer(Boolean(column.pin), true) }}
     />
   );
 }
@@ -135,7 +136,7 @@ export function DataGridBlankRows({ firstRow, start, end, count, top, ariaRowInd
           className={cn("bg-background", COLUMN_BORDER)}
           style={{ gridColumnStart: 1, gridRow: 1, position: "relative", insetInlineStart: "var(--grid-scroll-left, 0px)", zIndex: GRID_LAYER.markerCell }}
         >
-          <RowLines {...lines} numberOf={content === "number" || content === "both" ? (row) => labels.grid.number(row + 1) : undefined} />
+          <RowLines {...lines} activeRow={active?.row} numberOf={content === "number" || content === "both" ? (row) => labels.grid.number(row + 1) : undefined} />
         </div>
       )}
       {renderedColumns.map(({ column, index }) => (
@@ -143,14 +144,14 @@ export function DataGridBlankRows({ firstRow, start, end, count, top, ariaRowInd
           key={column.id}
           aria-hidden="true"
           data-pinned={column.pin || undefined}
-          className={cn(COLUMN_BORDER, column.pin && "bg-background")}
+          className={cn(COLUMN_BORDER, column.pin ? "bg-background" : "pointer-events-none")}
           style={{ gridColumnStart: index + colOffset, gridRow: 1, ...pinnedInsetStyle(column.pin, index), zIndex: cellLayer(Boolean(column.pin), false) }}
         >
           {column.pin && <RowLines {...lines} />}
         </div>
       ))}
       {writes.map(({ id, rowId, coord, text }) => {
-        const cell = rowId === null && renderedColumns.find(({ index }) => index === coord.col);
+        const cell = rowId === null && !coversWrite(editing, coord) && renderedColumns.find(({ index }) => index === coord.col);
         return cell && (
           <div key={id} data-grid-blank-pending="" className="pointer-events-none flex items-center truncate px-2 text-muted-foreground" style={{ gridColumnStart: coord.col + colOffset, gridRow: 1, height: rowHeight, marginBlockStart: (coord.row - firstRow) * rowHeight, ...pinnedInsetStyle(cell.column.pin, coord.col), zIndex: cellLayer(Boolean(cell.column.pin), false) }}>
             {text}
@@ -165,9 +166,18 @@ export function DataGridBlankRows({ firstRow, start, end, count, top, ariaRowInd
             role="row"
             aria-rowindex={ariaRowIndex + coord.row - firstRow}
             data-blank-row=""
+            data-grid-blank-line={coord.row}
             style={{ position: "absolute", top: (coord.row - firstRow) * rowHeight, insetInlineStart: 0, display: "grid", gridTemplateColumns: template, gridTemplateRows: `${rowHeight}px` }}
           >
             <BlankCell {...cell} colOffset={colOffset} isActive={isActive} editing={edit} />
+            {isActive && (
+              // a grid of its own: in the grid of the cell, it would push the editor into a second row
+              <div aria-hidden="true" data-grid-blank-active="" className="pointer-events-none absolute inset-0" style={{ display: "grid", gridTemplateColumns: template }}>
+                <div className="relative" style={{ gridColumnStart: coord.col + colOffset, ...pinnedInsetStyle(cell.column.pin, coord.col), zIndex: cellLayer(Boolean(cell.column.pin), true) }}>
+                  <div className={ACTIVE_BLANK_PAINT} />
+                </div>
+              </div>
+            )}
           </div>
         );
       })}

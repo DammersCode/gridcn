@@ -1,6 +1,12 @@
 import { useState } from "react";
 import type { ViewCoord } from "../types";
 
+/** The ring and the tint of a selected cell, as the overlays draw them over a real one. */
+export const ACTIVE_BLANK_PAINT = "pointer-events-none absolute inset-0 bg-primary/10 ring-2 ring-inset ring-primary forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]";
+
+/** Whether `edit` is open on the cell of a waiting text: the editor shows in its place. */
+export const coversWrite = (edit: { coord: ViewCoord } | null, { row, col }: ViewCoord): boolean => edit?.coord.row === row && edit.coord.col === col;
+
 export type LiveBlankCell<TEdit> = { key: string; coord: ViewCoord; isActive: boolean; edit: TEdit | null };
 
 /**

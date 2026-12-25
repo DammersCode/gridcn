@@ -81,7 +81,7 @@ The grid needs a fixed height, such as `className="h-80"`. Without one, it is as
 - The commit creates the empty rows and columns up to the cell and writes the value as one change. The empty rows skip `validateRow`.
 - In a blank row under a real column, `createRow` runs for every row up to the cell when the edit starts. Keep it free of side effects, because <kbd>Escape</kbd> drops the rows.
 - A paste that runs past the edge creates the rows and columns it needs. `enablePasteNewRows={false}` and `enablePasteNewColumns={false}` cut it at the last real cell. A paste that starts on a blank row always adds rows.
-- A fill down creates every row it covers.
+- A drag of the [fill handle](/docs/clipboard-undo/fill-handle) down or to the right creates every row or column it covers. It creates no column that stays empty.
 - With [undo and redo](/docs/clipboard-undo/undo-redo), one undo removes the value, the rows, and the columns.
 - While `insert` or `createRow` runs, the user can type on. The grid keeps each text and writes them in order. A text stays with its row and column when other rows or columns arrive.
 - If `insert` or `createRow` fails, or a validator refuses the value, the text comes back in an open editor. A column that already exists stays. If the row or column is gone, `onError` reports the lost text.
@@ -111,7 +111,8 @@ The server must store the new column before `insert` settles. If you use the [qu
 
 ## Limits [#limits]
 
-- A selection ends at the last real cell. A fill to the right ends at the last column.
+- A selection ends at the last real cell.
+- A blank column is 150 px wide. If your new columns have another `width`, the cells move when a write creates them.
 - A read-only, grouped, tree, or pivot grid shows no blank cells. "Select all matching" hides them.
 - A grid with a column pinned to the end shows no blank columns.
 - `renderHeaderEnd` draws no track while blank columns show.

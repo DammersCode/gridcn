@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { DataGrid, type ColumnDefOf, type DataChange, type DataGridColumnActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { useDataGridServerRows, type ServerRowsRequest } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 
 type SheetRow = { id: string } & Record<string, string>;
@@ -47,8 +48,9 @@ function createSimulatedApi() {
 export default function DataGridSheetServerDemo(): ReactNode {
   const [api] = useState(createSimulatedApi);
   const [columnIds, setColumnIds] = useState(api.columnIds);
+  const fill = useDataGridFill();
   const [message, setMessage] = useState("Type into a blank column, or scroll down and type into a blank row.");
-  const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => columnIds.map((id, i) => ({ id, header: i === 0 ? "Item" : i === 1 ? "Owner" : `Column ${i + 1}`, accessorKey: id, type: "text", width: 140 })), [columnIds]);
+  const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => columnIds.map((id, i) => ({ id, header: i === 0 ? "Item" : i === 1 ? "Owner" : `Column ${i + 1}`, accessorKey: id, type: "text" })), [columnIds]);
   const columnActions = useMemo<DataGridColumnActions<SheetRow>>(
     () => ({
       insert: async ({ index, count }) => {
@@ -79,6 +81,7 @@ export default function DataGridSheetServerDemo(): ReactNode {
         spareRow="grow"
         spareColumn="grow"
         rowMarkers="number"
+        plugins={[fill.plugin]}
       />
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {message}

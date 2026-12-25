@@ -394,7 +394,7 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
   }
 
   const activeInWindow: ViewCoord | null =
-    activeCell && activeCell.row >= windowStart && activeCell.row < clampedRowEnd ? activeCell : null;
+    activeCell && activeCell.row >= windowStart && activeCell.row < clampedRowEnd && activeCell.col < colCount ? activeCell : null;
   // An active group label draws its own ring, so a pinned column scrolled over the label covers the ring too.
   const ringCell = activeInWindow && !(activeInWindow.col < labelSpan && isGroupRow(activeInWindow.row)) ? activeInWindow : null;
   const ringDetail = ringCell ? rowGeometry.detailOf(ringCell.row) : 0;

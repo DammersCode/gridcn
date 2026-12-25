@@ -11,6 +11,7 @@ import { firstIndexOfIds } from "../interaction/history";
 import { takenIdUpdates } from "./row-id-claims";
 import type { DataChange } from "../types";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
+import { blankColumnCount, growColumnsUpTo } from "./blank-columns";
 import { blankRowCount, spareRowShown } from "./spare-row-view";
 import { createSpareRows } from "./spare-row";
 import type { GateRun } from "./gate-signal";
@@ -73,6 +74,18 @@ export function spareRowOf(store: DataGridStoreWrapper): number | null {
 export function blankRowsOf(store: DataGridStoreWrapper): number {
   const s = storesByWrapper.get(store)?.getState();
   return s ? blankRowCount(s) : 0;
+}
+
+/** How many blank columns a fill can reach after the last column. */
+export function blankColumnsOf(store: DataGridStoreWrapper): number {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? blankColumnCount(s) : 0;
+}
+
+/** Asks the app for the blank columns up to `end`, the first column index that stays blank. `true` when they now follow the columns that were there. */
+export function addBlankColumnsOf(store: DataGridStoreWrapper, end: number): Promise<boolean> {
+  const raw = storesByWrapper.get(store);
+  return raw ? growColumnsUpTo(raw, end) : Promise.resolve(false);
 }
 
 /** The rows a fill or paste into the spare row adds through `createRow` with `source`: results or promises of them; `null` when it threw or the grid has no `createRow`. */

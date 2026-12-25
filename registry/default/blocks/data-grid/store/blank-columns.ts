@@ -1,5 +1,7 @@
+import type { StoreApi } from "zustand/vanilla";
 import { DEFAULT_COLUMN_WIDTH } from "../columns/resolve-column-width";
 import { selectCellOf } from "./compute";
+import { growColumnsOf } from "./internal-actions";
 import type { StoreKit } from "./store-kit";
 import { viewRowOfDataIndex } from "./row-index";
 import type { DataGridStoreState } from "./types";
@@ -30,6 +32,25 @@ export function blankColumnCount(s: DataGridStoreState): number {
 
 /** Whether visible column index `col` is a blank column. */
 export const isBlankColumn = (s: DataGridStoreState, col: number): boolean => col >= s.visibleColumns.length && col < s.visibleColumns.length + blankColumnCount(s);
+
+/** How many blank columns the waiting texts reach. */
+export const columnsAwaited = (s: DataGridStoreState): number => s.blankWrites.reduce((most, write) => (write.columnId === null ? Math.max(most, write.coord.col + 1 - s.visibleColumns.length) : most), 0);
+
+/** Asks the app for the columns up to `end`. `false` when it refused, or when a column that no text here asked for took one of the places. */
+export async function growColumnsUpTo(store: StoreApi<DataGridStoreState>, end: number): Promise<boolean> {
+  const before = store.getState();
+  const awaited = columnsAwaited(before);
+  const inPlace = ({ visibleColumns }: DataGridStoreState) => before.visibleColumns.every(({ id }, i) => visibleColumns[i]?.id === id);
+  let first = -1;
+  const added = await growColumnsOf(store, () => {
+    const now = store.getState();
+    if (!inPlace(now) || now.visibleColumns.length - before.visibleColumns.length > awaited) return 0;
+    first = now.visibleColumns.length;
+    return end - first;
+  });
+  const now = store.getState();
+  return first !== -1 && first + added.length >= end && inPlace(now) && added.every((id, i) => now.visibleColumns[first + i]?.id === id);
+}
 
 // The data arrays that hold rows this grid made for a blank row: a blank cell keeps its view row over them, and its distance to the last row over any other.
 const madeHere = new WeakSet<object>();

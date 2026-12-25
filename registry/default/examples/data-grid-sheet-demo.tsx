@@ -30,7 +30,7 @@ export default function DataGridSheetDemo(): ReactNode {
   const history = useDataGridHistory<SheetRow>();
   const fill = useDataGridFill();
 
-  const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => columnIds.map((id, index) => ({ id, header: columnLetters(index), accessorKey: id, type: "text", width: 120 })), [columnIds]);
+  const columns = useMemo<ColumnDefOf<SheetRow>[]>(() => columnIds.map((id, index) => ({ id, header: columnLetters(index), accessorKey: id, type: "text" })), [columnIds]);
   const columnActions = useMemo<DataGridColumnActions<SheetRow>>(
     () => ({
       insert: ({ index, count, column }) => {

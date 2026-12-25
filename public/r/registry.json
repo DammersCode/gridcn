@@ -4013,6 +4013,7 @@
       "author": "gridcn",
       "registryDependencies": [
         "@gridcn/data-grid",
+        "@gridcn/data-grid-fill",
         "@gridcn/data-grid-server"
       ],
       "files": [

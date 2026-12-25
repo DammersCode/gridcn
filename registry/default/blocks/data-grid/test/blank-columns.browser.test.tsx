@@ -55,6 +55,9 @@ async function mount({ rows = 3, extra = {}, before, define = col, first = [col(
           }}
           {...extra}
         />
+        <button type="button" data-add-columns="" onClick={() => setColumns((prev) => [...prev, ...["x", "y", "z"].map((id) => col(id))])}>
+          Add columns
+        </button>
         <button type="button" data-after="">
           After
         </button>
@@ -74,7 +77,7 @@ const grid = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 const layer = () => document.querySelector<HTMLElement>("[data-grid-blank-columns]")!;
 const cellOf = (row: number, column: number) => document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${row + 2}"] [role="gridcell"][aria-colindex="${column + 1}"]`);
 const blankCount = (columns: number) => Number(grid().getAttribute("aria-colcount")) - columns;
-const rowHeight = () => cellOf(0, 0)!.getBoundingClientRect().height;
+const rowHeight = () => document.querySelector('[data-grid-blank-line="0"]')!.getBoundingClientRect().height;
 const rest = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Clicks the middle of blank column `offset` in view row `row`. */
 const clickBlank = (row: number, offset: number) => userEvent.click(layer(), { position: { x: 150 * offset + 75, y: Math.round((row + 0.5) * rowHeight()) } });
@@ -127,6 +130,30 @@ describe("the blank columns on screen", () => {
     await clickBlank(1, 1);
     await focused(1, 3);
     expect([changes, inserts, cellOf(1, 1)?.textContent]).toEqual([[], [], "b1"]);
+  });
+
+  it("a blank cell in a data row has the only ring", async () => {
+    await mount();
+    await userEvent.click(cellOf(1, 1)!);
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-grid-active-cell-overlay]")).toHaveLength(1));
+    await clickBlank(1, 1);
+    await focused(1, 3);
+    expect(document.querySelectorAll("[data-grid-active-cell-overlay], [data-grid-blank-active]")).toHaveLength(1);
+  });
+
+  it("columns that arrive after a slow scroll past the last column are drawn at once", async () => {
+    await mount({ first: Array.from({ length: 12 }, (_, i) => col(`c${i}`)) });
+    const drawn = (column: number) => grid().querySelector(`[role="columnheader"][aria-colindex="${column + 1}"]`) !== null;
+    // small steps: a fast scroll draws spare columns that hide a gap
+    for (let left = 0; left <= 1200; left += 15) {
+      grid().scrollLeft = left;
+      await new Promise(requestAnimationFrame);
+    }
+    await rest();
+    document.querySelector<HTMLElement>("[data-add-columns]")!.click();
+    await vi.waitFor(() => expect(grid().getAttribute("aria-colcount")).toBe("25"));
+    await rest();
+    expect([11, 12, 13, 14].map(drawn)).toEqual([true, true, true, true]);
   });
 
   it("a scroll to the end adds columns once, up to 50, and a scroll back gives them back", async () => {
@@ -396,5 +423,56 @@ describe("a touch on a blank cell", () => {
     touch(0, 60);
     await rest(100);
     expect(cellOf(0, 2)).toBeNull();
+  });
+});
+
+describe("a blank cell looks like a real one", () => {
+  const spots: [string, number, number][] = [["blank column", 0, 2], ["blank row", 5, 1], ["blank corner", 5, 2]];
+  const clickCell = (row: number, column: number) => {
+    const box = grid().getBoundingClientRect();
+    const x = column < 2 ? cellOf(0, column)!.getBoundingClientRect().left - box.left + 60 : cellOf(0, 1)!.getBoundingClientRect().right - box.left + 75;
+    return userEvent.click(grid(), { position: { x, y: Math.round(cellOf(0, 0)!.getBoundingClientRect().top - box.top + (row + 0.5) * rowHeight()) } });
+  };
+  /** The frame around the selected cell. */
+  const paint = (selector: string) => {
+    const element = document.querySelector<HTMLElement>(selector)!;
+    const { boxShadow } = getComputedStyle(element);
+    const { height } = element.getBoundingClientRect();
+    return { boxShadow, height: Math.round(height) };
+  };
+  const editorInset = () => {
+    const input = document.activeElement as HTMLElement;
+    const cell = input.closest('[role="gridcell"]')!.getBoundingClientRect();
+    const box = input.getBoundingClientRect();
+    return [input.tagName, Math.round(box.left - cell.left), Math.round(box.top - cell.top)];
+  };
+
+  it.each(spots)("%s: the ring stays while the editor is open, and the caret is inside it", async (_name, row, column) => {
+    await mount();
+    await clickCell(0, 0);
+    await userEvent.keyboard("{F2}");
+    await vi.waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+    const real = { paint: paint("[data-grid-active-cell-overlay]"), inset: editorInset() };
+    await userEvent.keyboard("{Escape}");
+    await clickCell(row, column);
+    await focused(row, column);
+    const frameOf = () => (column < 2 ? "[data-grid-blank-active] > div > div" : "[data-grid-blank-active]");
+    expect(paint(frameOf())).toEqual(real.paint);
+    const top = cellOf(row, column)!.getBoundingClientRect().top;
+    await userEvent.keyboard("{F2}");
+    await vi.waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+    expect({ paint: paint(frameOf()), inset: editorInset() }).toEqual(real);
+    expect(cellOf(row, column)!.getBoundingClientRect().top).toBe(top);
+  });
+
+  it("the row under the pointer is tinted across real and blank cells", async () => {
+    await mount({ extra: { rowMarkers: "number" } });
+    const hovered = () => [...document.querySelectorAll<HTMLElement>("[data-hovered]")].map((part) => part.dataset["gridBlankLine"] ?? part.dataset["gridRowIndex"]);
+    await userEvent.hover(cellOf(1, 1)!);
+    await vi.waitFor(() => expect(hovered()).toEqual(["1", "1"]));
+    await userEvent.hover(layer(), { position: { x: 75, y: Math.round(1.5 * rowHeight()) } });
+    await vi.waitFor(() => expect(hovered()).toEqual(["1", "1"]));
+    await userEvent.hover(layer(), { position: { x: 75, y: Math.round(4.5 * rowHeight()) } });
+    await vi.waitFor(() => expect(hovered()).toEqual(["4", "4", "4"]));
   });
 });

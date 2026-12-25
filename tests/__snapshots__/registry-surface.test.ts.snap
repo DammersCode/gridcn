@@ -100,6 +100,7 @@ exports[`lists the runtime names of the \`data-grid\` barrel so an addition is a
 
 exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-on surface, so an addition is a visible diff 1`] = `
 [
+  "BLANK_COLUMN_WIDTH",
   "CHOICE_CHIP_OVERFLOW_CLASS",
   "CHOICE_CHIP_ROW_CLASS",
   "COLLAPSED",
@@ -122,11 +123,13 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "UNPARSEABLE_MESSAGE",
   "UnparseableTextError",
   "VALIDATE_CONCURRENCY",
+  "addBlankColumnsOf",
   "aggregateNumber",
   "aggregateNumbers",
   "aggregateValues",
   "applyChangeWith",
   "applyInlineScrollDelta",
+  "blankColumnsOf",
   "blankRowsOf",
   "buildGroupView",
   "buildRollback",

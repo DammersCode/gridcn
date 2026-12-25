@@ -39,7 +39,7 @@ import { startCreatedRows, withAppendedRows } from "../store/commit";
 import { announceClipboardTruncated, cellCap, copyRowCap } from "../store/write-cap";
 import type { StoreApi } from "zustand";
 import { hasBlankRows, isSpareRow, spareRowShown } from "../store/spare-row-view";
-import { blankColumnCount } from "../store/blank-columns";
+import { blankColumnCount, columnsAwaited } from "../store/blank-columns";
 import { pasteColumns } from "./paste-target-ids";
 import { rowIdAtViewRow } from "../store/compute";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -318,9 +318,6 @@ function columnsMissingForPaste(s: DataGridStoreState, cells: string[][], target
   const places = target.col < s.visibleColumns.length ? pasteColumns(s, target.col).length : s.visibleColumns.length - target.col;
   return Math.max(0, width - places);
 }
-
-/** How many blank columns the waiting texts reach. */
-const columnsAwaited = (s: DataGridStoreState): number => s.blankWrites.reduce((most, write) => (write.columnId === null ? Math.max(most, write.coord.col + 1 - s.visibleColumns.length) : most), 0);
 
 type ColumnGrowth = { target: ViewCoord; latch: PasteLatch; guard: BulkGeneration | undefined; storeApi: PasteStore; gateToken: number | undefined };
 

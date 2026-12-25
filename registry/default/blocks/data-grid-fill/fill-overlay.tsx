@@ -2,7 +2,8 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import type { GridRect, OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { BLANK_COLUMN_WIDTH, GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { cn } from "@/lib/utils";
 import type { FillHandleHandlers } from "./use-fill-handle";
 
 type RowTrack = ReturnType<OverlayPluginCtx["rowTracks"]>[number];
@@ -25,6 +26,19 @@ function FillPreviewOverlay({ rect, tracks, colOffset, pinStyle }: { rect: GridR
         ...tracks,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
       }}
+    />
+  );
+}
+
+/** The part of the preview over the blank columns, which have no grid lines. */
+function BlankFillPreview({ rect, tracks, colCount, columnsEnd }: { rect: GridRect; tracks: RowTrack; colCount: number; columnsEnd: number }) {
+  const first = Math.max(rect.x, colCount);
+  return (
+    <div
+      data-grid-fill-preview=""
+      aria-hidden="true"
+      className={cn("pointer-events-none border border-dashed border-primary bg-primary/5", rect.x < colCount && "border-s-0")}
+      style={{ position: "absolute", insetBlock: 0, insetInlineStart: columnsEnd + (first - colCount) * BLANK_COLUMN_WIDTH, width: (rect.x + rect.width - first) * BLANK_COLUMN_WIDTH, ...tracks }}
     />
   );
 }
@@ -72,6 +86,8 @@ function FillHandle({
  */
 export type FillOverlayState = {
   fillPreview: GridRect | null;
+  /** The inline end of the last column in px, where the blank columns start. */
+  columnsEnd: number;
   /** Primary selection range (view-index), or `null` when there's no current range (row/column-channel-only selection, or a clear). */
   primaryRange: GridRect | null;
   /** True while a cell is being edited — hides the handle. */
@@ -96,6 +112,9 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
 
   const clampedFillPreview = state.fillPreview ? clampRectToWindow(state.fillPreview, clampRowStart, clampRowEnd, colCount) : null;
 
+  const preview = state.fillPreview;
+  const blankPreview = preview && preview.x + preview.width > colCount ? clampRectToWindow(preview, clampRowStart, clampRowEnd, preview.x + preview.width) : null;
+
   // hidden while editing, when disabled (the fill would be dead UI), when selection is
   // rows/columns-channel only (no `current` range), or before the plugin's `Mount` has registered a
   // handler — the same guard the built-in layer uses.
@@ -115,6 +134,7 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
             <FillPreviewOverlay key={`fill-preview-${j}-${t}`} rect={seg.rect} tracks={tracks} colOffset={colOffset} pinStyle={seg.pinStyle} />
           )),
         )}
+      {blankPreview && rowTracks(blankPreview).map((tracks, t) => <BlankFillPreview key={`fill-preview-blank-${t}`} rect={blankPreview} tracks={tracks} colCount={colCount} columnsEnd={state.columnsEnd} />)}
       {showFillHandle && clampedPrimary && state.primaryRange && cornerTrack &&
         clampedPrimary.y + clampedPrimary.height === state.primaryRange.y + state.primaryRange.height &&
         clampedPrimary.x + clampedPrimary.width === state.primaryRange.x + state.primaryRange.width && (

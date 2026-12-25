@@ -204,6 +204,15 @@ export function useColumnWindow(
     indicesRef.current = indices;
   });
 
+  // A scroll that leaves the columns alone keeps the old snapshot, so columns that arrive later need the live position.
+  useLayoutEffect(() => {
+    if (!element) return;
+    const snapshot = getElementStore(element).getSnapshot();
+    const next = computeIndices(snapshot, { widths, pins, overscan, markerWidth, contentWidth }, 0);
+    const shown = new Set(indicesRef.current);
+    if (next.some((index) => !shown.has(index))) setTick((prev) => ({ estimate: prev.estimate, snapshot, token: prev.token + 1 }));
+  }, [element, widths, pins, overscan, markerWidth, contentWidth]);
+
   // Own estimator instance: state lives per hook, not in the shared element store.
   // Same feed discipline as useRowWindow: only the listener/heal paths below update it.
   const velocityRef = useRef<VelocityEstimator>(createVelocityEstimator());

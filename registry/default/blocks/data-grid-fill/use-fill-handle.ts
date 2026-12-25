@@ -38,6 +38,8 @@ import {
   warnDevOnce,
   spareRowOf,
   blankRowsOf,
+  blankColumnsOf,
+  addBlankColumnsOf,
   createSpareRowsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
@@ -409,7 +411,25 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
     },
     [gates, storeApi, writeFill],
   );
-  return { finishFill, guard, gates, heldRunRef };
+  // a strip that reaches past the last column first asks the app for those columns; the ones it would leave empty stay blank
+  const fillStrip = useCallback(
+    (now: ReturnType<typeof storeApi.getState>, source: GridRect, wanted: GridRect, processed: string[][]) => {
+      const real = Math.max(0, now.visibleColumns.length - wanted.x);
+      if (wanted.width <= real) return finishFill(now, source, wanted, processed);
+      const written = processed.reduce((widest, row) => Math.max(widest, row.reduce((last, text, i) => (text === "" ? last : i + 1), 0)), 0);
+      const strip = { ...wanted, width: Math.max(real, Math.min(wanted.width, written)) };
+      if (strip.width === 0) return;
+      if (strip.width === real) return finishFill(now, source, strip, processed);
+      const settle = holdRun(gates, heldRunRef, gates.begin("columnAction", fillRefused));
+      const inPlace = sameFillCells(now, source, source);
+      void addBlankColumnsOf(storeApi, strip.x + strip.width).then((added) => {
+        const current = storeApi.getState();
+        if (settle() && added && !fillRefused(current) && inPlace(current)) finishFill(current, source, strip, processed);
+      }, settle).catch(fillThrew);
+    },
+    [finishFill, gates, storeApi],
+  );
+  return { fillStrip, guard, gates, heldRunRef };
 }
 
 /**
@@ -425,7 +445,7 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
 function useRunFill(input: FillRunInput) {
   const { storeApi, callbacksRef } = input;
   const announce = useDataGridAnnounce();
-  const { finishFill, guard, gates, heldRunRef } = useFinishFill(input);
+  const { fillStrip, guard, gates, heldRunRef } = useFinishFill(input);
   return useCallback(
     (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
@@ -451,7 +471,7 @@ function useRunFill(input: FillRunInput) {
       if (!result) return;
       const { processed } = result;
       if (!isThenable<string[][] | false>(processed)) {
-        if (Array.isArray(processed)) finishFill(s, source, strip, processed);
+        if (Array.isArray(processed)) fillStrip(s, source, strip, processed);
         else if (processed !== false && process.env.NODE_ENV !== "production") warnDevOnce("processFill returned neither rows of text nor false, so the fill is cancelled. Return the rows, or false.", "[data-grid-fill]");
         return;
       }
@@ -464,14 +484,14 @@ function useRunFill(input: FillRunInput) {
         (final) => {
           const current = storeApi.getState();
           if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot) || !inPlace(current)) return;
-          finishFill(current, source, strip, final);
+          fillStrip(current, source, strip, final);
         },
         (error: unknown) => {
           if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error, "[data-grid-fill]");
         },
       ).catch(fillThrew);
     },
-    [announce, finishFill, gates, guard, storeApi, callbacksRef, heldRunRef],
+    [announce, fillStrip, gates, guard, storeApi, callbacksRef, heldRunRef],
   );
 }
 
@@ -680,8 +700,9 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     const s = storeApi.getState();
     const blankRows = blankRowsOf(storeApi);
     const rowCount = s.viewIndex.length + blankRows;
-    const colCount = s.visibleColumns.length;
-    const pointed = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
+    const blankColumns = blankColumnsOf(storeApi);
+    const colCount = s.visibleColumns.length + blankColumns;
+    const pointed = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, { ...layoutRef.current, blankColumnCount: blankColumns }, rowCount);
     // the spare row is one more row a fill can reach, but not while it sticks over rows further up
     const spare = blankRows === 0 && spareRowOf(storeApi) !== null;
     const overSpare = spare && pointed?.row === rowCount - 1 && scrollElement.ownerDocument.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-spare-row]") != null;
@@ -703,7 +724,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     else if (pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE) scrollContentBy(scrollElement, AUTO_SCROLL_STEP);
     const direction = layoutRef.current.direction ?? "ltr";
     const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
-    if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction, layoutRef.current.trackRights.at(-1));
+    if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
 
     previewAtPointer();
     rafRef.current = requestAnimationFrame(runFrame);
