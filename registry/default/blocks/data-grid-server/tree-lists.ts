@@ -297,8 +297,8 @@ export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<
     count = countFromAnswers(list.answered, store.blockSize);
   } else list.answered = undefined;
   landRows(store, list, block, rows, count, stamp, keep);
-  // A block past the end holds no row, so it must not count as loaded.
-  if (block * store.blockSize >= count) list.blocks.delete(block);
+  // A block past the end holds no row, so it must not count as loaded. The first block of an empty list counts, or the grid asks for it forever.
+  if (block > 0 && block * store.blockSize >= count) list.blocks.delete(block);
 }
 
 /** Clears an open parent kept from an evicted block of another list when it lands in `list`, so its subtree shows once. */

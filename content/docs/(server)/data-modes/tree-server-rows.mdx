@@ -43,7 +43,7 @@ export const tasksQuery = createKyselyGridQuery<Task>({
 
 The parent column has the type of the primary key. `NULL` or `""` marks a top-level row. With Drizzle, set `parentKey` in the `overrides` of `columnsFromDrizzleTable`. The route is the one of the [query layer](/docs/data-modes/query-layer#route).
 
-Add an index on the parent column, because every request for children reads it. A foreign key on it keeps each row reachable.
+Add an index on the parent column, because every request for children reads it. A foreign key on it prevents a parent id that matches no row.
 
 ## Connect the grid [#connect]
 
@@ -88,7 +88,7 @@ export function TasksGrid() {
 - The sort, the page, and `totalRowCount` apply to one list. The server never sorts across lists.
 - A filter or a search keeps the rows that match and the rows above them, at every level. `childCount` counts only the children that the filter keeps, so a parent without such a child is a leaf.
 - `rowScope` applies to every row on the path. A match below a row of another tenant does not keep the rows above that row.
-- An unknown parent id answers an empty list.
+- An unknown parent id answers an empty list. A parent id matches the key exactly, letter case included.
 - A row whose parent id matches no row is in no list, and neither is a cycle of rows without a top-level row.
 
 A filtered list reads the matching rows of the whole table, then climbs to their parents by primary key. No parent is read twice, so a cycle ends. On the maintainer's machine, a filter that matched 1,000 of 100,000 rows took 20 ms on SQLite and 140 ms on PostgreSQL (PGlite).

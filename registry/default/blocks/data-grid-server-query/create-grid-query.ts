@@ -26,7 +26,7 @@ const NO_CAPABILITY = "the adapter does not answer this request; with createSupa
 /**
  * What an ORM adapter can do. The conformance suite reads it to choose expected results, and the factory refuses a request
  * that needs a missing capability with `unsupported` (or `unsupported-value`, `limit-exceeded`) before the executor runs.
- * An optional field left unset keeps the full behavior of the SQL renderers, except `pivot`, which stays off.
+ * An optional field left unset keeps the full behavior of the SQL renderers, except `pivot` and `treeFilter`, which stay off.
  */
 export type AdapterCapabilities = {
   /** `"like-only"`: only LIKE leaves fold case (ASCII); case-insensitive equals, set filters, and excluded uuid ids are `unsupported`. */
@@ -421,8 +421,10 @@ function createRowFetch<TRow, TContext, TWhere, TOrder>(options: CreateGridQuery
     alive(callOptions?.signal);
     const size = plan.rowRange.end - plan.rowRange.start;
     const signal = callOptions?.signal;
+    // `selectRows` runs first and synchronously, so its synchronous refusal starts no count.
+    const selected = executor.selectRows(plan, { offset: plan.rowRange.start, limit: plan.runCount ? size : size + 1, signal });
     const readPage = async (): Promise<{ page: TRow[]; hasMore: boolean }> => {
-      const rows = await executor.selectRows(plan, { offset: plan.rowRange.start, limit: plan.runCount ? size : size + 1, signal });
+      const rows = await selected;
       const found = rows.slice(0, size);
       const page = found.map((row) => toRow(row, plan.projection));
       const hasMore = rows.length > size;

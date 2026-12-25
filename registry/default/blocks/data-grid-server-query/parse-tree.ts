@@ -12,8 +12,12 @@ const MAX_PARENT_ID_LENGTH = 1024;
 
 type TreeContext = { map: Pick<ColumnMap, "parentKey" | "tieBreaker">; limits: ResolvedLimits; paging: Paging; capabilities?: AdapterCapabilities | undefined };
 
+/** NUL and a lone surrogate: a PostgreSQL text holds neither, and refuses the statement that binds one. */
+const UNSTORABLE = /[\0\p{Cs}]/u;
+
 /** The operand of a row id on the primary key or the parent key, or `null` when no stored key can equal it. */
 export function treeKeyOperand(column: PlanColumn, id: string, limits: ResolvedLimits): Operand | null {
+  if (id === "" || UNSTORABLE.test(id) || (column.native === "enum" && !column.choices?.includes(id))) return null;
   const operand = keyOperand(column, id, { ...limits, maxValueLength: MAX_PARENT_ID_LENGTH });
   return typeof operand === "string" ? null : operand;
 }
@@ -34,5 +38,5 @@ export function parseTree(tree: unknown, groupBy: unknown, ctx: TreeContext): Om
   if (id === null) return { key, parent, list: leaf({ ...parent, keepBlankText: false }, { k: "blank", negate: false }), scope: TRUE };
   if (typeof id !== "string" || id === "" || id.length > MAX_PARENT_ID_LENGTH) throw new QueryError("invalid-value", ["tree", "parentId"]);
   const value = treeKeyOperand(parent, id, ctx.limits);
-  return { key, parent, list: value ? leaf(parent, { k: "exact", value }) : FALSE, scope: TRUE };
+  return { key, parent, list: value ? leaf(parent, { k: "ids", values: [value], negate: false }) : FALSE, scope: TRUE };
 }

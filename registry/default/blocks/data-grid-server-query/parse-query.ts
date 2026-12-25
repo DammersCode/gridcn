@@ -41,7 +41,7 @@ export type ParseQueryOptions<R extends QueryRequestKind> = {
   timeZone?: string | undefined;
   /** `"cursor"`: a rows request never counts, a grouped one is `unsupported`, and `start` beside a `cursor` is no offset. Default `"offset"`. */
   paging?: Paging | undefined;
-  /** The executor's capabilities: a test the adapter cannot run is refused here. Default: every test runs, and a pivot is refused. */
+  /** The executor's capabilities: a test the adapter cannot run is refused here. Default: every test runs, and a pivot and the filter of a tree are refused. */
   capabilities?: AdapterCapabilities | undefined;
 };
 

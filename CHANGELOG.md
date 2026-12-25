@@ -13,6 +13,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - The Prisma adapter answers a filter or a search on a tree with `unsupported`. The Supabase adapter needs `rpc` for a tree: run `grid-query.sql` again after the update.
 - Added to `data-grid-server-query-sdk`: the `treeFilter` capability, the `kept` test, `TreePlan`, `RowsPlan.tree`, and an optional `table` in `SqlAlgebra`. An adapter of your own answers trees without a filter as soon as it answers groups.
 - Changed the message of the `unsupported` error for a `tree` request: it names `parentKey`.
+- Fixed endless requests of a server tree in `useDataGridServerRows`: when a filter, a search, or an empty table left no top-level row, the grid asked again without a pause and kept the old rows on screen.
+- Fixed `selection` of the Drizzle and Kysely adapters on PostgreSQL for a `real` or `char(n)` primary key: selected ids matched no row.
 
 ## 2.4.1 - 2026-12-25
 

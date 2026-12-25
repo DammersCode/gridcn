@@ -45,7 +45,7 @@ export type CustomHandler = (ctx: { column: PlanColumn; value: unknown }) => unk
 const CMP_SQL: Readonly<Record<"gt" | "gte" | "lt" | "lte", string>> = { gt: " > ", gte: " >= ", lt: " < ", lte: " <= " };
 const KEY_SQL: Readonly<Record<"gt" | "lt" | "eq", string>> = { gt: " > ", lt: " < ", eq: " = " };
 
-const PG_ARRAY_TYPES: Readonly<Record<NumericType, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", float: "float8[]", decimal: "numeric[]" };
+const PG_ARRAY_TYPES: Readonly<Record<Exclude<NumericType, "float">, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", decimal: "numeric[]" };
 
 const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.toString() : toSafeText(value.v));
 
@@ -141,9 +141,10 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
       return cat(lhs, raw(t.negate ? " NOT IN " : " IN "), raw("(SELECT value FROM json_each("), param(json), raw("))"));
     }
     // every number column has `numeric` (defineColumnMap); numeric[] would take any number
-    const type = column.kind === "number" ? PG_ARRAY_TYPES[column.numeric ?? "decimal"] : column.native === "uuid" ? "uuid[]" : "text[]";
+    // `real` and `char(n)` compare in their own type only, so a float or a plain text list takes the type of the column.
+    const cast = column.kind === "number" ? (column.numeric === "float" ? "" : `::${PG_ARRAY_TYPES[column.numeric ?? "decimal"]}`) : column.native === "uuid" ? "::uuid[]" : column.native === "enum" ? "::text[]" : "";
     const lhs = column.native === "enum" ? subject(column) : ref(column);
-    const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`::${type})`));
+    const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`${cast})`));
     return t.negate ? cat(raw("NOT "), group(member)) : member;
   }
 
@@ -159,11 +160,12 @@ function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: R
   function kept(key: S, { parent, match, scope }: Extract<Test, { k: "kept" }>): S {
     if (a.table === undefined) throw new Error("createSqlRenderer: a tree filter needs `table` in the algebra; pass it, or leave the capability `treeFilter` off");
     const select = cat(raw("SELECT "), ref(parent), raw(" FROM "), a.table);
-    const hasParent = cat(ref(parent), raw(" IS NOT NULL AND "));
+    const hasParent = cat(blank({ ...parent, keepBlankText: false }, true), raw(" AND "));
     return group(cat(
       predicate(match), raw(" OR "), key, raw(` IN (WITH RECURSIVE "${keptParents}" ("id") AS (`), select, raw(" WHERE "), hasParent, predicate(match),
       raw(" UNION "), select, raw(` INNER JOIN "${keptParents}" ON `), key, raw(` = "${keptParents}"."id" WHERE `), hasParent, predicate(scope),
-      raw(`) SELECT "id" FROM "${keptParents}")`),
+      // PostgreSQL overrates the rows of a recursive CTE and then scans them once per row; DISTINCT keeps the estimate low enough to hash.
+      raw(`) SELECT DISTINCT "id" FROM "${keptParents}")`),
     ));
   }
 

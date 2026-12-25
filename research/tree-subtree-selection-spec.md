@@ -316,7 +316,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - `DataGridSelectedRows` has two modes, `ids` and `allMatching` (`store/selected-rows.ts:9-26`).
   - `parseSelection` rejects any other mode with `invalid-request` (`data-grid-server-query/parse-selection.ts:70`). An old server therefore fails loudly on the new shape.
   - All four adapters go through one entry, `createGridQuery` (`data-grid-server-query/create-grid-query.ts:248`), whose selection reads all pass `parseSelected` (`:286`): drizzle `data-grid-server-query-drizzle/create-drizzle-grid-query.ts:79`, kysely `data-grid-server-query-kysely/create-kysely-grid-query.ts:64`, prisma `data-grid-server-query-prisma/create-prisma-grid-query.ts:309`, supabase `data-grid-server-query-supabase/create-supabase-grid-query.ts:193`.
-  - The query layer already refuses tree requests, because its column map has no parent predicate (`data-grid-server-query/parse-query.ts:239-240`).
+  - The query layer answers `tree` requests through `parentKey` (issue 109), but no selection in mode `tree`.
 - **New**:
   - A server tree with `checkSubtree` emits mode `tree` (§4).
   - `parseSelection` throws `unsupported` at `["selection","mode"]` with the hint "answer a tree selection in your own handler; read it with parseTreeSelection". So all four adapters refuse the same way.

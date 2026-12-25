@@ -74,6 +74,15 @@ describe("parsing a tree request", () => {
     expect(refusal(extra)).toBe(outcome);
   });
 
+  it.each([
+    ["NUL", "a\0b"],
+    ["a lone surrogate", "a\ud800"],
+  ])("reads a text id with %s, which no database text holds, as an unknown parent", (_label, parentId) => {
+    const text = defineColumnMap({ id: { type: "text", primaryKey: true }, parentId: { type: "text", parentKey: true }, name: { type: "text", searchable: true } });
+    expect(parse({ tree: { parentId } }, { columns: text }).where).toEqual({ t: "false" });
+    expect(parse({ tree: { parentId: "a\u{1F600}" } }, { columns: text }).where).toMatchObject({ t: "leaf" });
+  });
+
   it("refuses a tree without parentKey, on a cursor factory, and on an adapter that counts no groups", () => {
     const tree = { tree: { parentId: null } };
     const { parentKey: _parentKey, ...plain } = SPECS.parentId;
@@ -91,6 +100,19 @@ describe("parsing a tree request", () => {
     expect(refusal({ tree: { parentId: null } }, off)).toBe("answered");
     // The same filter on flat rows needs no walk.
     expect(refusal({ spec: { filters } }, off)).toBe("answered");
+  });
+});
+
+describe("a rows request without a tree", () => {
+  it("starts no count when selectRows refuses synchronously", async () => {
+    let counted = 0;
+    const refuse = (): never => {
+      throw new QueryError("unsupported", ["name"]);
+    };
+    // a partial executor: a rows request calls these two only
+    const executor = { capabilities: { ...capabilities, pivot: false }, selectRows: refuse, countRows: () => Promise.resolve(++counted) } as unknown as QueryExecutor<Predicate, unknown>;
+    await expect(createGridQuery({ columns, executor }).fetchRows({ start: 0, end: 10 })).rejects.toMatchObject({ code: "unsupported" });
+    expect(counted).toBe(0);
   });
 });
 

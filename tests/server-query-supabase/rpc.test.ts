@@ -512,8 +512,14 @@ describe("the kept node of a tree filter", () => {
 
   it("runs once per plan, at any depth", async () => {
     expect(await count(kept())).toBe(1);
-    await expect(count({ and: [kept(), kept()] })).rejects.toThrow("over one kept node");
-    await expect(count(kept({ match: kept() }))).rejects.toThrow("over one kept node");
+    await expect(count({ and: [kept(), kept()] })).rejects.toThrow("a kept node too many");
+    await expect(count(kept({ match: kept() }))).rejects.toThrow("a kept node too many");
+  });
+
+  it("stays out of the plans that no tree request sends", async () => {
+    const groups = { kind: "groups", where: kept(), level: { c: "tag", blank: true }, next: null, desc: false, offset: 0, limit: 10, aggregates: [{ c: "qty", reducer: "sum", blank: false }] };
+    await expect(call(groups)).resolves.toBeDefined();
+    for (const plan of [{ ...groups, pivot: { keys: [leaf("active", "eq", "true")] } }, { kind: "aggregates", where: kept(), columns: [] }]) await expect(call(plan)).rejects.toThrow("a kept node too many");
   });
 
   it("names columns of the allow-list only, and refuses a malformed node", async () => {
