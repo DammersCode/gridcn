@@ -72,6 +72,13 @@ describe("tree requests by key type", () => {
   });
 });
 
+it("counts the children of a SQLite decimal id over both of its stored forms", async () => {
+  sqlite.exec("create table forms (id text primary key, parent text, name text); insert into forms values ('2', null, 'root'), ('3', null, 'root 3'), ('4', '2', 'a'), ('5', 2.0, 'b'), ('6', '3', 'c')");
+  const query = createKyselyGridQuery({ db: new Kysely<never>({ dialect: new SqliteDialect({ database: sqlite }) }), table: "forms", dialect: "sqlite", columns: columnsOf({ type: "number", numeric: "decimal" }) });
+  expect(shape(await list(query, null))).toEqual([["root", 2], ["root 3", 1]]);
+  expect(shape(await list(query, "2"))).toEqual([["a", 0], ["b", 0]]);
+});
+
 describe("a Drizzle table under another name", () => {
   const key: ColumnSpec = { type: "number", numeric: "int4" };
 

@@ -99,3 +99,132 @@ describe.each(pgKeyAdapters)("PGlite %s: a decimal group key beyond 15 digits", 
     expect(opened.rows).toEqual([{ id: 4, d: "12345678901234567.25" }]);
   });
 });
+
+const FINE = "2.000000000000000000001";
+// One row per value, its id the position from 1: tiny and large values, which SQLite writes with an exponent, and a negative one.
+const FINE_VALUES: [string, string | number][] = [[FINE, FINE], ["2", 2], ["2.5", 2.5], ["-2.5", -2.5], ["0.00001", 0.00001], ["100000000000000000", 100000000000000000], ["1234567890123456", 1234567890123456], ["0.00000033000000000000003", "0.00000033000000000000003"]];
+const fineRows = FINE_VALUES.map(([text], index) => `(${index + 1}, '${text}')`).join(", ");
+const fineSqlite = new Database(":memory:");
+const fineTable = sqliteTable("fine", { id: sqliteInteger("id").primaryKey(), d: sqliteText("d") });
+const kyselySqlite = (database: Database.Database) => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database }) }), table: "fine", dialect: "sqlite", columns: keyColumns }).fetchRows;
+const fineEngines: [string, () => FetchRows][] = [
+  ["PGlite kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "fine", dialect: "pg", columns: keyColumns }).fetchRows],
+  ["SQLite TEXT kysely", () => kyselySqlite(fineSqlite)],
+  ["SQLite TEXT drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(fineSqlite), table: fineTable, columns: keyColumns }).fetchRows],
+];
+
+const idsOf = async (fetchRows: FetchRows, extra: Record<string, unknown>) => ((await fetchRows({ start: 0, end: 20, ...extra })) as { rows: { id: number }[] }).rows.map((row) => row.id);
+const filtered = (fetchRows: FetchRows, operator: string, value: unknown) => idsOf(fetchRows, { spec: { filters: [{ columnId: "d", operator, value }] } });
+const opened = (fetchRows: FetchRows, key: unknown) => idsOf(fetchRows, { spec: { groupBy: ["d"] }, groupPath: [{ columnId: "d", key }] });
+const keysOf = async (fetchRows: FetchRows) => ((await fetchRows({ spec: { groupBy: ["d"] }, start: 0, end: 20 })) as GroupsAnswer).groups.map((entry) => entry.key);
+
+describe.each(fineEngines)("%s: decimals that a double cannot write back", (_name, make) => {
+  beforeAll(async () => {
+    await pg.exec(`drop table if exists fine; create table fine (id int primary key, d numeric); insert into fine values ${fineRows}`);
+    fineSqlite.exec(`drop table if exists fine; create table fine (id integer primary key, d text); insert into fine values ${fineRows}`);
+  });
+
+  it("keep every digit in rows and group keys, and each group opens to its own row", async () => {
+    const wire = FINE_VALUES.map(([, value]) => value);
+    expect(((await make()({ start: 0, end: 20 })) as { rows: { d: unknown }[] }).rows.map((row) => row.d)).toEqual(wire);
+    const keys = await keysOf(make());
+    expect(keys).toHaveLength(wire.length);
+    expect(new Set(keys)).toEqual(new Set(wire));
+    for (const [index, key] of wire.entries()) expect(await opened(make(), key)).toEqual([index + 1]);
+  });
+
+  it("match equals, notEquals, and the set filters by every digit", async () => {
+    for (const [index, [text]] of FINE_VALUES.entries()) expect(await filtered(make(), "equals", text)).toEqual([index + 1]);
+    expect(await filtered(make(), "isAnyOf", [FINE, "100000000000000000"])).toEqual([1, 6]);
+    expect(await filtered(make(), "isNoneOf", [FINE, "2.5", "-2.5"])).toEqual([2, 5, 6, 7, 8]);
+    expect(await filtered(make(), "notEquals", "2")).toEqual([1, 3, 4, 5, 6, 7, 8]);
+  });
+});
+
+describe("SQLite: a decimal that is not stored as its digits", () => {
+  const withRows = async (sql: string, run: (fetchRows: FetchRows) => Promise<void>) => {
+    const database = new Database(":memory:");
+    database.exec(sql);
+    await run(kyselySqlite(database));
+    database.close();
+  };
+
+  it("matches the text that SQLite writes for a double, such as `2.0` and `1.0e-05`", () =>
+    withRows("create table fine (id integer primary key, d text); insert into fine values (1, 2.0), (2, 0.00001), (3, null)", async (fetchRows) => {
+      expect(await opened(fetchRows, 2)).toEqual([1]);
+      expect(await opened(fetchRows, 0.00001)).toEqual([2]);
+      expect(await filtered(fetchRows, "equals", "0.00001")).toEqual([2]);
+      expect(await filtered(fetchRows, "notEquals", "2")).toEqual([2, 3]);
+      expect(await filtered(fetchRows, "isNoneOf", ["2"])).toEqual([2, 3]);
+    }));
+
+  it("writes only the row of a decimal key, by its index", () => {
+    const database = new Database(":memory:");
+    database.exec(`create table fine (d text primary key, id integer); insert into fine values ('1.5', 1), ('1.50', 2), ('2', 3), ('${FINE}', 4)`);
+    const keyed = sqliteTable("fine", { d: sqliteText("d").primaryKey(), id: sqliteInteger("id") });
+    const db = drizzleSqlite(database);
+    const query = createDrizzleGridQuery({ db, table: keyed, columns: defineColumnMap({ d: { type: "number", numeric: "decimal", primaryKey: true }, id: { type: "number", numeric: "int4" } }) });
+    const { deletes } = query.validateChange({ ops: ["1.5", "2", FINE].map((rowId) => ({ type: "delete", rowId, row: {} })) });
+    for (const [index, id] of [1, 3, 4].entries()) {
+      const found = db.select({ id: keyed.id }).from(keyed).where(deletes[index]!.where);
+      expect(found.all()).toEqual([{ id }]);
+      const { sql, params } = found.toSQL();
+      expect(JSON.stringify(database.prepare(`explain query plan ${sql}`).all(...params))).toContain("SEARCH fine USING INDEX");
+    }
+    database.close();
+  });
+
+  it("reads pivot cells and a rowScope by every digit", async () => {
+    const database = new Database(":memory:");
+    database.exec(`create table fine (id integer primary key, d text, g text); insert into fine values (1, '${FINE}', 'a'), (2, '2', 'a'), (3, '2', 'b')`);
+    const columns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true, aggregate: "count" }, d: { type: "number", numeric: "decimal" }, g: { type: "text" } });
+    const { fetchRows } = createKyselyGridQuery<Record<string, unknown>, { d: string }>({ db: new Kysely({ dialect: new SqliteDialect({ database }) }), table: "fine", dialect: "sqlite", columns, rowScope: (context) => context });
+    expect(((await fetchRows({ start: 0, end: 10 }, { context: { d: FINE } })) as { rows: { id: number }[] }).rows.map((row) => row.id)).toEqual([1]);
+    const unscoped = createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database }) }), table: "fine", dialect: "sqlite", columns });
+    const spec = { groupBy: ["g"], aggregates: [{ columnId: "id", reducer: "count" }], pivot: { columnIds: ["d"] } };
+    const answer = (await unscoped.fetchRows({ spec, start: 0, end: 10 })) as GroupsAnswer;
+    expect(answer.pivotColumns?.map(({ path }) => path[0])).toEqual([2, FINE]);
+    expect(answer.groups.map((entry) => entry.pivotCells)).toEqual([[1, 1], [1, 0]]);
+    database.close();
+  });
+
+  it("selects and excludes ids in every form SQLite stores: a bulk write never takes an excluded row", async () => {
+    const database = new Database(":memory:");
+    database.exec(`create table keyed (d text primary key); insert into keyed values ('2.0'), ('1.0e-05'), ('3'), ('${FINE}'); create table typed (d numeric primary key); insert into typed values (2), (0.00001), (3); create view plain as select d * 1 as d from typed`);
+    const wire = [["2", "0.00001", "3", FINE], ["2", "0.00001", "3"], ["2", "0.00001", "3"]];
+    for (const [index, table] of ["keyed", "typed", "plain"].entries()) {
+      const query = createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database }) }), table, dialect: "sqlite", columns: defineColumnMap({ d: { type: "number", numeric: "decimal", primaryKey: true } }) });
+      const ids = wire[index]!;
+      for (const id of ids) {
+        expect(await query.selection({ selection: { mode: "ids", ids: [id], excludedIds: [] } })).toEqual({ count: 1 });
+        const rest = await query.selection({ selection: { mode: "allMatching", ids: [], excludedIds: [id], spec: {} }, include: "ids" });
+        expect([rest.count, rest.ids?.includes(id)]).toEqual([ids.length - 1, false]);
+      }
+    }
+    database.close();
+  });
+
+  it("excludes a key text with trailing zeros, and selects by the key index", async () => {
+    const database = new Database(":memory:");
+    database.exec("create table keyed (d text primary key); insert into keyed values ('2.50'), ('100'), ('1.0e+20'), ('7')");
+    const keyed = sqliteTable("keyed", { d: sqliteText("d").primaryKey() });
+    const db = drizzleSqlite(database);
+    const query = createDrizzleGridQuery<{ d: number }>({ db, table: keyed, columns: defineColumnMap({ d: { type: "number", numeric: "decimal", primaryKey: true } }) });
+    const excluded = { selection: { mode: "allMatching", ids: [], excludedIds: ["2.5", "100", "100000000000000000000"], spec: {} } };
+    expect(await query.selection({ ...excluded, include: "ids" })).toMatchObject({ count: 1, ids: ["7"] });
+    const plan = query.selectionPlan({ selection: { mode: "ids", ids: ["7", "100"], excludedIds: [] } });
+    const { sql, params } = db.select().from(keyed).where(query.where(plan)).toSQL();
+    expect(JSON.stringify(database.prepare(`explain query plan ${sql}`).all(...params))).toContain("SEARCH keyed USING COVERING INDEX");
+    database.close();
+  });
+
+  it("compares a computed view column, which has no type, as numbers", () =>
+    withRows("create table base (id integer primary key, d numeric); insert into base values (1, 1), (2, 1.1), (3, 5), (4, 0.00000013); create view fine as select id, d * 3 as d from base", async (fetchRows) => {
+      const keys = await keysOf(fetchRows);
+      expect(keys).toEqual([1.3e-7 * 3, 3, 1.1 * 3, 15]);
+      for (const [index, id] of [4, 1, 2, 3].entries()) expect(await opened(fetchRows, keys[index])).toEqual([id]);
+      expect(await filtered(fetchRows, "equals", "3.3000000000000003")).toEqual([2]);
+      expect(await filtered(fetchRows, "gt", "3.2")).toEqual([2, 3]);
+      expect(await filtered(fetchRows, "isAnyOf", ["3", "15"])).toEqual([1, 3]);
+    }));
+});

@@ -118,6 +118,8 @@ A request with `groupBy` and `childKind: "groups"` resolves a `GroupsAnswer`: `g
 
 A `number` column answers a number. A value that is not a safe integer and has more than 15 significant digits answers a decimal string. So an `int8` or `decimal` sum keeps every digit. `avg` and a `float` column always answer a number.
 
+On SQLite, store a decimal in a NUMERIC column. In a TEXT column, `1.5` and `1.50` are two values with one group key, so a grid grouped by the column throws. A range or a sort compares the text, so `10` comes before `9`.
+
 SQLite sums a `decimal` column as a float, so the sum keeps about 15 significant digits. On SQLite, Prisma answers a group `sum`, `min`, or `max` of a `decimal` column with `unsupported`. Its driver reads each aggregate column of a `groupBy` in the type of its first row.
 
 `fetchRows` has the type `Promise<RowsAnswer | GroupsAnswer>`. A `capabilities.groupBy` of `false` answers `unsupported`. A group page with a text key longer than `maxGroupKeyLength` fails with `limit-exceeded` at `spec.groupBy.<columnId>`. The bound never goes above 1,024, which is what the grid accepts.

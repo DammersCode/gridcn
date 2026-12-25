@@ -9,7 +9,7 @@ import { parseSelection, selectionBodyBytes } from "./parse-selection";
 import type { AggregatesPlan, GroupsPlan, Operand, Predicate, RowsPlan, Test, TreePlan, ValuesPlan } from "./plan";
 import { combine, leaf, treeWhere } from "./plan";
 import { type RowScope, rowScopePredicate } from "./row-scope";
-import { serializeRow, serializeValue, significantDigits } from "./serialize-row";
+import { isWhole, serializeRow, serializeValue, significantDigits } from "./serialize-row";
 import { toSafeText } from "./safe-text";
 import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, scopeWrites, validateChange } from "./validate-change";
 import { type ParsedImportRows, readImportRows } from "./parse-import-rows";
@@ -387,16 +387,19 @@ async function childCounts<TWhere, TOrder>(executor: QueryExecutor<TWhere, TOrde
   const idOf = (raw: unknown, column: PlanColumn): Operand | null => treeKeyOperand(column, toSafeText(serializeValue(raw, column) ?? ""), limits);
   const ids = rows.map((row) => idOf(row[key.id], key));
   const values = ids.flatMap((id) => (id ? [id] : []));
-  // Half of the bound, so the values of `rowScope` fit next to the ids.
-  const size = Math.max(1, Math.floor(Math.min((executor.capabilities.maxBoundIds ?? Infinity) / 2, values.length)));
+  // A SQLite TEXT column can hold one decimal id in two forms, `2` and `2.0`, each a group of its own.
+  const groupsPerId = parent.numeric === "decimal" ? 2 : 1;
+  // Half of the bound, so the values of `rowScope` fit next to the ids, and no more groups than a page holds rows.
+  const size = Math.max(1, Math.floor(Math.min((executor.capabilities.maxBoundIds ?? Infinity) / 2, limits.maxPageSize / groupsPerId, values.length)));
   const counts = new Map<string, number>();
   for (let start = 0; start < values.length; start += size) {
     alive(signal);
     const part = values.slice(start, start + size);
-    const plan: GroupsPlan = { kind: "groups", where: treeWhere(tree, leaf(parent, { k: "ids", values: part, negate: false })), level: parent, direction: "asc", rowRange: { start: 0, end: part.length }, countRows: false, aggregates: [] };
-    for (const group of await executor.selectGroups(plan, { offset: 0, limit: part.length, signal })) {
+    const groupLimit = part.length * groupsPerId;
+    const plan: GroupsPlan = { kind: "groups", where: treeWhere(tree, leaf(parent, { k: "ids", values: part, negate: false })), level: parent, direction: "asc", rowRange: { start: 0, end: groupLimit }, countRows: false, aggregates: [] };
+    for (const group of await executor.selectGroups(plan, { offset: 0, limit: groupLimit, signal })) {
       const id = idOf(group.key, parent);
-      if (id) counts.set(String(id.v), countOf(group.count) ?? 0);
+      if (id) counts.set(String(id.v), (counts.get(String(id.v)) ?? 0) + (countOf(group.count) ?? 0));
     }
   }
   return ids.map((id) => (id && counts.get(String(id.v))) ?? 0);
@@ -606,7 +609,7 @@ const MAX_AGGREGATE_TEXT = 1024;
 function numberAggregate(raw: unknown): number | string | null {
   const text = typeof raw === "number" ? "" : toSafeText(raw).trim();
   const n = Number(raw);
-  if (text.length <= MAX_AGGREGATE_TEXT && DECIMAL_TEXT.test(text) && significantDigits(text) > 15 && !Number.isSafeInteger(n)) return text;
+  if (text.length <= MAX_AGGREGATE_TEXT && DECIMAL_TEXT.test(text) && significantDigits(text) > 15 && !isWhole(text, n)) return text;
   return Number.isFinite(n) ? n : null;
 }
 
