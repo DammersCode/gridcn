@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, useDataGridActions } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { shownColumnWidth } from "../columns/column-step";
 import { frame, frames, untilStable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto`/CSS vars actually apply — pin math is unverifiable without real layout
 import "@/app/global.css";
@@ -65,6 +66,12 @@ function gridCells(): HTMLElement[] {
 }
 
 describe("pin-end min(viewport, content) anchor", () => {
+  it("reads the width of an end-pinned column without the line it lays over the column before it", async () => {
+    await renderEngine({ columns: makeColumns(4, { lastPinnedRight: true }), rowCount: 5 });
+    const grid = document.querySelector('[role="grid"]');
+    expect(["c0", "c3"].map((id) => shownColumnWidth(grid, { id, width: 1 }, {}))).toEqual([100, 100]);
+  });
+
   it("floats the pinned-right cell flush against the previous column when content is narrower than the viewport", async () => {
     // 8 columns * 100px = 800px content, inside a 1400px-wide container — content underflows.
     await renderEngine({ columns: makeColumns(8, { lastPinnedRight: true }), width: 1400, rowCount: 20 });

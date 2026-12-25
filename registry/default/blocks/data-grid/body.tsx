@@ -508,7 +508,6 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   }, [measured, viewRowIndices, internalActions]);
   const canvasBaseOffset = effectiveWindowTop + effectiveHeaderHeight;
   const spareMode = useSpareRowMode();
-  const hasEndTrack = (layout.trackRights.at(-1) ?? 0) < layout.totalWidth;
   const rowsBottom = effectiveHeaderHeight + (variableGeometry ? variableGeometry.total : rowCount * rowHeight);
   const spareRow = (placement: NonNullable<typeof spareMode>, top: string) => <DataGridSpareRow placement={placement} top={top} renderedColumns={renderedColumns} layout={layout} template={template} rowHeight={rowHeight} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />;
   const { interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope } = root;
@@ -516,7 +515,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowContext: BodyRowContext = { rowAtFrame, renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, moveBlock, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
   return (
     <>
-      <div style={canvasStyleOf(template, rowTracks, rowHeight, canvasBaseOffset)} className={cn(layout.fillsEnd && !hasEndTrack && NO_LAST_END_LINE_IN_ROWS, className)} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
+      <div style={canvasStyleOf(template, rowTracks, rowHeight, canvasBaseOffset)} className={cn(layout.fillsEnd && !layout.hasEndTrack && NO_LAST_END_LINE_IN_ROWS, className)} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
         <CanvasOffsetAnchor scrollElement={scrollElement} baseOffset={canvasBaseOffset} />
         {viewRowIndices.map((viewRowIndex, i) => renderBodyRow(rowContext, viewRowIndex, i))}
         <DataGridOverlays
@@ -538,7 +537,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           </div>
         )}
         {/* the end edge of the `renderHeaderEnd` track down the rendered rows; the track holds no cells */}
-        {end > start && hasEndTrack && !layout.fillsEnd && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
+        {end > start && layout.hasEndTrack && !layout.fillsEnd && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
         {/* an absolute overlay finds no grid line below the data rows unless an item in the flow makes the tracks */}
         {rowWindow.end > rowCount && <div aria-hidden="true" style={{ gridColumnStart: 1, gridRowStart: rowWindow.end - gridOrigin }} />}
         {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} rowHeight={layoutGeometry.heightOf(rowCount)} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}

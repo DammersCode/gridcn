@@ -88,7 +88,7 @@ When several plugins add rows to one band, the root renders one segment per plug
 - `ariaRowIndexBase` is the `aria-rowindex` of the first row of the segment. The order is the header rows, the top band, the data rows, and the bottom band.
 - `rowHeight`, `renderedColumns`, `layout`, `template`, and `headerHeight` are the layout values of the root. They line a segment up with the cell grid. `headerHeight` covers the whole header block.
 
-The rows of the bands count toward `aria-rowcount` and toward the sticky height of the root. Bands render during server rendering.
+The rows of the bands count toward `aria-rowcount` and toward the sticky height of the root. Bands render during server rendering. The grid draws no line above a bottom band, so give each of its rows a top border.
 
 ## Related
 

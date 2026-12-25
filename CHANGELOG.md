@@ -12,6 +12,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the custom headers of `data-grid-custom-headers-demo` and `data-grid-playground-demo`: in a narrow column the text ends with an ellipsis, as a string header does. It wrapped and left the header row.
 - Fixed the double frame in five demos whose grid sits in a box with its own border, such as `data-grid-date-picker-demo`.
 - Fixed double lines in the grid. One line shows between the last column and an end-pinned column, between the last row and the bottom pinned rows, and where the last column, row, or band meets the grid frame. A grid whose `className` removes the frame shows no line at that edge, and a border from `cellClassName` does not show there either.
+- Changed the line above the bottom band of a plugin with `rowBands.bottom`: the band draws it. If your `render` draws no line, give each row of the band a top border. The pinned rows add-on does this.
 - Fixed blurred lines at a fractional display scale such as 125% or 150%: a scroll to the end, a scaled scroll range, and rows of odd heights put the lines between two device pixels.
 
 ## 2.4.0 - 2026-12-25

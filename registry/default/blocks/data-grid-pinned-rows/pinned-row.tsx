@@ -95,7 +95,7 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
           detail={index === detailCol ? { col: index, ...BAND_DETAIL_TOGGLE } : undefined}
         />
       ))}
-      {(layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-pinned-end-cell="" className="border-e border-b border-border border-e-[color:var(--grid-column-border,var(--color-border))] bg-background" style={{ gridColumn: "-2 / -1" }} />}
+      {layout.hasEndTrack && <div aria-hidden="true" data-grid-pinned-end-cell="" className="border-e border-b border-border border-e-[color:var(--grid-column-border,var(--color-border))] bg-background" style={{ gridColumn: "-2 / -1" }} />}
     </div>
   );
 }

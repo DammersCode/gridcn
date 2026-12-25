@@ -52,6 +52,8 @@ export type GridColumnLayout = {
   totalWidth: number;
   /** The columns reach the end of the viewport, so the frame of the grid is the end line of the last one. */
   fillsEnd?: boolean | undefined;
+  /** The `renderHeaderEnd` track follows the last column. */
+  hasEndTrack?: boolean | undefined;
   /** 0 when `rowMarkers` is 'none' — no marker track is added. */
   markerWidth: number;
   /** Set before the viewport is measured while flex columns grow: the track edges, pin offsets, and content width as CSS lengths that grow with the client width (`100cqi` of the content box), like `template`. */
@@ -123,6 +125,7 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
       pins,
       totalWidth,
       fillsEnd: !openEnd && (availableWidth > 0 ? totalWidth >= availableWidth : Boolean(unmeasured)),
+      hasEndTrack: endWidth > 0,
       markerWidth: mWidth,
     };
   }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth, endWidth, openEnd]);

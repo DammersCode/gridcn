@@ -180,7 +180,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     [enableColumnResize, actions, direction],
   );
   const reorder = useMemo(() => ({ enabled: enableColumnReorder, state: dragState, onPointerDown: onHeaderDragPointerDown }), [enableColumnReorder, dragState, onHeaderDragPointerDown]);
-  const lastCellEnds = layout.fillsEnd === true && at(layout.trackRights, layout.trackRights.length - 1) === layout.totalWidth;
+  const lastCellEnds = layout.fillsEnd === true && !layout.hasEndTrack;
   const endsAtFrame = (index: number) => lastCellEnds && index === columns.length - 1;
   const renderLeaf = ({ column, index }: { column: AnyColumnDef; index: number }, rowStart: number) => (
     <DataGridHeaderCell

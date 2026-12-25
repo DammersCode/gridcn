@@ -138,7 +138,7 @@ function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean
   const lastRight = layout.trackRights.at(-1) ?? 0;
   const columnsEnd = layout.unmeasuredCss?.trackRights.at(-1) ?? `${lastRight}px`;
   // how far the end pins move back, so they stop at the last column, before the `renderHeaderEnd` track
-  const pastColumns = lastRight < layout.totalWidth ? ` + max(0px, var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - ${columnsEnd})` : null;
+  const pastColumns = layout.hasEndTrack ? ` + max(0px, var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - ${columnsEnd})` : null;
   for (let i = 0; i < columnCount; i++) {
     // Recomputed meaning: static parts only — the live scroll term is added in
     // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
