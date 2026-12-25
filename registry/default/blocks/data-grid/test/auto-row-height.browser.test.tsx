@@ -50,6 +50,27 @@ describe('getRowHeight "auto"', () => {
     expect(rowAt(2).getBoundingClientRect().top).toBeCloseTo(rowAt(1).getBoundingClientRect().bottom, 0);
   });
 
+  // 283 px is the frame, the header, the rows, and the bottom line of the last row, so the line decides whether the rows fill the grid
+  it.each(["", "h-[283px]"])("keeps the height of a last auto row that ends at the frame of a grid with the class %j", async (height) => {
+    await render(
+      <div style={{ width: 400 }}>
+        <DataGrid data={notes.slice(0, 2)} columns={columns} getRowId={(r) => r.id} getRowHeight={() => "auto"} rowHeight={36} className={`w-100 ${height}`} />
+      </div>,
+    );
+    await settle();
+    const heights = new Set<number>();
+    let writes = 0;
+    const observer = new MutationObserver((records) => (writes += records.length));
+    observer.observe(gridElement(), { attributes: true, childList: true, subtree: true });
+    for (let i = 0; i < 20; i++) {
+      await new Promise(requestAnimationFrame);
+      heights.add(heightOf(1));
+    }
+    observer.disconnect();
+    expect([...heights]).toHaveLength(1);
+    expect(writes).toBe(0);
+  });
+
   it("measures again when the content grows and shrinks, also after a detail row opened and closed", async () => {
     const apiRef = await mount(notes, { detail: true });
     const tall = heightOf(1);

@@ -96,9 +96,9 @@ function LiveSortHeader(props: { columnId: string; label: string; icon?: ReactNo
         ? props.descIcon
         : <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1.5">
       {props.icon}
-      {props.label}
+      <span className="truncate">{props.label}</span>
       <span className="flex shrink-0 items-center">{directionIcon}</span>
     </span>
   );

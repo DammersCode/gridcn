@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, useDataGridActions } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { shownColumnWidth } from "../columns/column-step";
 import { frame, frames, untilStable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto`/CSS vars actually apply — pin math is unverifiable without real layout
 import "@/app/global.css";
@@ -65,6 +66,12 @@ function gridCells(): HTMLElement[] {
 }
 
 describe("pin-end min(viewport, content) anchor", () => {
+  it("reads the width of an end-pinned column without the line it lays over the column before it", async () => {
+    await renderEngine({ columns: makeColumns(4, { lastPinnedRight: true }), rowCount: 5 });
+    const grid = document.querySelector('[role="grid"]');
+    expect(["c0", "c3"].map((id) => shownColumnWidth(grid, { id, width: 1 }, {}))).toEqual([100, 100]);
+  });
+
   it("floats the pinned-right cell flush against the previous column when content is narrower than the viewport", async () => {
     // 8 columns * 100px = 800px content, inside a 1400px-wide container — content underflows.
     await renderEngine({ columns: makeColumns(8, { lastPinnedRight: true }), width: 1400, rowCount: 20 });
@@ -78,7 +85,8 @@ describe("pin-end min(viewport, content) anchor", () => {
     expect(pinnedCell).toBeDefined();
     expect(secondToLast).toBeDefined();
     const gap = pinnedCell.getBoundingClientRect().left - secondToLast.getBoundingClientRect().right;
-    expect(Math.abs(gap)).toBeLessThan(1);
+    // the start line of the pinned cell lies on the end line of the cell before it
+    expect(gap).toBeCloseTo(-1, 1);
   });
 
   it("floats the pinned-right cell flush against the grid's right edge when content overflows, at any scrollLeft", async () => {
@@ -167,7 +175,8 @@ describe("pin-aware overlay segmentation", () => {
     const pinnedCell = document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinned", "end")}`)!;
     const ringRect = ring.getBoundingClientRect();
     const cellRect = pinnedCell.getBoundingClientRect();
-    expect(Math.abs(ringRect.left - cellRect.left)).toBeLessThan(1);
+    // the ring starts after the start line of the cell
+    expect(ringRect.left - cellRect.left).toBeCloseTo(1, 1);
     expect(Math.abs(ringRect.right - cellRect.right)).toBeLessThan(1);
 
     // NOT at the track position: the track's un-shifted screen position (canvas-translated) would

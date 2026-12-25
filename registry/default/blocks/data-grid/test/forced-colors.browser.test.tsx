@@ -2,7 +2,7 @@ import { cdp, page, server } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "../data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
 import type { DataGridStoreState } from "../store";
 import { StoreProbe } from "./store-probe.test-helper";
@@ -50,6 +50,18 @@ const outline = (el: Element) => {
 };
 
 describe.skipIf(server.browser !== "chromium")("forced-colors mode", () => {
+  it("shows the lines between measured rows, and none on the last row at the frame", async () => {
+    await render(<DataGrid aria-label="Lines" data={rows} columns={columns} getRowId={(r) => r.id} getRowHeight={() => "auto"} />);
+    await setForcedColors("active");
+    const lineOf = (row: number) => getComputedStyle(cell(row)).borderBottomColor;
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "Canvas";
+    const canvas = getComputedStyle(probe).color;
+    probe.remove();
+    await vi.waitFor(() => expect(lineOf(5)).toBe(canvas));
+    expect(lineOf(4)).not.toBe(canvas);
+  });
+
   it("outlines a cell error and a search match with different styles, and the active cell with a solid outline", async () => {
     const getApi = await renderGrid();
     await setForcedColors("active");

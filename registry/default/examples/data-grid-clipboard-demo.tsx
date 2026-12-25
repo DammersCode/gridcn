@@ -27,7 +27,7 @@ export default function DataGridClipboardDemo(): ReactNode {
       </p>
       <div className="h-[240px] overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={ROWS} columns={columns}>
-          <DataGridRoot aria-label="Formulas" className="h-full">
+          <DataGridRoot aria-label="Formulas" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

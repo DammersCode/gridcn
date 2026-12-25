@@ -41,9 +41,11 @@ type Row = { id: string; name: string; score: number };
 
 function ScoreIcon(): ReactNode {
   const sort = useDataGridSortState().find((spec) => spec.columnId === "score");
-  if (sort?.direction === "asc") return <TrendingUp className="size-3.5" />;
-  if (sort?.direction === "desc") return <TrendingDown className="size-3.5" />;
-  return <Minus className="size-3.5 text-muted-foreground" />;
+  if (sort?.direction === "asc")
+    return <TrendingUp className="size-3.5 shrink-0" />;
+  if (sort?.direction === "desc")
+    return <TrendingDown className="size-3.5 shrink-0" />;
+  return <Minus className="size-3.5 shrink-0 text-muted-foreground" />;
 }
 
 const columns = defineColumns<Row>()([
@@ -51,8 +53,8 @@ const columns = defineColumns<Row>()([
   {
     id: "score",
     header: (
-      <span className="flex items-center gap-1.5">
-        Score <ScoreIcon />
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate">Score</span> <ScoreIcon />
       </span>
     ),
     accessorKey: "score",
@@ -70,6 +72,8 @@ export function Scores({ rows }: { rows: Row[] }) {
   );
 }
 ```
+
+The grid cuts a string header with an ellipsis when the column is narrow. A node header does this itself: put `min-w-0` on its flex element and `truncate` on the text.
 
 If `header` is a node, the screen reader label, the header menu, the rename input, the export, and the import matching read its text. In `<span><User /> Name</span>`, that text is `Name`. A component inside the node adds no text. Set `headerText` when the label comes from a component or when it differs from the visible text. A node header with no text and no `headerText` reads the column id. `columnLabelText(column)` returns this label.
 

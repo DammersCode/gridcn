@@ -67,7 +67,8 @@ Class names can change in any release. A data attribute changes only with a **Br
 | Marker header | `flex items-center justify-center border-b border-border bg-muted`, plus the column line | None |
 | Selection overlay | `pointer-events-none border border-primary/40 bg-primary/10` | `--primary`, or a plugin `Overlay` |
 | Active cell ring | `pointer-events-none ring-2 ring-inset ring-primary` | `--primary` |
-| Column line | A 1px border at the end side of a column, or at the start side of an end-pinned column | `--grid-column-border` |
+| Column line | A 1px border at the end side of a column. None at the frame or scrollbar, also with `cellClassName` | `--grid-column-border` |
+| Row line | Same, below a row | `--border` |
 | Empty state | `pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground` | The `emptyState` prop or `labels.grid.emptyState`. A filter or a server search that leaves zero rows shows `labels.grid.noResults` instead |
 | Loading skeleton | One `h-4 flex-1 rounded-md bg-muted` bar per column. The bars pulse. Under reduced motion they stay still | The `loading` flag |
 | Loading bar | A 2px track `bg-primary/20` with a `bg-primary` sweep. Under reduced motion the sweep is a full-width static bar. The bar shows after the delay | `--primary`, `--grid-loading-sweep-duration`, `--grid-loading-bar-delay` |

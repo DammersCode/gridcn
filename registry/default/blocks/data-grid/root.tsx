@@ -138,7 +138,7 @@ function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean
   const lastRight = layout.trackRights.at(-1) ?? 0;
   const columnsEnd = layout.unmeasuredCss?.trackRights.at(-1) ?? `${lastRight}px`;
   // how far the end pins move back, so they stop at the last column, before the `renderHeaderEnd` track
-  const pastColumns = lastRight < layout.totalWidth ? ` + max(0px, var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - ${columnsEnd})` : null;
+  const pastColumns = layout.hasEndTrack ? ` + max(0px, var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - ${columnsEnd})` : null;
   for (let i = 0; i < columnCount; i++) {
     // Recomputed meaning: static parts only — the live scroll term is added in
     // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
@@ -160,7 +160,7 @@ type BandBackdropProps = { position: BandRenderInput["position"]; rowCount: numb
 function BandBackdrop({ position, rowCount, blankColumns, layout, rowHeight, headerHeight }: BandBackdropProps): ReactNode {
   if (rowCount === 0) return null;
   const place: CSSProperties = { position: "absolute", height: rowCount * rowHeight, zIndex: GRID_LAYER.pinnedRowBand, ...(position === "top" ? { insetBlockStart: headerHeight } : { insetBlockEnd: 0 }) };
-  const lines = Array.from({ length: rowCount }, (_, row) => <div key={row} className="border-b border-border" style={{ height: rowHeight }} />);
+  const lines = Array.from({ length: rowCount }, (_, row) => <div key={row} className={position === "top" ? "border-b border-border" : "border-t border-border"} style={{ height: rowHeight }} />);
   return (
     <>
       {blankColumns > 0 && (
@@ -171,7 +171,8 @@ function BandBackdrop({ position, rowCount, blankColumns, layout, rowHeight, hea
       )}
       {layout.markerWidth > 0 && (
         <div aria-hidden="true" data-grid-band-backdrop="markers" className={cn("bg-background", COLUMN_BORDER)} style={{ ...place, insetInlineStart: 0, width: layout.markerWidth }}>
-          {lines}
+          {/* a bottom band row draws its top line over the markers itself */}
+          {position === "top" && lines}
         </div>
       )}
     </>
@@ -449,7 +450,7 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
   // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
-  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd && blankColumns === 0 ? Math.max(0, headerEndWidth) || 0 : 0);
+  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd && blankColumns === 0 ? Math.max(0, headerEndWidth) || 0 : 0, blankColumns > 0);
   const { trackLefts: lefts, trackRights: rights, widths, pins } = layout;
 
   const keymap = useDataGridKeymap();
@@ -528,13 +529,14 @@ function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loa
     () => columnIndices.map((index) => ({ column: at(visibleColumns, index), index })),
     [columnIndices, visibleColumns],
   );
-  return { showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded, rootStyle, contentStyle, stickyTrackStyle, viewportStyle, renderedColumns };
+  const fillsBottom = dimensions.clientHeight > 0 && contentHeight >= dimensions.clientHeight;
+  return { fillsBottom, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded, rootStyle, contentStyle, stickyTrackStyle, viewportStyle, renderedColumns };
 }
 
-type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootShape; interaction: RootInteraction; renderedColumns: ReturnType<typeof useRootExtent>["renderedColumns"] };
+type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootShape; interaction: RootInteraction; renderedColumns: ReturnType<typeof useRootExtent>["renderedColumns"]; fillsBottom: boolean };
 
 /** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
-function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
+function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns, fillsBottom }: RootContextInput<TData>) {
   const { renderHeaderMenu, alwaysShowHeaderMenu = false, renderHeaderFilter, renderHeaderEnd, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
   const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, errorRowCount, direction, labels, rowCount, spareRowCount } = shape;
   const pinnedTopCount = topBandRowCount + errorRowCount;
@@ -561,6 +563,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       headerHeight,
       headerRowHeight,
       headerRowCount,
+      fillsBottom,
       headerRows,
       columnGroupModel,
       pinnedTopHeight,
@@ -596,6 +599,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       headerHeight,
       headerRowHeight,
       headerRowCount,
+      fillsBottom,
       headerRows,
       columnGroupModel,
       pinnedTopHeight,
@@ -713,7 +717,7 @@ export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData
   const { storeApi, actions, ariaMultiselectable, readOnly } = interaction;
   const handlers = interaction.interaction;
   const extent = useRootExtent(props, shape, interaction);
-  const { rootIsTabStop, cellContextValue, contextValue } = useRootContextValues({ props, shape, interaction, renderedColumns: extent.renderedColumns });
+  const { rootIsTabStop, cellContextValue, contextValue } = useRootContextValues({ props, shape, interaction, renderedColumns: extent.renderedColumns, fillsBottom: extent.fillsBottom });
   useDropTruncatedTitles(scrollRef, props.tooltipWhenTruncated === true);
 
   return (

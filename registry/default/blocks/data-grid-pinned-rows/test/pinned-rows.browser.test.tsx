@@ -89,7 +89,19 @@ function PinnedRootGrid(
   );
 }
 
+function FractionalColumns() {
+  const pinned = useDataGridPinnedRows({ topRows: [totals] });
+  const fractional = [{ ...columns[0]!, width: 100.2 }, { ...columns[1]!, width: 100.7 }] as ColumnDef<Row>[];
+  return <DataGrid aria-label="Fractional" className="h-[300px]" data={makeRows(5)} columns={fractional} getRowId={(row) => row.id} rowMarkers="number" plugins={[pinned.plugin]} />;
+}
+
 describe("pinned rows — bands stay put while scrolling", () => {
+  it("adds no end cell for a rounding difference between the column sums", async () => {
+    await render(<FractionalColumns />);
+    await expect.element(page.getByText("Total", { exact: true })).toBeVisible();
+    expect(document.querySelector("[data-grid-pinned-end-cell]")).toBeNull();
+  });
+
   it("keeps the pinned-top band's screen position fixed across a long scroll (10k rows)", async () => {
     await render(
       <div style={{ height: 360, width: 800 }}>

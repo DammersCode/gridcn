@@ -40,7 +40,8 @@ import { DataGridBlankColumns } from "./rows/blank-columns";
 import { DataGridBlankRows } from "./rows/blank-rows";
 import { blankColumnCount } from "./store/blank-columns";
 import { blankRowCount, layoutGeometryOf } from "./store/spare-row-view";
-import { COLUMN_BORDER } from "./columns/column-border";
+import { COLUMN_BORDER, NO_LAST_END_LINE_IN_ROWS } from "./columns/column-border";
+import { cn } from "@/lib/utils";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
@@ -331,6 +332,8 @@ type BodyRowContext = Pick<RootContext, "renderedColumns" | "layout" | "interact
   lastGridLine: number;
   gridLine: (viewRowIndex: number) => number;
   onDetailFocusWithin: (rowId: string, focused: boolean) => void;
+  /** The row whose bottom line the frame or a bottom band draws; -1 without one. */
+  rowAtFrame: number;
 };
 
 type ViewPosition = ReturnType<typeof viewPositionAt>;
@@ -352,6 +355,7 @@ function detailRowOf(ctx: BodyRowContext, viewRowIndex: number, row: { rowId: st
       renderDetail={renderDetail}
       onFocusWithin={ctx.onDetailFocusWithin}
       hidden={kept ? keptHidden : undefined}
+      noBottomLine={viewRowIndex === ctx.rowAtFrame}
     />
   );
 }
@@ -390,6 +394,7 @@ function dataRowOf(ctx: BodyRowContext, viewRowIndex: number, row: { key: string
       groupPosInSet={position?.posInSet}
       groupSetSize={position?.setSize}
       autoMinHeight={ctx.autoMinHeight}
+      noBottomLine={viewRowIndex === ctx.rowAtFrame && detailHeight === 0}
     />)}
     {detailRowOf(ctx, viewRowIndex, { rowId, position, detailHeight, keptHidden })}
     </Fragment>
@@ -414,6 +419,7 @@ function renderBodyRow(ctx: BodyRowContext, viewRowIndex: number, i: number): Re
       getGridLine={rowRegistry.gridLine}
       ariaRowIndexOffset={ctx.ariaRowIndexOffset}
       renderGroupLabel={ctx.renderGroupLabel}
+      noBottomLine={viewRowIndex === ctx.rowAtFrame}
     />
   );
 }
@@ -421,7 +427,7 @@ function renderBodyRow(ctx: BodyRowContext, viewRowIndex: number, i: number): Re
 /** Renders the rows of the row window (every row with virtualization off), plus the active row so focus survives scrolling it out of view. */
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const root = useDataGridRootContext();
-  const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef, virtualized = true } = root;
+  const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef, fillsBottom, virtualized = true } = root;
   const readOnly = useDataGridReadOnly();
   const storeApi = useDataGridRawStore();
   const rowMarkers = useDataGridRowMarkers();
@@ -505,10 +511,11 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowsBottom = effectiveHeaderHeight + (variableGeometry ? variableGeometry.total : rowCount * rowHeight);
   const spareRow = (placement: NonNullable<typeof spareMode>, top: string) => <DataGridSpareRow placement={placement} top={top} renderedColumns={renderedColumns} layout={layout} template={template} rowHeight={rowHeight} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />;
   const { interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope } = root;
-  const rowContext: BodyRowContext = { renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, moveBlock, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
+  const rowAtFrame = fillsBottom && blankCount === 0 && spareMode !== "inline" ? rowCount - 1 : -1;
+  const rowContext: BodyRowContext = { rowAtFrame, renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, moveBlock, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
   return (
     <>
-      <div style={canvasStyleOf(template, rowTracks, rowHeight, canvasBaseOffset)} className={className} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
+      <div style={canvasStyleOf(template, rowTracks, rowHeight, canvasBaseOffset)} className={cn(layout.fillsEnd && !layout.hasEndTrack && NO_LAST_END_LINE_IN_ROWS, className)} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
         <CanvasOffsetAnchor scrollElement={scrollElement} baseOffset={canvasBaseOffset} />
         {viewRowIndices.map((viewRowIndex, i) => renderBodyRow(rowContext, viewRowIndex, i))}
         <DataGridOverlays
@@ -530,7 +537,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           </div>
         )}
         {/* the end edge of the `renderHeaderEnd` track down the rendered rows; the track holds no cells */}
-        {end > start && (layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
+        {end > start && layout.hasEndTrack && !layout.fillsEnd && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
         {/* an absolute overlay finds no grid line below the data rows unless an item in the flow makes the tracks */}
         {rowWindow.end > rowCount && <div aria-hidden="true" style={{ gridColumnStart: 1, gridRowStart: rowWindow.end - gridOrigin }} />}
         {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} rowHeight={layoutGeometry.heightOf(rowCount)} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}

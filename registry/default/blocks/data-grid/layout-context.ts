@@ -50,6 +50,10 @@ export type GridColumnLayout = {
   widths: number[];
   pins: (AnyColumnDef["pin"] | undefined)[];
   totalWidth: number;
+  /** The columns reach the end of the viewport, so the frame of the grid is the end line of the last one. */
+  fillsEnd?: boolean | undefined;
+  /** The `renderHeaderEnd` track follows the last column. */
+  hasEndTrack?: boolean | undefined;
   /** 0 when `rowMarkers` is 'none' — no marker track is added. */
   markerWidth: number;
   /** Set before the viewport is measured while flex columns grow: the track edges, pin offsets, and content width as CSS lengths that grow with the client width (`100cqi` of the content box), like `template`. */
@@ -88,9 +92,9 @@ function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: numbe
  * overrides. `availableWidth` is the viewport's clientWidth (excludes the scrollbar) used to
  * distribute `flex` leftover space; 0 on first render/SSR before measurement, where CSS grows the
  * flex columns instead (`unmeasuredCss`), or base widths hold when CSS cannot follow (`flexShares`).
- * `endWidth` adds the `renderHeaderEnd` track after the last column.
+ * `endWidth` adds the `renderHeaderEnd` track after the last column. `openEnd` tells that blank columns follow.
  */
-export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number, cssGrowth = true, endWidth = 0): GridColumnLayout {
+export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number, cssGrowth = true, endWidth = 0, openEnd = false): GridColumnLayout {
   const ids = useMemo(() => columns.map((c) => c.id), [columns]);
   const overrides = useDataGridColumnWidths(ids);
   const rowMarkers = useDataGridRowMarkers();
@@ -106,6 +110,7 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     const lefts = trackLefts(widths).map((l) => l + mWidth);
     const growth = !cssGrowth || availableWidth > 0 ? null : flexShares(baseWidths, flexes, maxWidths);
     const unmeasured = growth && unmeasuredFlexLayout(widths, growth, mWidth, pins, endWidth);
+    const totalWidth = widths.reduce((a, b) => a + b, 0) + mWidth + endWidth;
     const dataTemplate = encodeTemplate(widths) + (endWidth > 0 ? ` ${endWidth}px` : "");
     return {
       template: unmeasured?.template ?? (mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate),
@@ -118,10 +123,12 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
       trackRights: trackRights(widths, lefts),
       widths,
       pins,
-      totalWidth: widths.reduce((a, b) => a + b, 0) + mWidth + endWidth,
+      totalWidth,
+      fillsEnd: !openEnd && (availableWidth > 0 ? totalWidth >= availableWidth : Boolean(unmeasured)),
+      hasEndTrack: endWidth > 0,
       markerWidth: mWidth,
     };
-  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth, endWidth]);
+  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth, endWidth, openEnd]);
 }
 
 /** A visible column paired with its real (unvirtualized) index, used for grid placement + pin var lookup. */
@@ -228,6 +235,8 @@ export type DataGridRootContextValue = {
   headerRowHeight: number;
   /** Group levels plus the column header row; 1 when the grid has no column groups. */
   headerRowCount: number;
+  /** The rows and bands reach the bottom of the viewport, so the frame of the grid or a bottom band is the bottom line of the last row. */
+  fillsBottom?: boolean | undefined;
   /** The group header segments of the visible columns, one array per level, top first. Empty without groups. */
   headerRows: readonly (readonly HeaderSegment[])[];
   /** The validated `columnGroups`; null without groups. */

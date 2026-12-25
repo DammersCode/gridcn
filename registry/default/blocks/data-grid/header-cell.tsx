@@ -67,6 +67,8 @@ export type DataGridHeaderCellProps = {
   column: AnyColumnDef;
   index: number;
   width: number;
+  /** The cell touches the frame of the grid, which is then its end line. */
+  endsAtFrame?: boolean | undefined;
   gridColOffset: number;
   /** First header row the cell sits in (1-based). Default 1. */
   rowStart?: number | undefined;
@@ -116,6 +118,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
     column,
     index,
     width,
+    endsAtFrame,
     gridColOffset,
     rowStart = 1,
     rowSpan = 1,
@@ -253,6 +256,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
       className={cn(
         "group relative flex items-center border-b border-border bg-muted px-2 font-medium select-none",
         COLUMN_BORDER,
+        endsAtFrame && "border-e-0",
         isDragging && "opacity-50",
         // the coarse resize handle is fingertip wide; keep the end controls clear of it
         columnResizable && "pointer-coarse:pe-6",

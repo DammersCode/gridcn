@@ -29,13 +29,13 @@ import { cn } from "@/lib/utils";
 import type { HeaderEndRenderer } from "./root-props";
 
 /** The `renderHeaderEnd` track: not a column, so copy, export, find, and the columns menu never see it. */
-function DataGridHeaderEnd({ render, lastColumnId, gridColumnStart, rowSpan }: { render: HeaderEndRenderer; lastColumnId: string | null; gridColumnStart: number; rowSpan: number }): ReactNode {
+function DataGridHeaderEnd({ render, lastColumnId, gridColumnStart, rowSpan, fillsEnd }: { render: HeaderEndRenderer; lastColumnId: string | null; gridColumnStart: number; rowSpan: number; fillsEnd: boolean | undefined }): ReactNode {
   const canInsert = useDataGridStore((s) => !s.readOnly && s.columnActions?.insert !== undefined);
   const { _insertColumn } = useDataGridInternalActions();
   const label = useDataGridLabels().headerEnd.addColumn;
   const addColumn = canInsert ? () => _insertColumn(lastColumnId, "right") : undefined;
   return (
-    <div role="gridcell" data-grid-header-end="" className={cn("flex items-center justify-center border-b border-border bg-muted", COLUMN_BORDER)} style={{ gridColumnStart, gridRow: `1 / span ${rowSpan}` }}>
+    <div role="gridcell" data-grid-header-end="" className={cn("flex items-center justify-center border-b border-border bg-muted", COLUMN_BORDER, fillsEnd && "border-e-0")} style={{ gridColumnStart, gridRow: `1 / span ${rowSpan}` }}>
       {render({ addColumn, label })}
     </div>
   );
@@ -180,12 +180,15 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     [enableColumnResize, actions, direction],
   );
   const reorder = useMemo(() => ({ enabled: enableColumnReorder, state: dragState, onPointerDown: onHeaderDragPointerDown }), [enableColumnReorder, dragState, onHeaderDragPointerDown]);
+  const lastCellEnds = layout.fillsEnd === true && !layout.hasEndTrack;
+  const endsAtFrame = (index: number) => lastCellEnds && index === columns.length - 1;
   const renderLeaf = ({ column, index }: { column: AnyColumnDef; index: number }, rowStart: number) => (
     <DataGridHeaderCell
       key={column.id}
       column={column}
       index={index}
       width={at(layout.widths, index)}
+      endsAtFrame={endsAtFrame(index)}
       gridColOffset={markerColOffset}
       rowStart={rowStart}
       rowSpan={headerRowCount - rowStart + 1}
@@ -203,7 +206,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
   );
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
   const blankColumns = useDataGridStore(blankColumnCount) > 0;
-  const headerEnd = blankColumns ? <DataGridBlankColumnHeader /> : renderHeaderEnd && <DataGridHeaderEnd render={renderHeaderEnd} lastColumnId={columns.at(-1)?.pin === "end" ? null : columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
+  const headerEnd = blankColumns ? <DataGridBlankColumnHeader /> : renderHeaderEnd && <DataGridHeaderEnd fillsEnd={layout.fillsEnd} render={renderHeaderEnd} lastColumnId={columns.at(-1)?.pin === "end" ? null : columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
   const indicator = dragState && dropIndicator && (
     <div style={dropIndicator.style}>
       <DropLine edge={dragState.position} orientation="vertical" place={dropIndicator.place} />
@@ -235,6 +238,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
                 <DataGridGroupHeaderCell
                   key={`${segment.groupId}:${segment.start}`}
                   segment={segment}
+                  endsAtFrame={endsAtFrame(segment.end - 1)}
                   group={group.def}
                   gridColOffset={markerColOffset}
                   width={at(layout.trackRights, segment.end - 1) - at(layout.trackLefts, segment.start)}

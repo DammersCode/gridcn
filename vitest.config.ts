@@ -107,6 +107,21 @@ const reactCompiler = () => babel({ presets: [reactCompilerPreset({ target: "19"
 /** Timing tests: a test that asserts a time, a same-run ratio, or a budget lives in a `*perf.test.ts(x)` file. */
 // Touch emulation leaves Linux Chromium at `hover: none` for the rest of the page, so this file gets pages of its own.
 const COARSE_POINTER_TESTS = "registry/default/blocks/data-grid/test/coarse-pointer.browser.test.tsx";
+// The lines are checked at real device pixel ratios. An emulated ratio alone paints blurred lines, so the engine itself starts with the scale.
+const BORDER_LINE_TESTS = "registry/default/blocks/data-grid/test/border-lines.browser.test.tsx";
+const scaleLaunchOptions = (scale: number) => {
+  if (browserEngine === "chromium") return { args: [`--force-device-scale-factor=${scale}`] };
+  return browserEngine === "firefox" ? { firefoxUserPrefs: { "layout.css.devPixelsPerPx": String(scale) } } : {};
+};
+// Safari runs on displays with a whole ratio only.
+const scaledInstances = () =>
+  (browserEngine === "webkit" ? [1, 2] : [1, 1.25, 1.5, 2]).map((scale) => ({
+    browser: browserEngine,
+    name: `scale-${scale}`,
+    // the test compares its pictures with this scale, so a launch option that stops working fails it
+    provide: { displayScale: scale },
+    provider: playwright({ launchOptions: scaleLaunchOptions(scale), contextOptions: { deviceScaleFactor: scale } }),
+  }));
 // CI splits the browser files across jobs; a project with its own exclude ignores the CLI --exclude, so it comes in here.
 const ciBrowserExclude = (process.env["BROWSER_EXCLUDE"] ?? "").split(" ").filter(Boolean);
 const PERF_TESTS = "**/*perf.test.{ts,tsx}";
@@ -201,7 +216,7 @@ export default defineConfig({
            // shared CI runners flake poll/matcher timeouts; a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
-           exclude: [COARSE_POINTER_TESTS, ...ciBrowserExclude],
+           exclude: [COARSE_POINTER_TESTS, BORDER_LINE_TESTS, ...ciBrowserExclude],
            fileParallelism: browserFileParallelism,
            setupFiles: ["./tests/browser-setup.ts"],
           browser: {
@@ -234,6 +249,23 @@ export default defineConfig({
           },
         },
       },
+      {
+        extends: true,
+        test: {
+          name: "browser-scales",
+          retry: 2,
+          include: [BORDER_LINE_TESTS],
+          setupFiles: ["./tests/browser-setup.ts"],
+          browser: {
+            enabled: true,
+            headless: true,
+            connectTimeout: BROWSER_CONNECT_TIMEOUT_MS,
+            trace: "off",
+            provider: playwright(),
+            instances: scaledInstances(),
+          },
+        },
+      },
       // Opt-in mirrors of the unit and browser projects, with the React Compiler wired in.
       // Not part of the default run: `pnpm test:compiler`.
       {
@@ -255,8 +287,8 @@ export default defineConfig({
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
            fileParallelism: browserFileParallelism,
-           // the axe sweep checks markup and styles, which the compiler does not change; one run in "browser" is enough
-           exclude: ["registry/default/examples/open-states-axe.browser.test.tsx", COARSE_POINTER_TESTS, ...ciBrowserExclude],
+           // the axe sweep checks markup and styles, which the compiler does not change; one run in "browser" is enough, and so for the grid lines
+           exclude: ["registry/default/examples/open-states-axe.browser.test.tsx", COARSE_POINTER_TESTS, BORDER_LINE_TESTS, ...ciBrowserExclude],
            setupFiles: ["./tests/browser-setup.ts"],
           browser: {
             enabled: true,

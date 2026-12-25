@@ -41,6 +41,8 @@ export type DataGridDetailRowProps = {
   height: number;
   /** Set for a row parked below the window on a borrowed track: the detail then starts below this data height instead of ending at the track end, so it can never cover the rendered rows above. */
   belowDataHeight?: number | undefined;
+  /** The last row touches the frame of the grid or a bottom band, which draws its bottom line. */
+  noBottomLine?: boolean | undefined;
   ariaRowIndex: number;
   /** `aria-level` in a view with a row hierarchy: one below its data row. */
   level?: number | undefined;
@@ -76,7 +78,7 @@ function handFocusToGrid(storeApi: ReturnType<typeof useDataGridRawStore>, actio
 }
 
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
-export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin, hidden }: DataGridDetailRowProps): ReactNode {
+export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, noBottomLine, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin, hidden }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
   const storeApi = useDataGridRawStore();
   const actions = useDataGridActions();
@@ -180,7 +182,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
         <div
           data-grid-detail-panel=""
-          className={cn("relative h-full border-b border-border bg-background", FOCUS_RING)}
+          className={cn("relative h-full border-b border-border bg-background", noBottomLine && "border-b-0", FOCUS_RING)}
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >

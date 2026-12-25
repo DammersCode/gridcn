@@ -119,8 +119,8 @@ const columns = defineColumns<Row>()([
   {
     id: "name",
     header: (
-      <span className="flex items-center gap-1">
-        Name <PinMark columnId="name" />
+      <span className="flex min-w-0 items-center gap-1">
+        <span className="truncate">Name</span> <PinMark columnId="name" />
       </span>
     ),
     accessorKey: "name",

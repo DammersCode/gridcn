@@ -67,6 +67,46 @@ The row type needs an open set of keys, such as `Record<string, string>`, becaus
 
 The grid needs a fixed height, such as `className="h-80"`. Without one, it is as tall as its rows and does not grow by itself.
 
+### Letters and row numbers [#letters]
+
+For the look of a spreadsheet, name the columns A, B, C and show row numbers. The letter comes from the position of the column, so it stays correct after an insert or a delete:
+
+```tsx
+import { useMemo } from "react";
+import {
+  DataGrid,
+  type ColumnDefOf,
+} from "@/components/data-grid/data-grid";
+
+type Row = { id: string } & Record<string, string>;
+
+function columnLetters(index: number): string {
+  const letter = String.fromCharCode(65 + (index % 26));
+  if (index < 26) return letter;
+  return columnLetters(Math.floor(index / 26) - 1) + letter;
+}
+
+type SheetProps = { rows: Row[]; columns: ColumnDefOf<Row>[] };
+
+export function LetteredSheet({ rows, columns }: SheetProps) {
+  const lettered = useMemo(
+    () => columns.map((c, i) => ({ ...c, header: columnLetters(i) })),
+    [columns],
+  );
+  return (
+    <DataGrid
+      aria-label="Sheet"
+      className="h-80"
+      defaultData={rows}
+      columns={lettered}
+      rowMarkers="number"
+    />
+  );
+}
+```
+
+After Z come AA and AB. Keep `columns` in your state without the letters, and pass `lettered` to the grid. A column that the user drags takes its letter with it, so set `enableColumnReorder={false}` when the letters must stay in order.
+
 ## How it grows [#growth]
 
 - The grid starts with 50 blank rows and 10 blank columns. It adds the same number when the user scrolls or moves the cursor near the end.

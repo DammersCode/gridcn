@@ -1,13 +1,13 @@
 {
   "name": "gridcn",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
     "build": "node scripts/sync-skills.mjs && next build",
     "dev": "next dev",
     "start": "next start",
-    "test": "vitest run --project=unit --project=unit-perf --project=browser --project=browser-coarse-pointer",
+    "test": "vitest run --project=unit --project=unit-perf --project=browser --project=browser-coarse-pointer --project=\"scale-*\"",
     "test:compiler": "vitest run --project=unit-compiled --project=unit-compiled-perf && vitest run --project=browser-compiled --project=browser-coarse-pointer-compiled",
     "test:changed": "vitest run --changed --project unit --project unit-perf",
     "gates:fast": "node scripts/gates-fast.mjs",

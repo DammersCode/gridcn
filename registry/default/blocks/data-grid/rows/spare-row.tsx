@@ -4,10 +4,10 @@ import { memo, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, t
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DataGridCell, useCellFocus } from "../cell";
-import { COLUMN_BORDER } from "../columns/column-border";
+import { COLUMN_BORDER, NO_BOTTOM_LINE, NO_LAST_END_LINE } from "../columns/column-border";
 import { pinnedInsetStyle } from "../columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "../layers";
-import type { GridColumnLayout, RenderedColumn } from "../layout-context";
+import { useDataGridRootContext, type GridColumnLayout, type RenderedColumn } from "../layout-context";
 import { useDataGridLabels } from "../store/hooks";
 import { getInternalActions } from "../store/internal-actions";
 import { useDataGridRawStore, useDataGridStore } from "../store/provider";
@@ -95,10 +95,12 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     getInternalActions(storeApi)._addSpareRow();
   };
+  const fillsBottom = useDataGridRootContext().fillsBottom;
+  const atBand = placement === "sticky" && fillsBottom;
   const plus = <Plus aria-hidden="true" className="size-3.5 shrink-0" />;
   return (
     <div role="rowgroup" data-grid-spare-row-layer={placement} style={style} className={cn(placement === "sticky" && "bg-background")}>
-      <div role="row" aria-rowindex={ariaRowIndex} aria-label={labels.rowName} data-spare-row="" onClick={addRow} className="group/row relative cursor-pointer text-muted-foreground" style={{ display: "grid", gridTemplateColumns: "subgrid", gridColumn: "1 / -1", gridRowStart: 1 }}>
+      <div role="row" aria-rowindex={ariaRowIndex} aria-label={labels.rowName} data-spare-row="" onClick={addRow} className={cn("group/row relative cursor-pointer text-muted-foreground", fillsBottom && NO_BOTTOM_LINE, atBand && "border-t border-border", layout.fillsEnd && NO_LAST_END_LINE)} style={{ display: "grid", gridTemplateColumns: "subgrid", gridColumn: "1 / -1", gridRowStart: 1 }}>
         {layout.markerWidth > 0 && (
           <div
             role="gridcell"
@@ -155,7 +157,7 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
             />
           ),
         )}
-        {(layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-spare-end-cell="" className={cn("border-b border-border", COLUMN_BORDER)} style={{ gridColumn: "-2 / -1" }} />}
+        {layout.hasEndTrack && <div aria-hidden="true" data-grid-spare-end-cell="" className={cn("border-b border-border", COLUMN_BORDER)} style={{ gridColumn: "-2 / -1" }} />}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { memo, useState, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { cn } from "@/lib/utils";
+import { CLEAR_BOTTOM_LINE, NO_BOTTOM_LINE } from "./columns/column-border";
 import { useShallow } from "zustand/react/shallow";
 import { useDataGridRowCellState, useDataGridStore, useDataGridRawStore } from "./store";
 import { dataIndexAt } from "./store/view-rows";
@@ -65,6 +66,8 @@ export type DataGridRowProps = {
   detail?: DetailCellMeta | undefined;
   /** The grid row height while the rows can have their own heights: rows whose `getRowHeight` returns "auto" measure their cells. */
   autoMinHeight?: number | undefined;
+  /** The last row touches the frame of the grid or a bottom band, which draws its bottom line. */
+  noBottomLine?: boolean | undefined;
 };
 
 /**
@@ -98,6 +101,7 @@ export const DataGridRow = memo(function DataGridRow({
   tree,
   detail,
   autoMinHeight,
+  noBottomLine,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   // One subscription for the row and its data index; the index counts only with a row class hook or a custom marker, so a grid without one never re-renders a row for an index shift.
@@ -139,7 +143,7 @@ export const DataGridRow = memo(function DataGridRow({
       {...(isRowChanged(storeApi.getState().actions, row) ? { [GRID_ATTR.rowChanged]: "" } : undefined)}
       aria-selected={cellState.checked ? true : hasCheckboxMarker ? false : undefined}
       // Named group: pinned and marker cells follow the row hover via CSS only, never React state.
-      className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", row === undefined ? undefined : getRowClassName?.({ row, rowId, viewRowIndex, dataRowIndex }, classNameRevision ?? 0))}
+      className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", noBottomLine && (autoMinHeight === undefined ? NO_BOTTOM_LINE : CLEAR_BOTTOM_LINE), row === undefined ? undefined : getRowClassName?.({ row, rowId, viewRowIndex, dataRowIndex }, classNameRevision ?? 0))}
       style={{
         display: "grid",
         gridTemplateColumns: "subgrid",
@@ -173,6 +177,8 @@ export const DataGridRow = memo(function DataGridRow({
           cellSelected={cellState.cellSelected}
         />
       )}
+      {/* before the cells: the last child of a row is its last cell, which drops its line at the frame */}
+      {autoMinHeight !== undefined && !isSkeleton && <AutoRowHeight row={row} rowId={rowId} viewRowIndex={viewRowIndex} minHeight={autoMinHeight} />}
       {renderedColumns.map(({ column, index }) => {
         const isActive = cellState.activeCol === index;
         const isEditing = cellState.editingCol === index;
@@ -204,7 +210,6 @@ export const DataGridRow = memo(function DataGridRow({
           />
         );
       })}
-      {autoMinHeight !== undefined && !isSkeleton && <AutoRowHeight row={row} rowId={rowId} viewRowIndex={viewRowIndex} minHeight={autoMinHeight} />}
     </div>
   );
 });
