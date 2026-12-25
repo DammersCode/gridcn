@@ -389,6 +389,8 @@ function createGroupReads(env: PrismaEnv): Pick<QueryExecutor<PrismaWhere, Prism
  *   fraction, such as an `equals` value or a written value, is `unsupported-value`.
  * - Group child counts and group counts read one extra `groupBy` of at most `maxGroupRows` rows. On SQLite a group or pivot
  *   `sum`, `min`, or `max` of a decimal column is `unsupported`: the driver types an aggregate column by its first row.
+ * - A `tree` request answers lists, sorts, pages, and child counts. With a filter or a search it is `unsupported`: the object
+ *   API has no recursive query.
  * - A pivot (`spec.pivot`) reads its keys in one `groupBy` and its cells in up to four calls, so the database reduces
  *   every cell. A pivot column with more than `maxGroupRows` keys, or a page whose groups times its kept keys exceed
  *   40,000, is `limit-exceeded`. On PostgreSQL a native enum pivot column is `unsupported`: Prisma orders it by declaration,

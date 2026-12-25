@@ -45,6 +45,27 @@ describe("a server tree in pages mode", () => {
     expect(t.result.current.pager.pageCount).toBe(3);
   });
 
+  it.each(["a refresh empties the table", "the table is empty from the start"])("stops asking on page 3 when %s", async (label) => {
+    const server = fakeTreeServer(treeRowsOf(5));
+    let empty = label.endsWith("start");
+    const calls: number[] = [];
+    const fetchRows = (request: ServerRowsPageRequest<never>) => {
+      if (!empty) return server.fetchRows(request);
+      calls.push(request.page);
+      return Promise.resolve({ rows: [], totalRowCount: 0 });
+    };
+    const t = mount(server, { fetchRows, defaultPage: 3 });
+    if (!empty) {
+      await waitFor(() => expect(t.ids()).toEqual(["r4"]));
+      empty = true;
+      act(() => t.result.current.refresh());
+    }
+    await waitFor(() => expect(t.result.current.pager.totalRowCount).toBe(0));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(calls).toEqual([3, 1]);
+    expect(t.ids()).toEqual([]);
+  });
+
   it("loads the open children beside the page in blocks of pageSize, outside the page count", async () => {
     const server = fakeTreeServer(treeRowsOf(5));
     const t = mount(server, { defaultExpanded: open("r0") });

@@ -504,3 +504,51 @@ describe("row-level security", () => {
     }
   }, 60_000);
 });
+
+describe("the kept node of a tree filter", () => {
+  const TRUE = true;
+  const kept = (extra: Record<string, unknown> = {}) => ({ kept: { c: "id", parent: "qty", match: leaf("name", "eq", "alpha"), scope: TRUE, ...extra } });
+  const count = (where: unknown) => call({ kind: "count", where });
+
+  it("runs once per plan, at any depth", async () => {
+    expect(await count(kept())).toBe(1);
+    await expect(count({ and: [kept(), kept()] })).rejects.toThrow("a kept node too many");
+    await expect(count(kept({ match: kept() }))).rejects.toThrow("a kept node too many");
+  });
+
+  it("stays out of the plans that no tree request sends", async () => {
+    const groups = { kind: "groups", where: kept(), level: { c: "tag", blank: true }, next: null, desc: false, offset: 0, limit: 10, aggregates: [{ c: "qty", reducer: "sum", blank: false }] };
+    await expect(call(groups)).resolves.toBeDefined();
+    for (const plan of [{ ...groups, pivot: { keys: [leaf("active", "eq", "true")] } }, { kind: "aggregates", where: kept(), columns: [] }]) await expect(call(plan)).rejects.toThrow("a kept node too many");
+  });
+
+  it("names columns of the allow-list only, and refuses a malformed node", async () => {
+    for (const extra of [{ c: "secret" }, { parent: "secret" }, { match: leaf("secret", "eq", "x") }, { scope: leaf("secret", "eq", "x") }]) await expect(count(kept(extra))).rejects.toThrow("not in the allow-list");
+    await expect(count(kept({ more: 1 }))).rejects.toThrow("a kept node holds");
+    await expect(count({ ...kept(), c: "id" })).rejects.toThrow("a kept node holds");
+    await expect(count({ kept: "id" })).rejects.toThrow("a kept node holds");
+    await expect(count(kept({ match: "x" }))).rejects.toThrow("a filter node is an object or a boolean");
+  });
+});
+
+describe("a tree request through createSupabaseGridQuery", () => {
+  const columns = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, parentId: { type: "number", numeric: "int8", field: "qty", parentKey: true }, name: { type: "text", searchable: true } });
+  const input = { spec: { searchText: "alpha" }, tree: { parentId: null }, start: 0, end: 10 };
+
+  it("needs the grid function", async () => {
+    const { client, plans } = pgClient(() => pg);
+    await expect(createSupabaseGridQuery({ client, table: "items", columns, limits: { maxPageSize: 100 } }).fetchRows(input)).rejects.toMatchObject({ code: "unsupported", path: ["tree"] });
+    expect(plans).toEqual([]);
+  });
+
+  it("names the fix when the database holds the grid function of an older version", async () => {
+    // The older function reads the unknown node as a leaf.
+    const client = { from: () => undefined, rpc: () => Promise.resolve({ data: null, error: { message: "gridcn: a filter leaf holds c, op, and v only" } }) };
+    await expect(createSupabaseGridQuery({ client, table: "items", rpc: "items_grid", columns }).fetchRows(input)).rejects.toThrow("run grid-query.sql of the installed item again");
+  });
+
+  it("has no `where` text for PostgREST", () => {
+    const query = createSupabaseGridQuery({ client: pgClient(() => pg).client, table: "items", rpc: "items_grid", columns });
+    expect(() => query.where(query.parse(input))).toThrow("PostgREST has no recursive filter");
+  });
+});

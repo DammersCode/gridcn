@@ -178,6 +178,8 @@ export const TERM_PAGES = {
   "resume predicate": "/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes",
   "plan hash": "/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes",
   "key test": "/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes",
+  "parent key": "/docs/data-modes/tree-server-rows#parent-key",
+  "kept test": "/docs/types-hooks/sdk-server-query-helpers#plans",
   "id list test": "/docs/rows-live-data/query-selected-rows#which-rows-match",
   "validated change": "/docs/save-server/validate-server-saves#checks",
   "write refusal": "/docs/save-server/validate-server-saves#checks",

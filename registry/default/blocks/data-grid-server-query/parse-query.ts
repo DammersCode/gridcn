@@ -25,9 +25,10 @@ import {
   parseUuid,
   startOfLocalDay,
 } from "./operands";
-import { type AggregatesPlan, FALSE, type GroupsPlan, type Operand, type OrderTerm, type PlanOf, type Predicate, type QueryRequestKind, type RowsPlan, TRUE, type Test, type ValuesPlan, combine, leaf, negate } from "./plan";
+import { type AggregatesPlan, FALSE, type GroupsPlan, type Operand, type OrderTerm, type PlanOf, type Predicate, type QueryRequestKind, type RowsPlan, TRUE, type Test, type ValuesPlan, combine, leaf, negate, treeWhere } from "./plan";
+import { parseTree } from "./parse-tree";
 
-/** How often a rows request also counts the result: the first scroll block (default), every request, or never. */
+/** How often a rows request also counts the result: the first scroll block (default), every request, or never. The default counts every request of a page or a tree. */
 export type RowCountMode = "firstBlock" | "always" | "none";
 
 /** The options of `parseQuery`. */
@@ -40,7 +41,7 @@ export type ParseQueryOptions<R extends QueryRequestKind> = {
   timeZone?: string | undefined;
   /** `"cursor"`: a rows request never counts, a grouped one is `unsupported`, and `start` beside a `cursor` is no offset. Default `"offset"`. */
   paging?: Paging | undefined;
-  /** The executor's capabilities: a test the adapter cannot run is refused here. Default: every test runs, and a pivot is refused. */
+  /** The executor's capabilities: a test the adapter cannot run is refused here. Default: every test runs, and a pivot and the filter of a tree are refused. */
   capabilities?: AdapterCapabilities | undefined;
 };
 
@@ -242,15 +243,16 @@ function parseWhere(spec: Raw, ctx: Ctx): Predicate {
 }
 
 function parseRows(input: Raw, ctx: Ctx, rowCount: RowCountMode, allowGroups: boolean): RowsPlan | GroupsPlan {
-  // The column map has no parent-id predicate, so a tree request would answer the roots for every parent.
-  if (!isAbsent(input["tree"])) throw new QueryError("unsupported", ["tree"], "answer a tree request in your own handler; read the id with parseTreeParent and query the children by parameter");
   const spec = specOf(input);
+  const list = parseTree(input["tree"], spec["groupBy"], ctx);
   const grouping = parseGroupRequest(input, spec, ctx);
   const pivot = parsePivot(spec, () => grouping, ctx);
   if (grouping && ctx.paging === "cursor") throw new QueryError("unsupported", ["spec", "groupBy"], "cursor paging cannot group; use page paging, or answer the grouped request in your own handler");
   if (grouping?.childKind === "groups" && !allowGroups) throw new QueryError("unsupported", ["childKind"], "this request answers rows only; request childKind rows, or answer group rows in your own handler");
   const filters = parseWhere(spec, ctx);
-  const where = grouping ? combine("and", [filters, ...grouping.path]) : filters;
+  const tree = list && { ...list, match: filters };
+  if (tree && filters.t !== "true" && filters.t !== "false" && ctx.capabilities?.treeFilter !== true) throw new QueryError("unsupported", ["tree"], "the adapter cannot filter or search a tree; use the Drizzle, Kysely, or Supabase adapter, or answer the request in your own handler");
+  const where = tree ? treeWhere(tree, tree.list) : grouping ? combine("and", [filters, ...grouping.path]) : filters;
   const sorts = parseSorts(spec["sorts"], ctx);
   const resumes = ctx.paging === "cursor" && Object.hasOwn(input, "cursor") && !isAbsent(input["cursor"]);
   const { rowRange, paged } = parseRange(input, ctx, resumes);
@@ -263,8 +265,8 @@ function parseRows(input: Raw, ctx: Ctx, rowCount: RowCountMode, allowGroups: bo
     return plan;
   }
   const orderBy = grouping ? sorts.filter((term) => !grouping.levels.includes(term.column) || ctx.map.tieBreaker.includes(term.column)) : sorts;
-  const runCount = paged ? rowCount !== "none" : rowCount === "always" || (rowCount === "firstBlock" && rowRange.start === 0);
-  return { kind: "rows", where, orderBy, rowRange, runCount, projection: ctx.map.visible };
+  const runCount = paged || tree ? rowCount !== "none" : rowCount === "always" || (rowCount === "firstBlock" && rowRange.start === 0);
+  return { kind: "rows", where, orderBy, rowRange, runCount, projection: ctx.map.visible, ...(tree ? { tree } : {}) };
 }
 
 function parseValues(input: Raw, ctx: Ctx): ValuesPlan {

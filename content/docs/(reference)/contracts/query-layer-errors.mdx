@@ -14,7 +14,7 @@ The query layer throws `QueryError` with a `code`, a `path`, and, for some error
 
 | Code | Status | Meaning |
 |---|---|---|
-| `invalid-request` | 400 | The body has the wrong shape, or a pivot has no `groupBy`, no aggregates, or its column in `groupBy`. |
+| `invalid-request` | 400 | The body has the wrong shape, or a pivot has no `groupBy`, no aggregates, or its column in `groupBy`. A request with `tree` and `groupBy` also answers this code. |
 | `unknown-column` | 400 | The column is not in the map, or is `serverOnly`. A pivot column that is not sortable also answers this code. |
 | `unknown-operator` | 400 | The operator is not built in and the column does not declare it. |
 | `operator-not-allowed` | 400 | The operator does not fit the kind of the column, or the column is not filterable or sortable. |
@@ -23,7 +23,7 @@ The query layer throws `QueryError` with a `code`, a `path`, and, for some error
 | `limit-exceeded` | 400 | A tree, list, change, or pivot is over a bound, a key is over `maxGroupKeyLength`, or a cursor cannot carry a key. |
 | `offset-too-deep` | 400 | `start` is above `maxOffset`. |
 | `bad-cursor` | 400 | The cursor does not parse, is over `maxCursorBytes`, or comes from another filter or sort. |
-| `unsupported` | 501 | The adapter cannot run it, a cursor request groups, or a selection or save has no `primaryKey`. The message names a fix. See [pivot refusals](/docs/data-modes/pivot-server-rows#query-layer). |
+| `unsupported` | 501 | The adapter cannot run it, a cursor request groups, or a selection or save has no `primaryKey`. See also [refused tree requests](/docs/data-modes/tree-server-rows#refused). The message names a fix. See [pivot refusals](/docs/data-modes/pivot-server-rows#query-layer). |
 | `payload-too-large` | 413 | The body is over `maxBodyBytes`. |
 
 ## Log a refused request [#on-request-error]

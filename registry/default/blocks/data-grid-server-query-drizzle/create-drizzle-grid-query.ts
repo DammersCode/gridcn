@@ -1,4 +1,4 @@
-import { type Column, SQL, type Table, type WithSubquery, getTableColumns, sql } from "drizzle-orm";
+import { type Column, SQL, type Table, type WithSubquery, getTableColumns, getTableName, sql } from "drizzle-orm";
 import type { ColumnMap, GridQuery, QueryLimits, RowCountMode, RowScope } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 import {
   type CustomHandler,
@@ -45,6 +45,15 @@ export type DrizzleGridQueryOptions<TContext = never> = {
   paging?: "offset" | "cursor" | undefined;
 };
 
+/** The table as `FROM` names it. Drizzle writes an aliased table inside `sql` as the alias alone, which names no relation. */
+function fromClause(table: Table): SQL {
+  // Drizzle's own query builder reads these registered symbols; its types hide them
+  const meta = (name: string): unknown => Reflect.get(table, Symbol.for(`drizzle:${name}`));
+  const [schema, original] = [meta("Schema"), meta("OriginalName")];
+  if (meta("IsAlias") !== true || typeof original !== "string") return sql`${table}`;
+  return sql`${typeof schema === "string" ? sql`${sql.identifier(schema)}.` : sql``}${sql.identifier(original)} ${sql.identifier(getTableName(table))}`;
+}
+
 /** Reads and counts rows with Drizzle, from the column map and a request body. */
 export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext = never>(options: DrizzleGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, SQL, SQL, string>;
 export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext = never>(options: DrizzleGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, SQL, SQL>;
@@ -74,12 +83,13 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
       if (!(value instanceof SQL)) throw new Error("customOperators: a handler must return a Drizzle sql fragment");
       return value;
     },
+    table: fromClause(table),
   };
   const renderer = createSqlRenderer(algebra, new Map(Object.entries<CustomHandler>(options.customOperators ?? {})));
   // DrizzleDatabase stays wide so test doubles assign; every Drizzle database has this shape
   const queryDb = db as DrizzleQueryDatabase;
   const selectFrom = (fields: Record<string, unknown>) => queryDb.select(fields).from(table);
-  const capabilities = sqlCapabilities(dialect);
+  const capabilities = { ...sqlCapabilities(dialect), treeFilter: true };
 
   return createGridQuery<TRow, TContext, SQL, SQL, string>({
     columns,

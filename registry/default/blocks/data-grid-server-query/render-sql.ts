@@ -35,6 +35,8 @@ export type SqlAlgebra<S> = {
   cat(...parts: S[]): S;
   /** Wraps a fragment a `customOperators` handler returned in the ORM's own type. */
   native(value: unknown): S;
+  /** The table of the columns, as a `FROM` clause names it. An adapter with the `treeFilter` capability needs it. */
+  table?: S | undefined;
 };
 
 /** The handler of a custom filter operator: it gets the column and the filter value. */
@@ -43,12 +45,15 @@ export type CustomHandler = (ctx: { column: PlanColumn; value: unknown }) => unk
 const CMP_SQL: Readonly<Record<"gt" | "gte" | "lt" | "lte", string>> = { gt: " > ", gte: " >= ", lt: " < ", lte: " <= " };
 const KEY_SQL: Readonly<Record<"gt" | "lt" | "eq", string>> = { gt: " > ", lt: " < ", eq: " = " };
 
-const PG_ARRAY_TYPES: Readonly<Record<NumericType, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", float: "float8[]", decimal: "numeric[]" };
+const PG_ARRAY_TYPES: Readonly<Record<Exclude<NumericType, "float">, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", decimal: "numeric[]" };
 
 const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.toString() : toSafeText(value.v));
 
 /** The CTE that holds the group keys of one pivot page, and its key column. */
 const pivotPage = { name: "gridcn_page", key: "k" } as const;
+
+/** The CTE that holds the ids above the matches of a tree filter. */
+const keptParents = "gridcn_kept";
 
 /** The algebra's joins, value operands, blank and LIKE tests, shared by every renderer part. */
 function sqlParts<S>(a: SqlAlgebra<S>) {
@@ -123,7 +128,7 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
     return group(cat(col, raw(" IS NULL OR "), lhs, raw(" NOT IN "), list));
   }
 
-  /** One bound list: a PostgreSQL array cast to the key type, a JSON array text on SQLite. */
+  /** One bound list: a PostgreSQL array of the key type, a JSON array text on SQLite. */
   function idList(column: PlanColumn, t: Extract<Test, { k: "ids" }>): S {
     if (!pg) {
       // A decimal stays a JSON string: the column's affinity then converts it, where a JSON number never matches a text column.
@@ -136,9 +141,10 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
       return cat(lhs, raw(t.negate ? " NOT IN " : " IN "), raw("(SELECT value FROM json_each("), param(json), raw("))"));
     }
     // every number column has `numeric` (defineColumnMap); numeric[] would take any number
-    const type = column.kind === "number" ? PG_ARRAY_TYPES[column.numeric ?? "decimal"] : column.native === "uuid" ? "uuid[]" : "text[]";
+    // `real` and `char(n)` compare in their own type only, so a float or a plain text list takes the type of the column.
+    const cast = column.kind === "number" ? (column.numeric === "float" ? "" : `::${PG_ARRAY_TYPES[column.numeric ?? "decimal"]}`) : column.native === "uuid" ? "::uuid[]" : column.native === "enum" ? "::text[]" : "";
     const lhs = column.native === "enum" ? subject(column) : ref(column);
-    const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`::${type})`));
+    const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`${cast})`));
     return t.negate ? cat(raw("NOT "), group(member)) : member;
   }
 
@@ -149,6 +155,19 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
 function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
   const { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard } = parts;
   const { inList, idList } = sqlLists(parts);
+
+  /** The matches, and the ids above them: a climb by primary key. `UNION` drops an id already found, so a cycle ends and no row is walked twice. */
+  function kept(key: S, { parent, match, scope }: Extract<Test, { k: "kept" }>): S {
+    if (a.table === undefined) throw new Error("createSqlRenderer: a tree filter needs `table` in the algebra; pass it, or leave the capability `treeFilter` off");
+    const select = cat(raw("SELECT "), ref(parent), raw(" FROM "), a.table);
+    const hasParent = cat(blank({ ...parent, keepBlankText: false }, true), raw(" AND "));
+    return group(cat(
+      predicate(match), raw(" OR "), key, raw(` IN (WITH RECURSIVE "${keptParents}" ("id") AS (`), select, raw(" WHERE "), hasParent, predicate(match),
+      raw(" UNION "), select, raw(` INNER JOIN "${keptParents}" ON `), key, raw(` = "${keptParents}"."id" WHERE `), hasParent, predicate(scope),
+      // PostgreSQL overrates the rows of a recursive CTE and then scans them once per row; DISTINCT keeps the estimate low enough to hash.
+      raw(`) SELECT DISTINCT "id" FROM "${keptParents}")`),
+    ));
+  }
 
   function test(column: PlanColumn, t: Test): S {
     const col = ref(column);
@@ -184,6 +203,8 @@ function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: R
         // As in `idList`, a SQLite decimal binds as text, so the column's own affinity converts it, never a JS double.
         if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL[t.op]), param(t.value.v));
         return cat(col, raw(KEY_SQL[t.op]), operand(t.value, column));
+      case "kept":
+        return kept(col, t);
       case "custom": {
         const handler = customHandlers.get(t.id);
         if (!handler) throw new Error(`customOperators: no handler for "${t.id}"`);

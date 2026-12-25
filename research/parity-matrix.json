@@ -776,14 +776,16 @@
           "status": "supported",
           "evidence": [
             "tests/parity/tree.parity.test.tsx",
-            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.pages.test.tsx"
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.pages.test.tsx",
+            "tests/server-query/tree.test.ts"
           ]
         },
         "Z": {
           "status": "supported",
           "evidence": [
             "tests/parity/tree.parity.test.tsx",
-            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.scroll.test.tsx"
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.scroll.test.tsx",
+            "tests/server-query/tree.test.ts"
           ]
         },
         "C": {

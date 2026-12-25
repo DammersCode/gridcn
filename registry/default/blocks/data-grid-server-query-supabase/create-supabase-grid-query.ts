@@ -102,6 +102,8 @@ function urlLength(builder: Builder): number {
 
 async function read(request: PromiseLike<Result>): Promise<Result> {
   const result = await request;
+  // The adapter sends whole leaves only, so an older function met a node it does not know, such as `kept`.
+  if (toSafeText(result.error?.message).includes("gridcn: a filter leaf holds c, op, and v only")) throw new Error("createSupabaseGridQuery: the database holds the grid function of an older version; run grid-query.sql of the installed item again");
   // A HEAD answer, such as a count's, has no body, so its error has no message.
   if (result.error) throw new Error(`Supabase request failed: ${toSafeText(result.error.message) || `HTTP ${toSafeText(result.status)}`}`);
   return result;
@@ -111,7 +113,7 @@ async function read(request: PromiseLike<Result>): Promise<Result> {
  * Reads and counts rows through the caller's Supabase client, from the column map and a request body. It imports no
  * client and sends every filter as one PostgREST logic tree in one `or=(...)`, with every value quoted and escaped.
  *
- * - Set values, aggregates, groups, pivots, requests whose URL is over `maxUrlLength`, and reads of more rows than `maxRows`
+ * - Set values, aggregates, groups, pivots, `tree` requests, requests whose URL is over `maxUrlLength`, and reads of more rows than `maxRows`
  *   run in the table's grid function (`rpc`), which takes the plan as one JSON argument. Without `rpc` they are
  *   `unsupported` or `limit-exceeded`.
  * - A literal `*` in a LIKE test (contains, startsWith, endsWith, case-insensitive equals and set filters, quick search) is
@@ -197,6 +199,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
     exactInstantKeys: true,
     millisecondInstantKeys: true,
     nativeLike: false,
+    treeFilter: rpc !== undefined,
   };
 
   return createGridQuery<TRow, TContext, string, SupabaseOrder, string>({
@@ -212,21 +215,26 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
       orderBy: (plan) => plan.orderBy.map(({ column, direction }) => ({ column: column.field, ascending: direction === "asc", nullsFirst: false })),
       selectRows: async (plan, page) => {
         const filter = renderFilter(plan.where);
+        const order = plan.orderBy.map(({ column, direction }) => ({ c: column.field, desc: direction === "desc" }));
         const fields = [...plan.projection, ...(plan.keyText ?? []).map(({ column }) => column)];
         const select = [...new Map(fields.map((column) => [column.field, { c: column.field, text: asText(column) }])).values()];
+        const gridPlan = (): GridFunctionPlan => ({ kind: "rows", where: filter, select, order, offset: page.offset, limit: page.limit });
+        const toRows = (data: unknown): Row[] =>
+          rowsOf(data).map((row) => {
+            const out: Row = Object.fromEntries(plan.projection.map((column) => [column.id, get(row, column.field)]));
+            for (const { column, as } of plan.keyText ?? []) out[as] = get(row, column.field);
+            return out;
+          });
+        if (plan.tree) return toRows(await callFunction(gridPlan(), page.signal, ["tree"]));
         let builder = filtered(client.from(table).select(select.map(({ c, text }) => (text ? `${c}::text` : c)).join(",")), filter);
         for (const { column, direction } of plan.orderBy) builder = builder.order(column.field, { ascending: direction === "asc", nullsFirst: false });
         builder = builder.range(page.offset, page.offset + page.limit - 1);
-        const order = plan.orderBy.map(({ column, direction }) => ({ c: column.field, desc: direction === "desc" }));
-        const sent = await send(builder, page.signal, () => ({ kind: "rows", where: filter, select, order, offset: page.offset, limit: page.limit }), page.limit);
-        return rowsOf("rest" in sent ? sent.rest.data : sent.data).map((row) => {
-          const out: Row = Object.fromEntries(plan.projection.map((column) => [column.id, get(row, column.field)]));
-          for (const { column, as } of plan.keyText ?? []) out[as] = get(row, column.field);
-          return out;
-        });
+        const sent = await send(builder, page.signal, gridPlan, page.limit);
+        return toRows("rest" in sent ? sent.rest.data : sent.data);
       },
       countRows: async (plan, signal) => {
         const filter = renderFilter(plan.where);
+        if (plan.tree) return callFunction({ kind: "count", where: filter }, signal, ["tree"]);
         const sent = await send(filtered(client.from(table).select(anchor, { count: "exact", head: true }), filter), signal, () => ({ kind: "count", where: filter }));
         return "rest" in sent ? sent.rest.count : sent.data;
       },

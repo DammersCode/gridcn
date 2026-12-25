@@ -64,6 +64,23 @@ describe("a server tree in scroll mode", () => {
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r2.c0", "r2.c1", "r2.c2"]));
   });
 
+  it.each(["scroll", "pages"] as const)("asks once for a top level that a search empties, and shows it empty, in %s mode", async (mode) => {
+    const server = fakeTreeServer(treeRowsOf(4));
+    let calls = 0;
+    const fetchRows = (request: Parameters<typeof server.fetchRows>[0]) => {
+      if (request.spec.searchText !== "zzz") return server.fetchRows(request);
+      calls++;
+      return Promise.resolve({ rows: [], totalRowCount: 0 });
+    };
+    const t = mount(server, { fetchRows, mode, ...(mode === "pages" ? { pageSize: 20 } : {}) });
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r1", "r2", "r3"]));
+    act(() => t.view().onSearchTextChange("zzz"));
+    await waitFor(() => expect(t.ids()).toEqual([]));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(calls).toBe(1);
+    expect(t.result.current.status).not.toBe("loading");
+  });
+
   it("asks only for the lists whose placeholders are in the rendered rows", async () => {
     const server = fakeTreeServer(treeRowsOf(60, 2));
     const t = mount(server, { defaultExpanded: open(...Array.from({ length: 30 }, (_, i) => `r${i * 2}`)) });

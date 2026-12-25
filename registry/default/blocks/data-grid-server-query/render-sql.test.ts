@@ -49,12 +49,12 @@ describe("ids test SQL", () => {
   const pg = createSqlRenderer(algebra("pg"), new Map());
   const sqlite = createSqlRenderer(algebra("sqlite"), new Map());
 
-  it("binds the whole list as one array parameter on PostgreSQL, cast to the key type", () => {
+  it("binds the whole list as one array parameter on PostgreSQL, cast to the key type unless the column is a float or plain text", () => {
     expect(pg.predicate(ids("id", [big("1"), big("9223372036854775807")]))).toEqual({ sql: `"id" = ANY(?::int8[])`, params: [["1", "9223372036854775807"]] });
     expect(pg.predicate(ids("small", [big("2")])).sql).toBe(`"small" = ANY(?::int2[])`);
-    expect(pg.predicate(ids("ratio", [{ kind: "number", v: "0.5" }])).sql).toBe(`"ratio" = ANY(?::float8[])`);
+    expect(pg.predicate(ids("ratio", [{ kind: "number", v: "0.5" }])).sql).toBe(`"ratio" = ANY(?)`);
     expect(pg.predicate(ids("price", [{ kind: "number", v: "1.25" }]))).toEqual({ sql: `"price" = ANY(?::numeric[])`, params: [["1.25"]] });
-    expect(pg.predicate(ids("code", [{ kind: "text", v: "x" }])).sql).toBe(`"code" = ANY(?::text[])`);
+    expect(pg.predicate(ids("code", [{ kind: "text", v: "x" }])).sql).toBe(`"code" = ANY(?)`);
     expect(pg.predicate(ids("uid", [{ kind: "text", v: "x" }])).sql).toBe(`"uid" = ANY(?::uuid[])`);
     expect(pg.predicate(ids("kind", [{ kind: "text", v: "a" }])).sql).toBe(`"kind"::text = ANY(?::text[])`);
     expect(pg.predicate(ids("id", [big("1")], true)).sql).toBe(`NOT ("id" = ANY(?::int8[]))`);

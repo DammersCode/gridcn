@@ -98,6 +98,8 @@ export type GroupEnv<TData, TCursor> = {
 function livePages<TData, TCursor>(env: GroupEnv<TData, TCursor>, store: GroupStore<TData>) {
   const { pages: paging } = env.live.current;
   const count = store.lists.get("")?.count;
+  // An empty tree has page 1 only: the block of a later page never counts as loaded, so the grid asks for it forever.
+  if (paging && count === 0 && store.tree) return { ...paging, page: 1 };
   return paging && count ? { ...paging, page: Math.min(paging.page, Math.ceil(count / paging.pageSize)) } : paging;
 }
 const blockSize = <TData, TCursor>(env: GroupEnv<TData, TCursor>) => blockSizeOf(env.live.current.options, env.live.current.pages, env.live.current.pivot);

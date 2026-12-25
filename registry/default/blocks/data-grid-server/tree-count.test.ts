@@ -49,7 +49,7 @@ describe("the count of a tree list without totalRowCount", () => {
       const list = listFor(store, [], null);
       for (const block of order) answer(store, list, rows, block);
       expect(shown(store)).toEqual(rows.map((row) => row.id));
-      expect([...list.blocks.keys()].every((block) => block * SIZE < length)).toBe(true);
+      expect([...list.blocks.keys()].every((block) => block * SIZE < Math.max(1, length))).toBe(true);
     }
   });
 
@@ -84,7 +84,7 @@ describe("the count of a tree list without totalRowCount", () => {
       fillPlaceholders(store, list, after);
       expect(list.count).toBe(to);
       expect(list.entries.slice(0, to).map((row) => (row)?.id)).toEqual(after.map((row) => row.id));
-      expect([...list.blocks.keys()].every((block) => block * SIZE < to)).toBe(true);
+      expect([...list.blocks.keys()].every((block) => block * SIZE < Math.max(1, to))).toBe(true);
     }
   });
 

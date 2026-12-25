@@ -101,3 +101,22 @@ model KCase {
 
   @@map("k_case")
 }
+
+// The tables of tree.test.ts.
+model TreeItem {
+  id       BigInt  @id
+  parent   BigInt?
+  name     String?
+  qty      Int?
+  tenantId Int
+
+  @@map("tree_items")
+}
+
+model TreeDoc {
+  k      String  @id
+  parent String?
+  name   String?
+
+  @@map("tree_docs")
+}
