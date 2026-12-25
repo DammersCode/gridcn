@@ -7,7 +7,7 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 2.5.0 - 2026-12-25
 
 - Added tree rows to the query layer. Set `parentKey: true` on the parent id column of the column map, and `fetchRows` of the Drizzle, Kysely, Prisma, and Supabase adapters answers the `tree` requests of `useDataGridServerRows`. Each row carries `childCount` for `hasChildren`. A filter or a search keeps the parents of a match at every level. Without `parentKey`, a `tree` request stays `unsupported`. (#109)
 - The Prisma adapter answers a filter or a search on a tree with `unsupported`. The Supabase adapter needs `rpc` for a tree: run `grid-query.sql` again after the update.
