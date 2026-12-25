@@ -134,15 +134,18 @@ type ElementStore = {
   setScaling: (scaled: boolean, contentHeight: number) => void;
 };
 
+/** `scrollHeight` and `clientHeight` are whole px, but at a fractional device pixel ratio the last scroll offset is not: a cut to whole px would put every line between two device pixels. */
+const clampToEnd = (offset: number, max: number): number => (offset - max < 1 ? offset : max);
+
 /** Scroll offsets clamped to the scrollable range, so rubber-band overscroll never moves the canvas past its edges. */
 function clampedOffsets(geometry: ScrollGeometry): { top: number; left: number } {
   const maxTop = Math.max(0, geometry.scrollHeight - geometry.clientHeight);
   const maxLeft = Math.max(0, geometry.scrollWidth - geometry.clientWidth);
   return {
-    top: Math.min(Math.max(geometry.scrollTop, 0), maxTop),
+    top: clampToEnd(Math.max(geometry.scrollTop, 0), maxTop),
     // One positive inline-start-relative axis for both directions (`dir="rtl"` reports scrollLeft
     // growing negative); the transform's sign lives in the --grid-dir var, so this write is direction-free.
-    left: Math.min(normalizeScrollLeft(geometry.scrollLeft), maxLeft),
+    left: clampToEnd(normalizeScrollLeft(geometry.scrollLeft), maxLeft),
   };
 }
 
@@ -177,12 +180,18 @@ type StoreState = {
   cleanup: (() => void) | null;
 };
 
+/** A moved layer does not snap its lines, so an offset between two device pixels would blur each of them over two pixels. */
+function toDevicePixels(px: number): number {
+  const scale = window.devicePixelRatio || 1;
+  return Math.round(px * scale) / scale;
+}
+
 /** The style writes of one geometry read: the canvas offset, the sticky track, and the horizontal scroll var. */
 function createOffsetWrites(element: HTMLElement, st: StoreState) {
   // Only the horizontal offset is a CSS var (pinned cells read it); a changed inherited var restyles
   // the whole subtree, so a vertical tick must not rewrite it.
   const writeScrollLeft = (left: number) => {
-    const value = `${left}px`;
+    const value = `${toDevicePixels(left)}px`;
     if (!st.viewportElement || value === st.scrollLeftWritten) return;
     st.scrollLeftWritten = value;
     st.viewportElement.style.setProperty("--grid-scroll-left", value);
@@ -190,7 +199,7 @@ function createOffsetWrites(element: HTMLElement, st: StoreState) {
 
   // `translate` on the canvas only: no inherited property changes, so no subtree restyle per tick.
   const writeCanvasOffset = () => {
-    if (st.canvasElement) st.canvasElement.style.translate = `0 ${st.canvasBaseOffset - st.canvasScrollTop}px`;
+    if (st.canvasElement) st.canvasElement.style.translate = `0 ${toDevicePixels(st.canvasBaseOffset - st.canvasScrollTop)}px`;
   };
 
   // Firefox places a sticky box at most about 8.9M px below its containing block, so the track follows the scroll position.
@@ -218,7 +227,7 @@ function createOffsetWrites(element: HTMLElement, st: StoreState) {
     const extent = extentOf(geometry);
     st.realScrollTop = top;
     st.writtenTop = null;
-    st.canvasScrollTop = st.scaler ? st.scaler.read(top, extent) : Math.min(Math.max(0, top + st.anchorOffset), extent.realMax);
+    st.canvasScrollTop = st.scaler ? st.scaler.read(top, extent) : clampToEnd(Math.max(0, top + st.anchorOffset), extent.realMax);
     st.offsetsKnown = true;
     writeStickyTrackTop();
     writeCanvasOffset();
@@ -342,11 +351,14 @@ function createSubscribe(element: HTMLElement, st: StoreState, { commit, onScrol
       // ResizeObserver is absent in jsdom/SSR; scroll events still drive the window there.
       const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
       resizeObserver?.observe(element);
+      // a zoom changes the device pixels that the offsets round to, also under a grid of a fixed size
+      window.addEventListener("resize", onResize);
       commit(st.snapshot.isScrolling);
       st.cleanup = () => {
         element.removeEventListener("scroll", onScroll);
         element.removeEventListener("scrollend", onScrollEnd);
         resizeObserver?.disconnect();
+        window.removeEventListener("resize", onResize);
         if (st.debounceTimer !== null) clearTimeout(st.debounceTimer);
         // No listeners remain to notify; reset so a later re-subscribe doesn't inherit a stuck isScrolling=true.
         st.snapshot = { ...st.snapshot, isScrolling: false };

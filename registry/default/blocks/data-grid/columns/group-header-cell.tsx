@@ -18,6 +18,8 @@ export type DataGridGroupHeaderCellProps = {
   gridColOffset: number;
   /** Segment width in px. */
   width: number;
+  /** The cell touches the frame of the grid, which is then its end line. */
+  endsAtFrame?: boolean | undefined;
   /** Left edge of the segment's first track, in content coordinates. */
   trackLeft: number;
   /** Width of the marker column plus the pinned-start columns: the label stays right of it while the segment scrolls. */
@@ -38,7 +40,7 @@ export type DataGridGroupHeaderCellProps = {
  * A pinned segment sticks like the pinned columns under it. The label of a wide unpinned segment
  * follows the scroll position through a CSS offset, so it stays readable without per-tick JS.
  */
-export function DataGridGroupHeaderCell({ segment, group, gridColOffset, width, trackLeft, pinnedStartEdge, headerClickBehavior, onSelect, reorder }: DataGridGroupHeaderCellProps): ReactNode {
+export function DataGridGroupHeaderCell({ segment, group, gridColOffset, width, endsAtFrame, trackLeft, pinnedStartEdge, headerClickBehavior, onSelect, reorder }: DataGridGroupHeaderCellProps): ReactNode {
   const { start, end, pin, depth } = segment;
   const style: CSSProperties = {
     gridRow: depth + 1,
@@ -66,7 +68,7 @@ export function DataGridGroupHeaderCell({ segment, group, gridColOffset, width, 
       data-group-id={group.id}
       data-pinned={pin || undefined}
       data-dragging={isDragging || undefined}
-      className={cn("group relative flex items-center border-b border-border bg-muted px-2 font-medium select-none", COLUMN_BORDER, isDragging && "opacity-50", group.headerClassName)}
+      className={cn("group relative flex items-center border-b border-border bg-muted px-2 font-medium select-none", COLUMN_BORDER, endsAtFrame && "border-e-0", isDragging && "opacity-50", group.headerClassName)}
       style={style}
       onPointerDown={handlePointerDown}
       onDoubleClick={(event) => event.stopPropagation()}

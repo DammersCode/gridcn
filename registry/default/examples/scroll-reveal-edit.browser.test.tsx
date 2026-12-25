@@ -32,7 +32,7 @@ function hidden(row: number, col: number): { x: number; y: number } {
   const cell = cellEl(row, col).getBoundingClientRect();
   const box = grid().getBoundingClientRect();
   const left = cellEl(row, 0).getBoundingClientRect().right;
-  const right = endPinned ? cellEl(row, 11).getBoundingClientRect().left : box.left + grid().clientLeft + grid().clientWidth;
+  const right = endPinned ? cellEl(row, 11).getBoundingClientRect().left + 1 /* its start line lies on the end line before it */ : box.left + grid().clientLeft + grid().clientWidth;
   const top = document.querySelector("[role=columnheader]")!.getBoundingClientRect().bottom;
   const bottom = bottomRow ? cellEl(rows.length, 0).getBoundingClientRect().top : box.top + grid().clientTop + grid().clientHeight;
   return { x: Math.max(0, Math.round(Math.max(left - cell.left, cell.right - right))), y: Math.max(0, Math.round(Math.max(top - cell.top, cell.bottom - bottom))) };

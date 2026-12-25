@@ -4,6 +4,8 @@ import { afterEach, beforeEach } from "vitest";
 declare module "vitest" {
   interface ProvidedContext {
     strictMode: boolean;
+    /** The device pixel ratio a `scale-*` browser starts with. */
+    displayScale: number;
   }
 }
 

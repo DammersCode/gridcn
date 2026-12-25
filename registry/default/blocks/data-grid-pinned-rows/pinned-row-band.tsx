@@ -101,7 +101,7 @@ export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactN
           layout,
           gridRowStart: i + 1,
           ariaRowIndex: ariaRowIndexBase + i,
-          className: position === "bottom" ? "border-t border-border" : undefined,
+          className: cn(position === "bottom" && "border-t border-border *:border-b-0", layout.fillsEnd && "[&>:last-child]:border-e-0"),
         };
         // A pinned row id can be a band id; band position is a stable key for a small consumer array.
         return isPinnedRowSource(row) ? <DataGridPinnedSourceRow key={i} {...rowProps} source={row} onStatus={reportStatus} onResult={props.onServerResult} /> : <DataGridPinnedRow key={i} {...rowProps} row={row} />;

@@ -2,7 +2,7 @@
 
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { cn } from "@/lib/utils";
-import { COLUMN_BORDER } from "../columns/column-border";
+import { COLUMN_BORDER, NO_BOTTOM_LINE } from "../columns/column-border";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { pinnedInsetStyle } from "../columns/pinned-inset-style";
 import { keepsFocusOutsideGrid, SEARCH_MATCH_PAINT, useControlFocus } from "../cell";
@@ -38,6 +38,8 @@ export type DataGridGroupRowProps = {
   ariaRowIndexOffset: number;
   /** Replaces the default label content. */
   renderGroupLabel?: GroupLabelRenderer | undefined;
+  /** The last row touches the frame of the grid or a bottom band, which draws its bottom line. */
+  noBottomLine?: boolean | undefined;
 };
 
 
@@ -128,6 +130,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   getGridLine,
   ariaRowIndexOffset,
   renderGroupLabel,
+  noBottomLine,
 }: DataGridGroupRowProps): ReactNode {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   const meta = useDataGridGroupRow(viewRowIndex);
@@ -162,7 +165,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
       data-grid-row-index={viewRowIndex}
       data-grid-group-row=""
       data-group-depth={node.depth}
-      className="group/row bg-muted/40 font-medium data-hovered:bg-muted/60"
+      className={cn("group/row bg-muted/40 font-medium data-hovered:bg-muted/60", noBottomLine && NO_BOTTOM_LINE)}
       style={{ display: "grid", gridTemplateColumns: "subgrid", gridColumn: "1 / -1", gridRowStart: initialGridLine }}
     >
       {rowMarkers !== "none" && <DataGridGroupMarkerCell />}

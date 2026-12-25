@@ -7,6 +7,11 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Fixed double lines in the grid. One line shows between the last column and an end-pinned column, between the last row and the bottom pinned rows, and where the last column, row, or band meets the grid frame. A grid whose `className` removes the frame shows no line at that edge, and a border from `cellClassName` does not show there either.
+- Fixed blurred lines at a fractional display scale such as 125% or 150%: a scroll to the end, a scaled scroll range, and rows of odd heights put the lines between two device pixels.
+
 ## 2.4.0 - 2026-12-25
 
 - Added a growing sheet: `spareRow="grow"` and `spareColumn="grow"` show blank rows and columns around the data, and more follow as the user scrolls or moves the cursor. A write into a blank cell creates every row and column up to it as one change and one undo step. A paste past the edge and a fill down do the same. A number shows a fixed count. (#114)

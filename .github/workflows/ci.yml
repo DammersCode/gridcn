@@ -191,6 +191,10 @@ jobs:
           - { engine: webkit, project: browser, part: heavy-a }
           - { engine: webkit, project: browser, part: rest, shard: 1/2 }
           - { engine: webkit, project: browser, part: rest, shard: 2/2 }
+          # The grid lines at each display scale: every scale is a browser of its own.
+          - { engine: chromium, project: browser, part: scales }
+          - { engine: firefox, project: browser, part: scales }
+          - { engine: webkit, project: browser, part: scales }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -223,6 +227,7 @@ jobs:
             heavy-a) set -- $HEAVY_A ;;
             heavy-b) set -- $HEAVY_B ;;
             perf) set -- --no-file-parallelism perf.browser.test.tsx ;;
+            scales) PROJECT="scale-*"; set -- ;;
             rest)
               if [ "$BROWSER_ENGINE" = chromium ]; then export BROWSER_EXCLUDE='**/*perf.browser.test.tsx'
               else export BROWSER_EXCLUDE="$(for f in $HEAVY_A $HEAVY_B; do printf '**/%s ' "$f"; done)"; fi
