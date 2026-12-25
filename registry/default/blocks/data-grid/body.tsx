@@ -29,12 +29,17 @@ import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
 import { useRowReorder } from "./rows/use-row-reorder";
+import { lastDataRowInView } from "./interaction/drag-session";
 import { predictBlockTarget } from "./rows/plan-row-moves";
 import { CompactSelection } from "./selection";
 import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
 import { FLASH_KEYFRAMES } from "./cell";
 import { DataGridSpareRow, useSpareRowMode } from "./rows/spare-row";
+import { DataGridBlankColumns } from "./rows/blank-columns";
+import { DataGridBlankRows } from "./rows/blank-rows";
+import { blankColumnCount } from "./store/blank-columns";
+import { blankRowCount, layoutGeometryOf } from "./store/spare-row-view";
 import { COLUMN_BORDER } from "./columns/column-border";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
@@ -215,6 +220,7 @@ function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { r
 function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi: StoreApiOf, rowMarkers: ReturnType<typeof useDataGridRowMarkers>, gridOrigin: number) {
   const actions = useDataGridActions();
   const instanceId = useDataGridInstanceId();
+  const { headerHeight, pinnedTopHeight, pinnedBottomHeight } = useDataGridRootContext();
   // set at hit-test time, in the same batch as the drag state
   const [atEnd, setAtEnd] = useState(false);
   const hitTestRow = useCallback(
@@ -246,6 +252,7 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     // the gesture lives on the marker's reorder family only, so a selection drag never reorders
     enabled: reorderMode && moveBlock === null,
     hitTestRow,
+    atLastRow: (element) => lastDataRowInView(storeApi.getState(), element, { dataRowTop: headerHeight + pinnedTopHeight, pinnedBottomHeight }),
     onReorder: onRowReorder,
     getDragRows,
     getScrollElement: () => scrollRef.current,
@@ -431,7 +438,16 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // Data row 0 starts below the header AND any pinned-top band; the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
   // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
-  const { start, end, windowTop, measured, element: scrollElement, inView } = useRowWindow(scrollRef, { rowCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry, overscan: virtualized ? undefined : Infinity });
+  const blankCount = useDataGridStore(blankRowCount);
+  const layoutGeometry = useDataGridStore(layoutGeometryOf);
+  const hasBlankColumns = useDataGridStore((s) => blankColumnCount(s) > 0);
+  const rowWindow = useRowWindow(scrollRef, { rowCount: rowCount + blankCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry: layoutGeometry, overscan: virtualized ? undefined : Infinity });
+  const { measured, element: scrollElement } = rowWindow;
+  // The window counts the blank rows after the data rows; the rows below are the data rows in it.
+  const start = Math.min(rowWindow.start, rowCount);
+  const end = Math.min(rowWindow.end, rowCount);
+  const windowTop = start === rowWindow.start ? rowWindow.windowTop : rowCount * rowHeight;
+  const inView = rowWindow.inView && { start: Math.min(rowWindow.inView.start, rowCount), end: Math.min(rowWindow.inView.end, rowCount) };
   const renderDetail = useDataGridSelector((s) => s.renderDetail);
   const { detail: detailFeature } = storeApi.getState();
   const DetailShadowMask = detailFeature?.ShadowMask;
@@ -442,7 +458,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     const viewRow = focusedDetailId === null ? undefined : selectRowIdToViewRow(s).get(focusedDetailId);
     return viewRow !== undefined && s.rowGeometry.detailOf(viewRow) > 0 ? viewRow : -1;
   });
-  useRenderedRowsChange(inView?.start ?? start, inView?.end ?? end, measured, storeApi);
+  // with only blank rows in view, a server source still keeps the last row, so the end of the result stays known
+  useRenderedRowsChange(Math.min(inView?.start ?? start, Math.max(0, rowCount - 1)), inView?.end ?? end, measured, storeApi);
   useAutosizeOnMount(measured, storeApi);
   // Rows keyed by getRowId: a window shift mounts only the entered rows and unmounts only the left ones, so the body never blanks.
   const baseRowIndices = useMemo(() => windowRowIndices(storeApi, { start, end, rowCount, activeRow: activeCell?.row, focusedDetailRow }), [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);
@@ -500,6 +517,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           // contiguous rendered span for clamping; an appended off-window active row lies outside it
           clampRowStart={start}
           clampRowEnd={end}
+          pluginRowEnd={blankCount > 0 ? rowWindow.end : undefined}
           // total visible columns (real index space), not the rendered window size — bands and
           // pin-zone segmentation must span the FULL grid width
           colCount={layout.pins.length}
@@ -513,7 +531,11 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         )}
         {/* the end edge of the `renderHeaderEnd` track down the rendered rows; the track holds no cells */}
         {end > start && (layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
-        {spareMode === "inline" && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
+        {/* an absolute overlay finds no grid line below the data rows unless an item in the flow makes the tracks */}
+        {rowWindow.end > rowCount && <div aria-hidden="true" style={{ gridColumnStart: 1, gridRowStart: rowWindow.end - gridOrigin }} />}
+        {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} rowHeight={layoutGeometry.heightOf(rowCount)} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}
+        {hasBlankColumns && <DataGridBlankColumns start={rowWindow.start} end={rowWindow.end} geometry={layoutGeometry} top={effectiveHeaderHeight - canvasBaseOffset} ariaRowIndexOf={(row) => rowGeometry.ariaIndexOf(row) + 1 + ariaRowIndexOffset} />}
+        {spareMode === "inline" && blankCount === 0 && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>
       {/* after the last row while the rows are short, else stuck above the pinned-bottom band */}
       {spareMode === "sticky" && spareRow("sticky", `min(${rowsBottom}px, calc(100% - ${pinnedBottomHeight}px))`)}

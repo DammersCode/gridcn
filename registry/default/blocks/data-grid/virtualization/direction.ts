@@ -93,9 +93,11 @@ export function inlineAutoScrollStep(
 /**
  * Applies an inline-axis scroll delta to a container, in whichever `scrollLeft` convention the
  * container itself uses. A relative `+=` is convention-agnostic in LTR; under RTL the axis runs
- * negative, so the delta's sign inverts. Positive `delta` always scrolls toward the inline end.
+ * negative, so the delta's sign inverts. Positive `delta` always scrolls toward the inline end, at
+ * most until the content offset `end` is in view.
  */
-export function applyInlineScrollDelta(element: HTMLElement, delta: number, direction: GridDirection): void {
+export function applyInlineScrollDelta(element: HTMLElement, delta: number, direction: GridDirection, end?: number): void {
+  if (delta > 0 && end !== undefined) delta = Math.max(0, Math.min(delta, end - normalizeScrollLeft(element.scrollLeft) - element.clientWidth));
   element.scrollLeft += direction === "rtl" ? -delta : delta;
 }
 

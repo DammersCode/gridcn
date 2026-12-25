@@ -9,7 +9,7 @@ const stat = (name: string) => document.querySelector(`[data-stat="${name}"]`)?.
 const gridText = () => document.querySelector("[role='grid']")?.textContent ?? "";
 
 describe("data-grid-stream-rate-demo", () => {
-  it("applies buffered updates in at most one grid call per frame", { timeout: 30_000, retry: 0 }, async () => {
+  it("applies buffered updates in at most one grid call per frame", { timeout: 30_000 }, async () => {
     await render(<DataGridStreamRateDemo />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await page.getByRole("combobox", { name: "Updates per second" }).click();

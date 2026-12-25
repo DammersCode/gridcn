@@ -9,6 +9,7 @@
     "display-override",
     "edit-rows-forms",
     "spreadsheet-editing",
+    "sheet-grid",
     "lock-cells-role"
   ]
 }

@@ -2,6 +2,7 @@ import type { ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
+import { blankCellAfter, blankColumnCount, noteOwnRows, type BlankCell } from "./blank-columns";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { isColumnSelectable } from "./group-positions";
@@ -13,11 +14,11 @@ import type { StoreKit } from "./store-kit";
 import type { DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
 import { columnRefusal, gestureRefusal } from "./write-refusal";
-import { editsSpareDraft, isSpareRow, spareRowShown } from "./spare-row-view";
+import { draftRowOf, editsSpareDraft, hasBlankRows, isSpareRow, lastCursorRow, spareRowShown } from "./spare-row-view";
 
-/** `s` with the draft as its last data and view row, so the edit and the commit resolve view row N to it. */
+/** `s` with the draft and the empty rows above it as its last data and view rows, so the edit and the commit resolve the draft's view row to it. */
 export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
-  return s.spareDraft ? withAppendedRows(s, [s.spareDraft.row]) : s;
+  return s.spareDraft ? withAppendedRows(s, [...s.spareDraft.gap, s.spareDraft.row]) : s;
 }
 
 /** The rows a fill, paste, or click into the spare row adds: one `createRow` call each with `source`, results or promises of them; `null` when one threw. */
@@ -29,11 +30,11 @@ export function createSpareRows(s: DataGridStoreState, count: number, source: "f
 }
 
 // The start an async `createRow` holds up, so the keys typed meanwhile join it.
-const pendingStarts = new WeakMap<GateRun, { columnId: string; text: string | undefined }>();
+const pendingStarts = new WeakMap<GateRun, { at: BlankCell; text: string | undefined }>();
 /** Per gate tracker, the typed start that waits on an async `createRow`: a click must not drop its text. */
 const waitingStartOf = new WeakMap<object, GateRun>();
 
-/** Starts an edit on the spare row: `createRow` makes the draft, then the editor opens on it, or `activate` commits an `activate` cell type. */
+/** Starts an edit on a spare row: `createRow` makes the draft and the empty rows above it, then the editor opens on it, or `activate` commits an `activate` cell type. */
 export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord: ViewCoord, initialText: string | undefined, activate?: (now: DataGridStoreState, at: ViewCoord) => void): void {
   const s = get();
   const column = s.visibleColumns[coord.col];
@@ -42,22 +43,49 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
   if (Boolean(s.cellTypes[column.type ?? "text"]?.activate) !== (activate !== undefined)) return;
   const held = edits.slot.run;
   const waiting = held && !held.aborted ? pendingStarts.get(held) : undefined;
-  if (waiting?.columnId === column.id) {
+  if (waiting?.at.columnId === column.id && waiting.at.coord.row === coord.row) {
     if (initialText !== undefined) waiting.text = (waiting.text ?? "") + initialText;
     return;
   }
   supersede(gates, edits.slot);
   const last = s.data.length - 1;
   const lastRow = s.data[last];
-  const start = { columnId: column.id, text: initialText };
-  const onCell = (now: DataGridStoreState, cell: ViewCoord | null): boolean => cell !== null && isSpareRow(now, cell.row) && now.visibleColumns[cell.col]?.id === column.id;
-  const run = gates.begin("createRow", (now) => !spareRowShown(now) || (now.activeCell !== s.activeCell && !onCell(now, now.activeCell)));
-  const open = (row: unknown): void => {
+  // the empty rows between the last row and this one
+  const offset = coord.row - s.viewIndex.length;
+  const start: { at: BlankCell; text: string | undefined } = { at: { coord, rowId: null, columnId: column.id }, text: initialText };
+  const run = gates.begin("createRow", (now, prev) => {
+    if (!spareRowShown(now)) return true;
+    start.at = blankCellAfter(prev, now, start.at);
+    const { at } = start;
+    const here = now.activeCell === s.activeCell || (now.activeCell?.row === at.coord.row && now.activeCell.col === at.coord.col);
+    if (here && at.rowId === null) return false;
+    // the watch runs inside a store write
+    queueMicrotask(here ? startOnRealRow : keepText);
+    return true;
+  });
+  /** Another write made the row real while `createRow` answered: the edit starts there. */
+  const startOnRealRow = (): void => {
+    const { at, text } = start;
+    // a filter, a page, or a hidden column keeps the cell out of view
+    if (at.coord.row === -1 || at.coord.col === -1) return keepText();
+    if (activate) getInternalActions(api)._activateCellAt(at.coord);
+    else get().actions.startEditingAt(at.coord, text);
+  };
+  /** The user went on while the row is made: the cell takes the text all the same, unless the app decides on each edit. */
+  const keepText = (): void => {
+    const { at, text } = start;
     const now = get();
-    const at = { row: now.viewIndex.length, col: now.visibleColumns.findIndex((c) => c.id === column.id) };
-    if (row == null || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
-    const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
-    const draft = { row, rowId: ref.rowId };
+    if (text && hasBlankRows(now) && !now.onBeforeEditStart) getInternalActions(api)._landBlankWrites([{ ...at, text }]);
+  };
+  const open = (created: readonly unknown[]): void => {
+    const now = get();
+    const at = start.at.coord;
+    // rows that became real above this one meanwhile drop out
+    const rows = created.slice(-(at.row - now.viewIndex.length + 1));
+    const row = rows.at(-1);
+    if (rows.some((made) => made == null) || !isSpareRow(now, at.row) || at.col === -1 || columnRefusal(now, column, row, "edit")) return;
+    const ref = { rowId: now.getRowId(row, now.data.length + rows.length - 1), columnId: column.id };
+    const draft = { row, rowId: ref.rowId, gap: rows.slice(0, -1) };
     // an open edit on the old draft would stay behind without it
     if (now.editing && editsSpareDraft(now, now.editing)) getInternalActions(api)._cancelEditing("replaced");
     set({ spareDraft: draft });
@@ -66,15 +94,18 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
     };
     edits.ask(get(), { coord: at, ref, activation: activate !== undefined, dropped }, activate ?? ((fresh, cell) => edits.openEditor(fresh, cell, ref, start.text)));
   };
-  let created: unknown;
+  const created: unknown[] = [];
   try {
-    created = createRow(s.data.length, { signal: run.signal, anchorRowId: lastRow === undefined ? null : s.getRowId(lastRow, last), position: "below", parentId: null, source: "spare" });
+    const gate = { signal: run.signal, anchorRowId: lastRow === undefined ? null : s.getRowId(lastRow, last), position: "below", parentId: null, source: "spare" } as const;
+    for (let i = 0; i <= offset; i++) created.push(createRow(s.data.length + i, gate));
   } catch (error) {
     run.cancel();
+    // the edit is off, so a late rejection of a row before the throw has no reader
+    for (const row of created) if (isThenable(row)) Promise.resolve(row).catch(() => {});
     reportCallbackError("createRow threw, so the edit does not start:", error);
     return;
   }
-  if (!isThenable(created)) return open(created);
+  if (!created.some(isThenable)) return open(created);
   pendingStarts.set(run, start);
   waitingStartOf.set(gates, run);
   const release = holdInSlot(gates, edits.slot, run);
@@ -82,9 +113,9 @@ export function startSpareEdit({ get, set, api, gates, edits }: StoreKit, coord:
     if (waitingStartOf.get(gates) === run) waitingStartOf.delete(gates);
     return release();
   };
-  Promise.resolve(created)
-    .then((row) => {
-      if (finish()) open(row);
+  Promise.all(created)
+    .then((rows) => {
+      if (finish()) open(rows);
     })
     .catch((error: unknown) => {
       if (finish()) reportCallbackError("createRow rejected, so the edit does not start:", error);
@@ -112,20 +143,22 @@ type CommitOptions = { verdict?: ValidateResult | undefined; untouched?: boolean
 /** `validate: false` skips `validateRow`, as `insertRowsAt` does for its empty rows. */
 type CommitWrite = Pick<Extract<ReturnType<typeof computeCommit>, { change: unknown }>, "data" | "change" | "warnings"> & { validate?: false | undefined };
 
-/** Writes the row `grown` appends to `s` as one change whose `insert` carries its final value, then `land`s the patch with the cursor at `cursor`. */
+/** Writes the rows `grown` appends to `s` as one change whose inserts carry their final values, then `land`s the patch with the cursor at `cursor`. */
 function insertSpareRow(env: WriteEnv, s: DataGridStoreState, grown: DataGridStoreState, result: CommitWrite, cursor: ViewCoord, land: (patch: Partial<DataGridStoreState>) => void): void {
   const { ctx } = env;
-  const { nextData, ops } = foldAppendedRows(grown, 1, { nextData: result.data, ops: result.change.ops });
+  const { nextData, ops } = foldAppendedRows(grown, grown.data.length - s.data.length, { nextData: result.data, ops: result.change.ops });
   const change = { ...result.change, ops };
   ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
+  noteOwnRows(nextData);
   const turned = turnedPage(s, cursor.row);
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
   const view = { ...viewWithNewLastRows({ ...s, ...page }, nextData), ...page };
   const cursorRow = "page" in page ? cursor.row - s.viewIndex.length : cursor.row;
-  const cellErrors = result.validate === false ? s.cellErrors : env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(ops));
-  const activeCell = { row: clampIndex(cursorRow, view.viewIndex.length), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length - 1)) };
+  const cellErrors = result.validate === false ? s.cellErrors : env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(result.change.ops));
+  const lastRow = Math.max(view.viewIndex.length, lastCursorRow({ ...s, ...view, data: nextData }));
+  const activeCell = { row: clampIndex(cursorRow, lastRow), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length + blankColumnCount(s) - 1)) };
   writeThenEmit(ctx, s, { next: nextData, change }, () =>
     land({
       data: nextData,
@@ -146,10 +179,19 @@ export function commitSpareActivation(env: WriteEnv, coord: ViewCoord, value: un
   const s = get();
   const draft = s.spareDraft;
   const column = s.visibleColumns[coord.col];
-  if (!draft || !column || gestureRefusal(s) || !isSpareRow(s, coord.row)) return null;
+  if (!draft || !column || gestureRefusal(s)) return null;
   const result = computeCommit(withSpareDraft(s), coord, value, verdict);
   const ref = { rowId: draft.rowId, columnId: column.id };
-  if ("pending" in result) return env.verdicts.holdCell(ref, result.pending, (settled) => (get().spareDraft === draft ? commitSpareActivation(env, coord, value, settled) : null));
+  if ("pending" in result) {
+    const held = env.verdicts.holdCell(ref, result.pending, (settled) => {
+      const now = get();
+      // rows and columns can move while the schema answers
+      const at = { row: draftRowOf(now), col: now.visibleColumns.findIndex((shown) => shown.id === column.id) };
+      return now.spareDraft === draft ? commitSpareActivation(env, at, value, settled) : null;
+    });
+    // no answer, no write: the draft has no editor that would drop it
+    return held.finally(() => get().spareDraft === draft && set({ spareDraft: null }));
+  }
   if ("error" in result) {
     set({ spareDraft: null });
     env.emitBulkRejections("edit", [{ ...ref, viewRowIndex: coord.row, value, message: result.error }]);
@@ -212,7 +254,7 @@ function appendSpareRow(env: WriteEnv, s: DataGridStoreState, row: unknown): voi
 export function addSpareRow(env: WriteEnv): void {
   const s = env.get();
   const waiting = waitingStartOf.get(env.ctx.gates);
-  if (!addsSpareRow(s) || (waiting !== undefined && !waiting.aborted)) return;
+  if (hasBlankRows(s) || !addsSpareRow(s) || (waiting !== undefined && !waiting.aborted)) return;
   const run = env.ctx.gates.begin("createRow");
   const created = createSpareRows(s, 1, "spare", run)?.[0];
   if (run.aborted) return;

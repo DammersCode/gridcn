@@ -55,7 +55,7 @@ For custom painting, read the `ctx` values. Give every element you paint `pointe
 
 - `rowTracks(rect)` returns the grid row placement of a rectangle: one `{ gridRowStart, gridRowEnd, marginBlockEnd? }` per run of data rows. It cuts the rectangle after each open [detail row](/docs/rows-pages-menus/master-detail). `marginBlockEnd` is the height of the open detail row below the run, so the part ends at the bottom of its data row. Paint one element per returned track, and spread the track into its style.
 - `windowStart` is the grid line origin of the rows canvas. It trails the first rendered row by up to 288 rows. `rowTracks` places from it.
-- `clampRowStart` and `clampRowEnd` are the rendered row span, from the start to the end, with the end excluded. Clamp painted rectangles to this span only.
+- `clampRowStart` and `clampRowEnd` are the rendered row span, from the start to the end, with the end excluded. Clamp painted rectangles to this span only. With blank rows below the data, `clampRowEnd` includes the blank rows on screen. `DataGridOverlays` takes that end as `pluginRowEnd`.
 - `colCount` is the number of visible columns. It counts real column indexes, not the scrolled column window.
 - `colOffset` is the offset to add to the `x` of every rectangle. When a row marker column takes the first track, it is `2`. Otherwise it is `1`.
 - `pinTrack` holds the pin and track data per column. The grid always passes it. With a pinned column, `hasAnyPin(pinTrack)` from `@/components/data-grid/data-grid-sdk` returns `true`.

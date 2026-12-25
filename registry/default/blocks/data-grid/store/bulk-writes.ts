@@ -1,4 +1,4 @@
-import { clearErrorsForOps, mergeCellErrors } from "./compute";
+import { clearErrorsForOps, mergeCellErrors, selectCellOf } from "./compute";
 import { gestureRefusal, sourceRefusal } from "./write-refusal";
 import { computeRowEditsBatch, foldAppendedRows, withAppendedRows } from "./commit";
 import { warnDevOnce } from "../is-dev";
@@ -9,7 +9,7 @@ import { writtenRowsAt } from "./row-index";
 import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
-import type { DataChange, GridBulkValidationError } from "../types";
+import type { DataChange, DataOp, GridBulkValidationError } from "../types";
 import type { ApplyCellUpdatesOptions } from "./action-types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
@@ -20,6 +20,8 @@ import { emitAfterWrites, reconcileAfterWrite, rebuildRowOpView, rowsToValidate,
 import type { DataGridStoreState } from "./types";
 import { viewReordersRows } from "./follow-active-row";
 import { turnedPage, viewWithNewLastRows } from "./spare-row";
+import { noteOwnRows } from "./blank-columns";
+import { hasBlankRows, spareRowShown } from "./spare-row-view";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */
@@ -164,7 +166,22 @@ function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended
   return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown, touchedRows: edits?.touchedRows ?? [], taken };
 }
 
-export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions): void {
+/** `ops` without the inserts above the first written row: a write into a blank row creates those empty, and an empty row skips `validateRow`. */
+function withoutGapRows(s: DataGridStoreState, ops: readonly DataOp<unknown>[], touchedRows: readonly number[]): readonly DataOp<unknown>[] {
+  if (!hasBlankRows(s)) return ops;
+  const firstWritten = touchedRows.reduce((first, row) => Math.min(first, row), Infinity);
+  return ops.filter((op) => op.type !== "insert" || op.index >= firstWritten);
+}
+
+/** The cursor where the user has it; rows that opened the next page take a cursor in the blank rows with them. */
+function keptCursor(s: DataGridStoreState, next: DataGridStoreState): Partial<DataGridStoreState> {
+  // set even when it stays: a cursor that is not in the patch moves down with the last row
+  if (next.page === s.page || s.activeCell === null || s.activeCell.row < s.viewIndex.length) return { activeCell: s.activeCell, selection: s.selection };
+  const activeCell = { row: s.activeCell.row - s.viewIndex.length, col: s.activeCell.col };
+  return { activeCell, selection: selectCellOf(next, activeCell) };
+}
+
+export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions, keepCursor = false): void {
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
   if (sourceRefusal(s, source)) return;
@@ -178,20 +195,22 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   else ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, touchedRows));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
+  if (grown) noteOwnRows(batch.nextData);
   const renames = renamesOfWrite(env, s, batch.nextData, touchedRows);
-  const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
+  const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(withoutGapRows(s, batch.ops, touchedRows)) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
   const rect = updatedRect(s, updates);
-  const turned = grown && source === "paste" ? turnedPage(s, rect.activeCell?.row ?? 0) : null;
+  const turned = grown && (source === "paste" || (source === "edit" && spareRowShown(s))) ? turnedPage(s, (keepCursor ? s.activeCell : rect.activeCell)?.row ?? 0) : null;
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
   // rows grown at the spare row stay last, like a typed one
   const grownView = grown && (viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData));
   const cursor = grownView ? { ...page, ...shiftedRect(rect, "page" in page ? -s.viewIndex.length : 0, grownView.viewIndex.length) } : rect;
+  const placed = keepCursor ? { ...page, ...keptCursor(s, { ...s, ...page, ...grownView }) } : cursor;
   writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
     set(withRenames(s, renames, withChecks(s, {
       data: batch.nextData,
       cellErrors,
-      ...cursor,
+      ...placed,
       treeChecks: renames.state.treeChecks ?? s.treeChecks,
       ...(grownView ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...grownView } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
     }, (next) => dropShownChecks(next, s)))),

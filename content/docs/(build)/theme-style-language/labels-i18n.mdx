@@ -204,7 +204,7 @@ Without `direction`, the grid reads the direction it inherits from the page at m
 Direction mirrors the column order, pinned zones, row marker column, pin shadows, resize handles, drop lines, and the pointer math for selection and drags.
 
 - Arrow keys move visually. In `rtl`, <kbd>ArrowRight</kbd> moves toward the right edge of the screen, which is the previous column.
-- <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the grid in both directions.
+- <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the grid in both directions. With `spareColumn`, they move the cell.
 - <kbd>Home</kbd> and <kbd>End</kbd> stay logical. <kbd>Home</kbd> goes to the first column in both directions.
 - Cell values render inside `<bdi>`, so each value reads in its own script. Cell editors carry `dir="auto"`, so the caret follows the value.
 

@@ -179,7 +179,8 @@ function withinColumns<R extends { selection: GridSelection }>(result: R, first:
 function selectAllImpl({ set, get, announceChecked }: StoreKit): void {
   const s = get();
   if (!s.enableRangeSelection || s.viewIndex.length === 0 || s.visibleColumns.length === 0) return;
-  const active = s.activeCell ?? { col: 0, row: 0 };
+  // a blank cell has no data region around it, so the first press takes every real cell
+  const active = s.activeCell && s.activeCell.row < s.viewIndex.length && s.activeCell.col < s.visibleColumns.length ? s.activeCell : { col: 0, row: 0 };
   // The stage carries over only while the last selectAll's selection and activeCell are still in the store.
   const last = s.selectAllStage;
   const priorStage = last && last.selection === s.selection && last.activeCell === s.activeCell ? last.stage : null;

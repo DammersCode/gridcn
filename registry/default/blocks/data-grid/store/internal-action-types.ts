@@ -4,6 +4,7 @@ import type { RowHeightsInternalActions } from "./row-heights";
 import type { GateTracker } from "./gate-signal";
 import type { ColumnActionRecord } from "./sync-props-types";
 import type { ColumnReplayResult } from "./column-actions";
+import type { ApplyCellUpdatesOptions } from "./action-types";
 import type {
   AutosizeMeasureContext,
   CellErrorEntry,
@@ -19,6 +20,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _activateCellAt(coord: ViewCoord): void;
   /** @internal Calls `columnActions.insert` for a column at the `side` of `anchorColumnId`, or after the last column when it is `null`. */
   _insertColumn(anchorColumnId: string | null, side: "left" | "right"): void;
+  /** @internal Asks the app for columns after the last visible one; resolves with the ids that show, fewer when the app refuses. `countOf` runs once no other insert does. */
+  _growColumns(countOf: () => number): Promise<string[]>;
   /** @internal Closes the inline rename and calls `columnActions.rename` unless `title` is empty or unchanged after a trim. */
   _renameColumn(columnId: string, title: string): void;
   /** @internal Asks `onBeforeDeleteColumns`, then calls `columnActions.remove`. */
@@ -36,8 +39,10 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _commitCellEdit(value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void;
   /** @internal Ends an edit whose editor never received a value: moves like a commit and reports `commit`, but validates and writes nothing. */
   _closeCellEdit(movement?: { dx: number; dy: number }): void;
-  /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. */
-  _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void;
+  /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. `fillsBlankRows` marks inserts that make the first blank rows real. */
+  _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[], fillsBlankRows?: boolean): void;
+  /** @internal {@link DataGridActions.applyCellUpdates}; `keepCursor` leaves the cursor where the user has it. */
+  _applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions, keepCursor?: boolean): void;
   /**
    * @internal Sets `editingError` and bumps `editingRejectionCount` (the editors' commit-guard re-arm
    * nonce) without touching `editing`/`data`. An async `validate` resolves after `commitEditing` would
@@ -57,6 +62,15 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
   /** @internal A press on the spare row: adds one row after the last row through `createRow` (source `"spare"`), the cursor on its first editable cell. */
   _addSpareRow(): void;
+  /** @internal Queues the text of the blank column editor and closes it; an empty text writes nothing. */
+  _commitBlankEdit(text: string, movement?: { dx: number; dy: number }): void;
+  _cancelBlankEdit(): void;
+  /** @internal Queues `more` and writes every waiting text, oldest first. */
+  _landBlankWrites(more?: readonly Omit<DataGridStoreState["blankWrites"][number], "id">[]): void;
+  /** @internal {@link _fitBlankRows} for the columns of `spareColumn="grow"`. */
+  _fitBlankColumns(offset: number, allowed: { grow: boolean; shrink: boolean }): void;
+  /** @internal Fits the blank rows of `spareRow="grow"` to the lowest visible one, counted from the last row. */
+  _fitBlankRows(offset: number, allowed: { grow: boolean; shrink: boolean }): void;
   /** @internal Reports a refused key or menu row action through `onRowActionSkipped`. */
   _skipRowAction(action: RowActionName, reason: RowActionSkipReason): void;
   /** @internal Lets `announceResults` speak; view changes made before the provider's mount effects stay quiet. */

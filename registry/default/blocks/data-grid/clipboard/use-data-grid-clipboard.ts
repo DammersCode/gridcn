@@ -6,7 +6,7 @@ import { useDataGridActions, useDataGridInternalActions, useDataGridRawStore, ty
 import { rowIdAtViewRow } from "../store/compute";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { useBulkGeneration } from "../validation/bulk-generation";
-import { copyCells, pasteGuards, pasteRefused, pasteText } from "./use-grid-clipboard";
+import { editorOpen, copyCells, pasteGuards, pasteRefused, pasteText } from "./use-grid-clipboard";
 import { copyScopeCellIds, resolveCopyScope } from "./copy-scope";
 
 /** The paste result: `"ok"` (a paste started), `"permission-denied"`, `"empty"` (no text on the clipboard), or `"refused"` (the grid started no paste). */
@@ -139,7 +139,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
   const cut = useCallback(async (): Promise<"ok" | "fallback" | "failed" | "no-selection" | "refused"> => {
     const s = checkedRowsView(storeApi.getState());
     // the open editor would commit its draft over the cleared cell
-    if (s.editing) return "refused";
+    if (editorOpen(s)) return "refused";
     const unloaded = checkedRowsUnloaded(s, true);
     if (unloaded) return storeApi.setState(unloaded), "refused";
     const scope = resolveCopyScope(s);
@@ -149,7 +149,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     const result = await writeToClipboard(text, html);
     // A view rebuild keeps, moves, drops, or collapses the range; a new or cleared range from the user cancels the delete.
     const latest = storeApi.getState();
-    if (latest.editing) return "refused";
+    if (editorOpen(latest)) return "refused";
     const current = latest.selection.current;
     const rebuilt = latest.viewIndex !== s.viewIndex || latest.visibleColumns !== s.visibleColumns;
     const selectionKept = current === s.selection.current || (rebuilt && (current === null || selectionFollowedRebuild(s, latest)));

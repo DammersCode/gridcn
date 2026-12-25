@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataOp, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec, type ColumnActionRecord } from "@/registry/default/blocks/data-grid/data-grid";
+import { getCellValue, useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataOp, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec, type ColumnActionRecord, type ColumnDefOf } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, replayColumnAction, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions, type OrphanReverts } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { setCellValue, serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, replayColumnAction, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions, type OrphanReverts } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -128,15 +128,39 @@ export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source
 
 type ForceUpdate = Dispatch<SetStateAction<number>>;
 /** The column record behind each column entry (an entry has no `ops`), and the shown id of each recorded column id that a replayed insert changed. */
-type ColumnRecords<TData> = { records: WeakMap<DataChange<TData>, ColumnActionRecord>; ids: Map<string, string> };
+type ColumnRecords<TData> = {
+  records: WeakMap<DataChange<TData>, ColumnActionRecord>;
+  ids: Map<string, string>;
+  /** The definition of each inserted column by its recorded id: it reads the values that inserted rows keep under that id. */
+  definitions: Map<string, ColumnDefOf<unknown>>;
+  /** The newest column entries that a write past the last column asked for; the change that fills them joins their step. */
+  grown: DataChange<TData>[];
+  /** The step of each entry that one undo or redo runs together with its neighbors. */
+  steps: WeakMap<DataChange<TData>, object>;
+};
 type History<TData> = ReturnType<typeof createHistory<TData>>;
 type GridAnnounce = ReturnType<typeof useDataGridAnnounce>;
 type HistoryRefs<TData> = { apiRef: { current: DataGridApi<TData> | null }; announceRef: { current: GridAnnounce | null } };
 
+/** The most inserted columns whose definition is kept: the oldest one drops out first. */
+const MAX_DEFINITIONS = 1000;
+
+function noteDefinition(definitions: Map<string, ColumnDefOf<unknown>>, columnId: string, column: ColumnDefOf<unknown>): void {
+  definitions.delete(columnId);
+  definitions.set(columnId, column);
+  const oldest = definitions.keys().next().value;
+  if (definitions.size > MAX_DEFINITIONS && oldest !== undefined) definitions.delete(oldest);
+}
+
+function forgetColumns<TData>({ ids, definitions }: ColumnRecords<TData>): void {
+  ids.clear();
+  definitions.clear();
+}
+
 /** The entry stacks, cleared on a new fixed `datasetKey`, and the re-render after each mutating call. */
 function useHistoryStore<TData>({ capacity, datasetKey }: UseDataGridHistoryOptions<TData>) {
   const [history] = useState(() => createHistory<TData>({ capacity }));
-  const [columnRecords] = useState<ColumnRecords<TData>>(() => ({ records: new WeakMap(), ids: new Map() }));
+  const [columnRecords] = useState<ColumnRecords<TData>>(() => ({ records: new WeakMap(), ids: new Map(), definitions: new Map(), grown: [], steps: new WeakMap() }));
   // history's canUndo/canRedo are getters on a mutable object; this forces a re-render
   // after every mutating call so callers see them update even when nothing else re-renders
   // this hook (e.g. `clear()`, or a consumer setter that dedupes identical arrays).
@@ -154,7 +178,7 @@ function useHistoryStore<TData>({ capacity, datasetKey }: UseDataGridHistoryOpti
     if (prevDatasetKey.current === fixedKey) return;
     prevDatasetKey.current = fixedKey;
     history.clear();
-    columnRecords.ids.clear();
+    forgetColumns(columnRecords);
     forceUpdate((n) => n + 1);
   }, [fixedKey, history, columnRecords]);
   return { history, columnRecords, forceUpdate };
@@ -201,8 +225,15 @@ type HistoryCore<TData> = HistoryRefs<TData> & { history: History<TData>; column
 function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, warnNotMounted, apiRef, announceRef }: HistoryCore<TData>) {
   const warnedSparseData = useRef(false);
   const replayingColumns = useRef(false);
+  const applyRef = useRef<((direction: HistorySkip["direction"]) => void) | null>(null);
   const applyHistoryChange = useCallback(
     (direction: HistorySkip["direction"]) => {
+      // the column inserts of a write and its values are one step
+      const continueStep = (done: DataChange<TData>) => {
+        const next = history.top(direction);
+        const step = columnRecords.steps.get(done);
+        if (next && step && columnRecords.steps.get(next) === step) applyRef.current?.(direction);
+      };
       const api = apiRef.current;
       if (!api) return warnNotMounted(direction);
       const state = api.store.getState();
@@ -226,11 +257,12 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
           const priorId = priorIds.get(op);
           return priorId !== undefined && loaded(priorId) ? { ...op, rowId: priorId } : op;
         }) };
-        return rebaseOntoCurrent(withShownCells(target, columnRecords.ids), { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById });
+        return rebaseOntoCurrent(withShownCells(target, columnRecords, state.columns), { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById });
       };
       const change = direction === "undo" ? history.undo(rebase) : history.redo(rebase);
       if (!change) return;
-      const columnRecord = columnRecords.records.get(history.entryOf(change) ?? change);
+      const entry = history.entryOf(change) ?? change;
+      const columnRecord = columnRecords.records.get(entry);
       if (columnRecord) {
         replayingColumns.current = true;
         const shownIds = columnRecords.ids;
@@ -240,6 +272,7 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
           if (result === "unavailable") history.discard(change);
           else if (result === "failed") history.restore(change);
           forceUpdate((n) => n + 1);
+          if (result === "applied") continueStep(entry);
         });
         return;
       }
@@ -265,7 +298,7 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
       if (missing.length === 0) {
         api.actions.commitChange(change);
         forceUpdate((n) => n + 1);
-        return;
+        return continueStep(entry);
       }
       if (partial) history.restore(change);
       else history.discard(change);
@@ -276,6 +309,9 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
     [history, columnRecords, options, warnNotMounted, apiRef, announceRef, forceUpdate],
   );
 
+  useLayoutEffect(() => {
+    applyRef.current = applyHistoryChange;
+  }, [applyHistoryChange]);
   const undo = useCallback(() => applyHistoryChange("undo"), [applyHistoryChange]);
   const redo = useCallback(() => applyHistoryChange("redo"), [applyHistoryChange]);
   return { undo, redo };
@@ -285,7 +321,7 @@ function useHistorySteps<TData>({ history, columnRecords, forceUpdate, options, 
 function useHistoryWrites<TData>({ history, columnRecords, forceUpdate, warnNotMounted, apiRef }: HistoryCore<TData>) {
   const clear = useCallback(() => {
     history.clear();
-    columnRecords.ids.clear();
+    forgetColumns(columnRecords);
     forceUpdate((n) => n + 1);
   }, [history, columnRecords, forceUpdate]);
 
@@ -364,6 +400,11 @@ function useHistoryPlugin<TData>({ history, columnRecords, forceUpdate, options,
         }
         if (change.source === "history") return;
         if (!options.getState().recorded.has(change.source) || rolledBack.has(change)) return;
+        const grown = columnRecords.grown.splice(0);
+        if (grown.length > 0 && history.top("undo") === grown.at(-1) && fillsColumns(change, grown.map((column) => columnRecords.records.get(column)))) {
+          const step = {};
+          for (const part of [...grown, change]) columnRecords.steps.set(part, step);
+        }
         history.push(change);
         forceUpdate((n) => n + 1);
       },
@@ -371,6 +412,10 @@ function useHistoryPlugin<TData>({ history, columnRecords, forceUpdate, options,
         apiRef.current = ctx.api;
         const entry: DataChange<TData> = { ops: [], source: "app" };
         columnRecords.records.set(entry, record);
+        if (record.kind === "insert" && record.at.column) noteDefinition(columnRecords.definitions, record.columnId, record.at.column);
+        const joins = record.kind === "insert" && record.grown === true;
+        if (joins) columnRecords.grown.push(entry);
+        else columnRecords.grown.splice(0);
         history.push(entry);
         forceUpdate((n) => n + 1);
       },
@@ -476,7 +521,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         if (lastSpecKey.current === specKey) return;
         lastSpecKey.current = specKey;
         history.clear();
-        columnRecords.ids.clear();
+        forgetColumns(columnRecords);
         forceUpdate((n) => n + 1);
       }, [specKey]);
       return null;
@@ -488,6 +533,14 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   return historyResult({ plugin, undo, redo, history, refused: refusedRef.current, clear, rollback, record });
 }
 
+/** Whether `change` writes a value into one of the inserted columns. */
+function fillsColumns<TData>(change: DataChange<TData>, records: readonly (ColumnActionRecord | undefined)[]): boolean {
+  const columns = records.flatMap((record) => (record?.kind === "insert" && record.at.column ? [record.at.column] : []));
+  const ids = new Set(columns.map((column) => column.id));
+  const filled = (row: TData) => columns.some((column) => ![undefined, null, ""].some((blank) => getCellValue<unknown, typeof column>(row, column) === blank));
+  return change.ops.some((op) => (op.type === "insert" && filled(op.row)) || (op.type === "update" && op.cells?.some((cell) => ids.has(cell.columnId)) === true));
+}
+
 /** Notes that the column shown as `recordedId` now shows as `columnId`: every recorded id that pointed at it follows. */
 function setShownId(ids: Map<string, string>, recordedId: string, columnId: string): void {
   const prev = ids.get(recordedId) ?? recordedId;
@@ -497,10 +550,25 @@ function setShownId(ids: Map<string, string>, recordedId: string, columnId: stri
   ids.set(prev, columnId);
 }
 
+/** `row` with the value of each recorded column written to the column that took its place. */
+function withMovedValues<TData>(row: TData, moved: readonly { from: ColumnDefOf<unknown>; to: ColumnDefOf<unknown> }[]): TData {
+  let next = row;
+  for (const { from, to } of moved) {
+    const value = getCellValue<unknown, typeof from>(row, from);
+    if (value !== undefined) next = setCellValue<unknown, typeof to>(next, to, value) as TData; // the column definitions reach the history with their row type erased
+  }
+  return next;
+}
+
 /** `change` with the cells of its updates on the column ids shown now: an inserted column can come back under a new id. */
-function withShownCells<TData>(change: DataChange<TData>, ids: ReadonlyMap<string, string>): DataChange<TData> {
+function withShownCells<TData>(change: DataChange<TData>, { ids, definitions }: ColumnRecords<TData>, columns: readonly ColumnDefOf<unknown>[]): DataChange<TData> {
   if (ids.size === 0) return change;
-  const ops = change.ops.map((op) => (op.type === "update" && op.cells ? { ...op, cells: op.cells.map((cell) => ({ ...cell, columnId: ids.get(cell.columnId) ?? cell.columnId })) } : op));
+  const moved = Array.from(ids).flatMap(([recordedId, shownId]) => {
+    const from = definitions.get(recordedId);
+    const to = columns.find((column) => column.id === shownId);
+    return from && to && recordedId !== shownId ? [{ from, to }] : [];
+  });
+  const ops = change.ops.map((op) => (op.type === "insert" ? { ...op, row: withMovedValues(op.row, moved) } : op.type === "update" && op.cells ? { ...op, cells: op.cells.map((cell) => ({ ...cell, columnId: ids.get(cell.columnId) ?? cell.columnId })) } : op));
   return { ...change, ops };
 }
 

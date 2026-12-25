@@ -29,7 +29,8 @@ import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
-import { isSpareRow } from "../store/spare-row-view";
+import { isBlankColumn } from "../store/blank-columns";
+import { hasBlankRows, isSpareRow, layoutGeometryOf } from "../store/spare-row-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -120,8 +121,9 @@ function stepCheckedRows(d: Dispatch, targetOf: (edge: number) => number): boole
   return true;
 }
 
-/** `target` moved off an action column to the nearest selectable column, searched away from `fromCol` first; null when no column is selectable. */
+/** `target` in a blank column, or moved off an action column to the nearest selectable column, searched away from `fromCol` first; null when no column is selectable. */
 function selectableTarget(state: DataGridStoreState, target: ViewCoord, fromCol: number): ViewCoord | null {
+  if (isBlankColumn(state, target.col)) return target;
   const col = selectableColumnNear(state.visibleColumns, target.col, fromCol);
   return col === -1 ? null : col === target.col ? target : { ...target, col };
 }
@@ -268,7 +270,7 @@ const NAVIGATION_HANDLERS: { [A in GridAction]?: Handler<A> } = {
 
 function pageStep(d: Dispatch, up: boolean): void {
   d.preventDefault();
-  const visibleRows = pageRows(d.scrollRef.current, d.state.rowGeometry, d.state.activeCell?.row ?? 0, up, d.pageInset);
+  const visibleRows = pageRows(d.scrollRef.current, layoutGeometryOf(d.state), d.state.activeCell?.row ?? 0, up, d.pageInset);
   moveAndScroll(d, { dx: 0, dy: up ? -visibleRows : visibleRows });
 }
 
@@ -312,7 +314,7 @@ const EDITING_HANDLERS: { [A in GridAction]?: Handler<A> } = {
     if (state.readOnly || !state.activeCell) return;
     const spare = isSpareRow(state, state.activeCell.row);
     if (hasActivateCell(state, state.activeCell) && (!spare || mayWriteSpareCell(state, state.activeCell))) getInternalActions(d.storeApi)._activateCellAt(state.activeCell);
-    else if (spare) getInternalActions(d.storeApi)._addSpareRow();
+    else if (spare && !hasBlankRows(state) && !isBlankColumn(state, state.activeCell.col)) getInternalActions(d.storeApi)._addSpareRow();
     else d.actions.startEditingAt(state.activeCell);
   },
   typeToReplace: (d) => {
@@ -500,6 +502,13 @@ function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
 }
 
 const SPARE_ROW_SKIPS: ReadonlySet<string> = new Set(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "toggleDetail", "openLink", "openCellMenu"]);
+const SELECTED_ROW_ACTIONS: ReadonlySet<string> = new Set(["duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown"]);
+
+/** Whether `action` works on selected cells or rows, wherever the cursor is. */
+function actsOnSelection({ selection }: DataGridStoreState, action: string): boolean {
+  const selected = !selectionIsCursorOnly(selection) || selection.rows.length > 0;
+  return action === "clearContents" ? selected || selection.columns.length > 0 : selected && SELECTED_ROW_ACTIONS.has(action);
+}
 
 /**
  * Executes one already-resolved keymap action against the store — the dispatch shared by the
@@ -520,7 +529,9 @@ export function dispatchGridAction(args: GridActionDispatch): void {
   };
   if (runCommand(d) || !hasHandler(args.action)) return;
   // the spare row holds no data, so a row or range action has nothing to act on
-  if (isSpareRow(state, state.activeCell?.row ?? 0) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
+  const inBlankColumn = isBlankColumn(state, state.activeCell?.col ?? 0);
+  if (inBlankColumn && args.action === "selectColumn") return;
+  if ((inBlankColumn || isSpareRow(state, state.activeCell?.row ?? 0)) && (args.action.startsWith("extend") || (SPARE_ROW_SKIPS.has(args.action) && !actsOnSelection(state, args.action)))) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
   if (d.rowCount === 0 && !isSpareRow(state, 0) && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);
@@ -557,6 +568,17 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   const colCount = state.visibleColumns.length;
   const dx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
   const dy = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+  if (isBlankColumn(state, active.col)) {
+    if (dy !== 0) return { row: dy < 0 ? 0 : Math.max(active.row, rowCount - 1), col: active.col };
+    if (dx > 0) return active;
+    // the blank columns between the cursor and the last column hold nothing to stop at
+    active = { row: active.row, col: colCount };
+  }
+  if (hasBlankRows(state) && isSpareRow(state, active.row)) {
+    if (dx !== 0) return { row: active.row, col: dx < 0 ? 0 : Math.max(0, colCount - 1) };
+    // the blank rows between the cursor and the last row hold nothing to stop at
+    if (dy < 0) active = { row: rowCount, col: active.col };
+  }
 
   const isEmptyAt = (coord: ViewCoord): boolean => {
     const column = state.visibleColumns[coord.col];

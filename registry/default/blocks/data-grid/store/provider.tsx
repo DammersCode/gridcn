@@ -155,6 +155,8 @@ const CONFIG_KEYS = [
   "labels",
   "createRow",
   "spareRow",
+  "spareColumn",
+  "enablePasteNewColumns",
   "columnActions",
   "onBeforeDeleteColumns",
   "duplicateRow",
@@ -180,7 +182,7 @@ const CONFIG_KEYS = [
   "onCellContextMenu",
   "onCellClick",
   "onCellKeyDown",
-  "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "atResultEnd", "treeToggleColumn", "onDetailExpandedChange", "detailToggleColumn", "keepDetailsMounted", "renderDetail",
+  "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "atResultEnd", "serverPageSize", "treeToggleColumn", "onDetailExpandedChange", "detailToggleColumn", "keepDetailsMounted", "renderDetail",
 ] as const satisfies readonly (keyof InternalSyncProps)[];
 
 /** Fails the compile when a new sync prop lands in no slice list (a silently-unsynced prop). */

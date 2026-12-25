@@ -347,3 +347,21 @@ describe("the spare row placeholder", () => {
     for (const el of scrollers) expect(el.scrollWidth).toBeLessThanOrEqual(Math.max(el.clientWidth, grid + 1));
   });
 });
+
+it("Tab after typing into the spare row leaves the grid", async () => {
+  const changes: DataChange<Row>[] = [];
+  await render(
+    <>
+      <Host start={makeRows(1)} changes={changes} />
+      <button type="button" data-after-grid="">
+        After
+      </button>
+    </>,
+  );
+  await vi.waitFor(() => expect(cellOf(0, 0)).toBeTruthy());
+  await userEvent.click(cellOf(0, 0)!);
+  await userEvent.keyboard("{ArrowDown}x{Tab}");
+  await vi.waitFor(() => expect(changes).toHaveLength(1));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(document.activeElement).toBe(document.querySelector("[data-after-grid]"));
+});

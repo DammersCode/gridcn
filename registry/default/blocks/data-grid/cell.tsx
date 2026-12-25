@@ -143,7 +143,8 @@ export function keepsFocusOutsideGrid(cell: Element): boolean {
   const holder = cell.ownerDocument.activeElement;
   if (!(holder instanceof HTMLElement)) return false;
   const root = closestGridRoot(cell);
-  if (root?.contains(holder)) return !isOwnEvent({ target: holder }, root);
+  // the editor of a blank column goes on while its column arrives under it as a real cell
+  if (root?.contains(holder)) return !isOwnEvent({ target: holder }, root) || holder.closest("[data-grid-blank-editor]") !== null;
   if (holder.closest(GRID_ROLE_SELECTOR) !== null) return false;
   return holder.matches(TEXT_FIELD) || holder.isContentEditable || holder.closest(gridAttrSelector("keepFocus")) !== null;
 }
@@ -188,6 +189,31 @@ function cellStyleOf(cell: { pinned: CellColumn["pin"]; viewColumnIndex: number;
   return style;
 }
 
+// Grids whose editor loses the focus to an element outside: a commit from that blur can mount another active cell, which must not take the focus back.
+const leftGrids = new WeakSet<Element>();
+
+function noteFocusLeft(cell: Element | null, left: boolean): void {
+  const root = closestGridRoot(cell);
+  if (!root) return;
+  leftGrids.delete(root);
+  if (!left) return;
+  leftGrids.add(root);
+  setTimeout(() => leftGrids.delete(root), 0);
+}
+
+/** The error of an open editor, visible without a hover: below the cell, so it never covers the input. */
+export function InlineCellError({ message }: { message: string }): ReactNode {
+  return (
+    <span
+      ref={placeInlineAlert}
+      role="alert"
+      className="absolute start-0 top-full z-10 mt-0.5 w-max min-w-full max-w-64 rounded-sm border border-destructive/30 bg-background px-1.5 py-0.5 text-xs text-destructive data-[above]:top-auto data-[above]:bottom-full data-[above]:mt-0 data-[above]:mb-0.5 data-[end]:start-auto data-[end]:end-0"
+    >
+      {message}
+    </span>
+  );
+}
+
 /**
  * Focuses the active cell imperatively (never scrollIntoView — cells live in the transformed canvas layer) once it becomes active,
  * unless the editor owns focus. errorMessage re-triggers because the tooltip mount remounts the cell div, dropping DOM focus.
@@ -204,6 +230,7 @@ export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { 
     const outsideGrid = (target: EventTarget | null) => target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
     const onFocusOut = (event: FocusEvent) => {
       focusLeftGridRef.current = outsideGrid(event.relatedTarget ?? pressed.current);
+      noteFocusLeft(cellRef.current, focusLeftGridRef.current);
     };
     document.addEventListener("focusout", onFocusOut, true);
     return () => {
@@ -212,15 +239,18 @@ export function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { 
   }, [isEditing, cellRef, pressed]);
   // React delivers a guard's focus late; a stale event must not undo a Tab out
   const onEditorFocus = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
-    if (isPortaledEvent(event) && event.target === event.target.ownerDocument.activeElement) focusLeftGridRef.current = false;
-  }, []);
+    if (!isPortaledEvent(event) || event.target !== event.target.ownerDocument.activeElement) return;
+    focusLeftGridRef.current = false;
+    noteFocusLeft(cellRef.current, false);
+  }, [cellRef]);
   // A commit caused by focus moving to a control outside the grid (Tab) must not pull focus back.
   useLayoutEffect(() => {
     const focusLeftGrid = focusLeftGridRef.current;
     focusLeftGridRef.current = false;
     if (!isActive || isEditing || focusLeftGrid || !cellRef.current) return;
     // a seeded active cell must not steal focus on page load, so Tab starts at the page start
-    if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
+    const root = cellRef.current.closest(GRID_ROLE_SELECTOR);
+    if (root?.hasAttribute(GRID_ATTR.settled) === false || (root && leftGrids.has(root))) return;
     if (!cellRef.current.contains(cellRef.current.ownerDocument.activeElement) && !keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
   }, [isActive, isEditing, errorMessage, cellRef]);
   return onEditorFocus;
@@ -523,17 +553,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
           {shown}
         </span>
       )}
-      {errorMessage && isEditing && (
-        // Visible without a hover (editing needs the message evident immediately, not just on hover) — positioned below the cell so it never clips the editor input.
-        <span
-          key={errorMessage}
-          ref={placeInlineAlert}
-          role="alert"
-          className="absolute start-0 top-full z-10 mt-0.5 w-max min-w-full max-w-64 rounded-sm border border-destructive/30 bg-background px-1.5 py-0.5 text-xs text-destructive data-[above]:top-auto data-[above]:bottom-full data-[above]:mt-0 data-[above]:mb-0.5 data-[end]:start-auto data-[end]:end-0"
-        >
-          {errorMessage}
-        </span>
-      )}
+      {errorMessage && isEditing && <InlineCellError key={errorMessage} message={errorMessage} />}
     </div>
   );
 

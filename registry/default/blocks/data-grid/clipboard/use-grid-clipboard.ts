@@ -16,11 +16,11 @@ import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce, warnDevOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
-import { allSync } from "../lib/typed";
+import { allSync, findLastIndex } from "../lib/typed";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
 import { GateRun, withPayloadSignal } from "../store/gate-signal";
-import { gateTrackerOf } from "../store/internal-actions";
+import { applyUpdatesInPlace, gateTrackerOf, growColumnsOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
 import { sourceRefusal } from "../store/write-refusal";
 import { toSafeText } from "../cell-types/safe-text";
@@ -38,7 +38,10 @@ import { viewReordersRows } from "../store/follow-active-row";
 import { startCreatedRows, withAppendedRows } from "../store/commit";
 import { announceClipboardTruncated, cellCap, copyRowCap } from "../store/write-cap";
 import type { StoreApi } from "zustand";
-import { isSpareRow, spareRowShown } from "../store/spare-row-view";
+import { hasBlankRows, isSpareRow, spareRowShown } from "../store/spare-row-view";
+import { blankColumnCount, followBlankCell } from "../store/blank-columns";
+import { pasteColumns } from "./paste-target-ids";
+import { rowIdAtViewRow } from "../store/compute";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -56,7 +59,7 @@ function writeClipboardEvent(event: ClipboardEvent, cells: string[][], sanitizeF
   event.clipboardData?.setData("text/html", html);
 }
 
-type PasteStore = { getState: () => DataGridStoreState; setState?: StoreApi<DataGridStoreState>["setState"] | undefined };
+type PasteStore = { getState: () => DataGridStoreState; setState?: StoreApi<DataGridStoreState>["setState"] | undefined; subscribe?: StoreApi<DataGridStoreState>["subscribe"] | undefined };
 
 /** A plain-text paste over its character ceiling writes nothing; the live region reads `labels.grid.tooManyCells`. */
 function refuseOversizedText(storeApi: PasteStore | undefined, text: string | undefined, cap: number): boolean {
@@ -158,10 +161,22 @@ function applyParsedPaste(
   return true;
 }
 
-/** Whether a paste can no longer land: the core refuses its `"paste"` write, or a cell editor opened. */
-export const pasteRefused = (s: Pick<DataGridStoreState, "readOnly" | "serverHeld" | "editing">): boolean => sourceRefusal(s, "paste") !== null || Boolean(s.editing);
+/** Whether a cell editor owns the clipboard keys. */
+export const editorOpen = (s: Pick<DataGridStoreState, "editing" | "blankEdit">): boolean => Boolean(s.editing) || Boolean(s.blankEdit);
 
-type PasteLatch = { tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | "createRow" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
+/** Whether a paste can no longer land: the core refuses its `"paste"` write, or a cell editor opened. */
+export const pasteRefused = (s: Pick<DataGridStoreState, "readOnly" | "serverHeld" | "editing" | "blankEdit">): boolean => sourceRefusal(s, "paste") !== null || editorOpen(s);
+
+/** Whether a paste that waits for new rows or columns can no longer land: the user can type on meanwhile, but an open draft row holds the place of a new row. */
+const growthRefused = (s: DataGridStoreState): boolean => sourceRefusal(s, "paste") !== null || s.spareDraft !== null;
+
+// The pasted blocks that got their columns: an app can add columns that take no paste, and those must not be asked for again.
+const grownFor = new WeakSet<string[][]>();
+
+const refusalFor = (s: DataGridStoreState, cells: string[][]) => (grownFor.has(cells) || hasBlankRows(s) ? growthRefused : pasteRefused);
+
+/** `from` is the cursor at the start of a wait for new rows or columns: a user who left it keeps the cursor. */
+type PasteLatch = { from?: ViewCoord | null | undefined; tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | "createRow" | "columnAction" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
 const pasteLatches = new WeakMap<object, PasteLatch>();
 
 function holdPasteGate(latch: PasteLatch, gate: NonNullable<PasteLatch["gate"]>, run: GateRun, gates: ReturnType<typeof gateTrackerOf>): () => boolean {
@@ -189,14 +204,14 @@ function pasteLatchOf(actions: DataGridActions): PasteLatch {
 }
 
 /** `rowId` is `null` on the spare row, which has no record yet. */
-type PasteAnchor = { rowId: string | null; columnId: string };
+type PasteAnchor = { rowId: string; columnId: string } | { rowId: null; columnId: string; offset: number };
 
 const anchorRowIds = (anchor: PasteAnchor | null): string[] => (anchor === null || anchor.rowId === null ? [] : [anchor.rowId]);
 
 function pasteAnchor(s: DataGridStoreState, target: ViewCoord): PasteAnchor | null {
   const dataRowIndex = dataIndexAt(s, target.row);
   const column = s.visibleColumns[target.col];
-  if (column && isSpareRow(s, target.row)) return { rowId: null, columnId: column.id };
+  if (column && isSpareRow(s, target.row)) return { rowId: null, columnId: column.id, offset: target.row - s.viewIndex.length };
   const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
   if (dataRowIndex === undefined || row === undefined || !column) return null;
   return { rowId: s.getRowId(row, dataRowIndex), columnId: column.id };
@@ -210,13 +225,14 @@ function stillPastable(
   guard: BulkGeneration | undefined,
   token: number | undefined,
   snapshot: ReturnType<typeof snapshotBulkBatch>,
+  refused: (now: DataGridStoreState) => boolean = pasteRefused,
 ): ViewCoord | null {
-  if (pasteRefused(current)) return null;
+  if (refused(current)) return null;
   if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return null;
   if (!anchor) return target;
   const col = current.visibleColumns.findIndex((column) => column.id === anchor.columnId);
   if (col < 0) return null;
-  if (anchor.rowId === null) return spareRowShown(current) ? { row: current.viewIndex.length, col } : null;
+  if (anchor.rowId === null) return isSpareRow(current, current.viewIndex.length + anchor.offset) ? { row: current.viewIndex.length + anchor.offset, col } : null;
   for (let viewRow = 0; viewRow < current.viewIndex.length; viewRow++) {
     const dataRowIndex = dataIndexAt(current, viewRow);
     const row = dataRowIndex === undefined ? undefined : current.data[dataRowIndex];
@@ -253,6 +269,7 @@ function runPaste(
   if (gridCut) warnPasteTruncated(cappedCells.length, finalCells.length, cellCap(s));
   if (!warmed && (gridCut || latch.tileCutCells !== null)) announceClipboardTruncated(storeApi, latch.tileCutCells ?? finalCells.length * (finalCells[0]?.length ?? 1));
   if (!warmed) latch.tileCutCells = null;
+  if (!warmed) latch.from = undefined;
 
   if (!warmed) {
     const textsRun = new GateRun("resolveTexts", pasteRefused);
@@ -260,10 +277,14 @@ function runPaste(
     if (resolving) return holdForTexts(s, actions, cappedCells, target, latch, textsRun, resolving, guard, storeApi, gateToken);
   }
 
+  const missingColumns = appended === undefined && storeApi && !grownFor.has(cappedCells) ? columnsMissingForPaste(s, cappedCells, target) : 0;
+  if (missingColumns > 0 && storeApi?.subscribe) return growColumnsForPaste(s, actions, cappedCells, { target, latch, guard, storeApi, subscribe: storeApi.subscribe, gateToken });
+
   const missing = appended === undefined ? rowsMissingForPaste(s, cappedCells, target) : 0;
   if (missing > 0) return growForPaste(s, actions, cappedCells, target, missing, latch, guard, storeApi, gateToken);
 
-  const run = new GateRun("processCellFromClipboard", pasteRefused);
+  const refused = refusalFor(s, cappedCells);
+  const run = new GateRun("processCellFromClipboard", refused);
   const grow = appended?.length ? { rows: appended, refit: (now: DataGridStoreState) => (rowsMissingForPaste(now, cappedCells, target, false) === appended.length ? withAppendedRows(now, appended) : null) } : undefined;
   const grown = grow ? withAppendedRows(s, grow.rows) : s;
   const { candidates, pending } = collectPasteCandidates(grown, cappedCells, target, latch.warnOnce, run);
@@ -276,7 +297,7 @@ function runPaste(
       (settled) => {
         if (!finish()) return;
         const current = storeApi?.getState() ?? s;
-        if (pasteRefused(current)) return;
+        if (refused(current)) return;
         if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
         const base = grow ? grow.refit(current) : current;
         if (base) applyResolution(base, actions, settled, guard, storeApi, token, true, grow);
@@ -293,11 +314,58 @@ function runPaste(
 
 /** The rows a paste needs past the last row: only when `createRow` can add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, because the user can move it during the wait. */
 function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
-  // the spare row grows the rows whatever enablePasteNewRows, sort, or filter say
-  const intoSpareRow = isSpareRow(s, target.row);
+  // a spare row grows the rows whatever enablePasteNewRows, sort, or filter say; blank rows do it also under a sort for a paste that starts above them
+  const intoSpareRow = isSpareRow(s, target.row) || (s.enablePasteNewRows && hasBlankRows(s) && spareRowShown(s));
   const growable = intoSpareRow || (s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length);
   const addable = s.createRow && growable && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
+}
+
+/** The columns a paste needs past the last one while blank columns show; columns that are empty in every pasted row ask for none. */
+function columnsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord): number {
+  if (s.enablePasteNewColumns === false || blankColumnCount(s) === 0) return 0;
+  // no row to follow while the app adds the columns
+  if (target.row < s.viewIndex.length && rowIdAtViewRow(s, target.row) === undefined) return 0;
+  const width = cells.reduce((widest, row) => Math.max(widest, findLastIndex(row, (text) => text !== "") + 1), 0);
+  const places = target.col < s.visibleColumns.length ? pasteColumns(s, target.col).length : s.visibleColumns.length - target.col;
+  return Math.max(0, width - places);
+}
+
+type ColumnGrowth = { target: ViewCoord; latch: PasteLatch; guard: BulkGeneration | undefined; storeApi: PasteStore; subscribe: NonNullable<PasteStore["subscribe"]>; gateToken: number | undefined };
+
+/** Asks the app for the missing columns with one `insert`, then runs the paste on the same row and column; a refused insert changes nothing. */
+function growColumnsForPaste(s: DataGridStoreState, actions: DataGridActions, cells: string[][], { target, latch, guard, storeApi, subscribe, gateToken }: ColumnGrowth): boolean {
+  const finish = holdPasteGate(latch, "columnAction", new GateRun("columnAction", growthRefused), gateTrackerOf(storeApi));
+  const token = gateToken ?? guard?.begin();
+  latch.from = s.activeCell;
+  const startId = s.visibleColumns[target.col]?.id;
+  const rowId = rowIdAtViewRow(s, target.row);
+  const snapshot = snapshotBulkBatch(s, rowId === undefined ? [] : [rowId]);
+  // other writes make blank rows and columns real meanwhile
+  const start = followBlankCell({ subscribe }, { coord: target, rowId: rowId ?? null, columnId: startId ?? null });
+  let asked = 0;
+  let reached: string | undefined;
+  let first = 0;
+  const countOf = (): number => {
+    const now = storeApi.getState();
+    const { coord } = start.now();
+    first = coord.col - now.visibleColumns.length;
+    reached = now.visibleColumns[coord.col]?.id;
+    asked = coord.col < 0 ? 0 : columnsMissingForPaste(now, cells, coord);
+    return asked;
+  };
+  void growColumnsOf(storeApi, countOf).finally(start.stop).then((ids) => {
+    const now = storeApi.getState();
+    const columnId = startId ?? reached ?? ids[first];
+    if (!finish() || ids.length < asked || columnId === undefined) return;
+    const { rowId: rowNow, coord } = start.now();
+    const anchor = rowNow === null ? { rowId: null, columnId, offset: coord.row - now.viewIndex.length } : { rowId: rowNow, columnId };
+    const at = stillPastable(now, anchor, target, guard, token, snapshot, growthRefused);
+    if (!at) return;
+    grownFor.add(cells);
+    runPaste(now, actions, cells, at, latch, guard, storeApi, token, true);
+  }).catch(pasteThrew);
+  return true;
 }
 
 /** Builds the missing rows with `createRow`, waiting for a promise, then runs the paste so the rows and the pasted values land as one change. */
@@ -313,7 +381,8 @@ function growForPaste(
   gateToken: number | undefined,
 ): boolean {
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
-  const run = new GateRun("createRow", pasteRefused);
+  const refused = refusalFor(s, cells);
+  const run = new GateRun("createRow", refused);
   const createRow = s.createRow;
   if (!createRow) return false;
   const lastIndex = s.data.length - 1;
@@ -321,6 +390,7 @@ function growForPaste(
   if (!rows) return false;
   if (allSync(rows)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
   const finish = holdPasteGate(latch, "createRow", run, gates);
+  if (hasBlankRows(s)) latch.from ??= s.activeCell;
   const token = gateToken ?? guard?.begin();
   const anchor = pasteAnchor(s, target);
   const snapshot = snapshotBulkBatch(s, anchorRowIds(anchor));
@@ -328,7 +398,7 @@ function growForPaste(
     (resolved) => {
       if (!finish()) return;
       const current = storeApi?.getState() ?? s;
-      const now = current.data.length === s.data.length ? stillPastable(current, anchor, target, guard, token, snapshot) : null;
+      const now = current.data.length === s.data.length ? stillPastable(current, anchor, target, guard, token, snapshot, refused) : null;
       if (now && rowsMissingForPaste(current, cells, now, false) === resolved.length) runPaste(current, actions, cells, now, latch, guard, storeApi, token, true, resolved);
     },
     (error: unknown) => {
@@ -391,7 +461,12 @@ function applyResolution(
 ): boolean {
   const resolution = resolveBulkWrites(afterAwait ? reresolveBulkWrites(s, candidates) : candidates, s);
   const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: ApplyCellUpdatesOptions["rejected"], warnings: ApplyCellUpdatesOptions["warnings"]) => {
-    actions.applyCellUpdates(updates, { source: "paste", rejected, warnings, appended: grow && updates.length > 0 ? grow.rows : undefined });
+    const options = { source: "paste" as const, rejected, warnings, appended: grow && updates.length > 0 ? grow.rows : undefined };
+    const { from } = pasteLatchOf(actions);
+    const now = storeApi?.getState();
+    const left = from !== undefined && now !== undefined && (editorOpen(now) || now.activeCell?.row !== from?.row || now.activeCell?.col !== from?.col);
+    if (left && storeApi) applyUpdatesInPlace(storeApi, updates, options);
+    else actions.applyCellUpdates(updates, options);
   };
   if (!(resolution instanceof Promise)) {
     // rejected cells are reported by the write itself (same source, after the write's emit)
@@ -502,7 +577,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const onCopy = useCallback(
     (event: ClipboardEvent, root: Element) => {
       const s = checkedRowsView(storeApi.getState());
-      if (s.editing || !ownsClipboardEvent(event, root)) return;
+      if (editorOpen(s) || !ownsClipboardEvent(event, root)) return;
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();
@@ -514,7 +589,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const onCut = useCallback(
     (event: ClipboardEvent, root: Element) => {
       const s = checkedRowsView(storeApi.getState());
-      if (s.editing || !ownsClipboardEvent(event, root)) return;
+      if (editorOpen(s) || !ownsClipboardEvent(event, root)) return;
       const unloaded = checkedRowsUnloaded(s, true);
       if (unloaded) return void storeApi.setState(unloaded);
       const scope = resolveCopyScope(s);

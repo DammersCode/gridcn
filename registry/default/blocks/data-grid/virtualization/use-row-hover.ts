@@ -5,6 +5,7 @@ import type { RowGeometry } from "./row-geometry";
 import { getElementStore } from "./use-scroll-snapshot";
 
 const ROW_SELECTOR = `[role="row"]:is(${gridAttrSelector("rowIndex")}, ${gridAttrSelector("pinnedRowIndex")})`;
+const LINE_SELECTOR = "[data-grid-blank-line]";
 
 /**
  * Marks the body row under the pointer with `data-hovered`. A CSS `:hover` rule on rows makes Chrome
@@ -48,12 +49,26 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometr
     let pointer: { x: number; y: number } | null = null;
     let wasScrolling = false;
 
+    const inGrid = (row: HTMLElement | null | undefined) => (row?.closest(GRID_ROLE_SELECTOR) === scrollElement ? row : null);
     const rowOf = (target: Element | null) => {
-      const row = target?.closest<HTMLElement>(ROW_SELECTOR) ?? null;
-      return row !== null && row.closest(GRID_ROLE_SELECTOR) === scrollElement ? row : null;
+      const line = inGrid(target?.closest<HTMLElement>(LINE_SELECTOR));
+      const dataRow = line && [...scrollElement.querySelectorAll<HTMLElement>(`[role="row"][${GRID_ATTR.rowIndex}="${line.dataset["gridBlankLine"]}"]`)].find(inGrid);
+      return dataRow ?? line ?? inGrid(target?.closest<HTMLElement>(ROW_SELECTOR));
     };
 
-    const setHovered = (row: HTMLElement | null) => {
+    // the blank cells of a row are lines of their own, beside the row or its number
+    let hoveredLine: string | null | undefined = null;
+    const markLines = (line: string | null) => {
+      for (const old of scrollElement.querySelectorAll(`${LINE_SELECTOR}[${GRID_ATTR.hovered}]`)) old.removeAttribute(GRID_ATTR.hovered);
+      if (line !== null) for (const part of scrollElement.querySelectorAll<HTMLElement>(`[data-grid-blank-line="${line}"]`)) if (inGrid(part) !== null) part.setAttribute(GRID_ATTR.hovered, "");
+      hoveredLine = line;
+    };
+
+    const setHovered = (found: HTMLElement | null) => {
+      const blank = found?.getAttribute("data-grid-blank-line") ?? null;
+      const line = blank ?? found?.getAttribute(GRID_ATTR.rowIndex) ?? null;
+      if (line !== hoveredLine) markLines(line);
+      const row = blank === null ? found : null;
       if (row === hoveredRef.current) return;
       hoveredRef.current?.removeAttribute(GRID_ATTR.hovered);
       row?.setAttribute(GRID_ATTR.hovered, "");
@@ -73,6 +88,8 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometr
 
     const reevaluate = () => {
       if (hoveredRef.current && !hoveredRef.current.isConnected) hoveredRef.current = null;
+      // a scroll or a new row count mounts other lines
+      hoveredLine = undefined;
       if (pointer && !store.getSnapshot().isScrolling) setHovered(rowOf(document.elementFromPoint(pointer.x, pointer.y)));
     };
     reevaluateRef.current = reevaluate;

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { useDataGridEditing, useDataGridReadOnly, useDataGridSelection, type DataGridPlugin, type GridCommandCtx, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridRootContext, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createFillStore, useFillOnPointerDown, useFillPreview, type FillStoreApi, type FillStoreOptions } from "./fill-store";
 import { renderFillOverlay } from "./fill-overlay";
 import { FillMount } from "./fill-mount";
@@ -83,7 +84,11 @@ function createFillOverlay(fillStore: FillStoreApi): ComponentType<OverlayPlugin
     const optionsDisabled = useStore(fillStore, (s) => s.options.enableFill === false);
     // either disable source vetoes the fill, so the handle must vanish with it
     const disabled = useDataGridReadOnly() || optionsDisabled;
-    const state = { fillPreview, onPointerDown, primaryRange: selection.current?.range ?? null, editing: editing !== null, disabled };
+    const rowCount = useDataGridSelector((s) => s.viewIndex.length);
+    const range = selection.current?.range;
+    const { layout } = useDataGridRootContext();
+    // a blank cell has no value to fill from
+    const state = { columnsEnd: layout.totalWidth, fillPreview, onPointerDown, primaryRange: range && range.y < rowCount ? range : null, editing: editing !== null, disabled };
     return renderFillOverlay(state, ctx);
   }
   return FillOverlay;

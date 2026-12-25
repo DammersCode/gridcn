@@ -7,7 +7,8 @@ import { followRange } from "./follow-range";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
-import { followSpareRow } from "./spare-row-view";
+import { isBlankColumn } from "./blank-columns";
+import { editsSpareDraft, followSpareRow } from "./spare-row-view";
 import { isDataRowSelectable } from "./selectable-rows";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { treeChecksOf } from "./checked-rows";
@@ -44,8 +45,10 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
   ): Partial<DataGridStoreState> => {
     const editing = s.editing;
     if (!editing) return {};
-    const dataRowIndex = rowIndexCache.resolveOne(data, getRowId, editing.rowId);
-    const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(viewIndex, dataRowIndex);
+    const onDraft = editsSpareDraft(s, editing);
+    const dataRowIndex = onDraft ? undefined : rowIndexCache.resolveOne(data, getRowId, editing.rowId);
+    // a draft is no data row yet: it keeps its distance to the last row
+    const viewRow = onDraft ? editing.coord.row + viewIndex.length - s.viewIndex.length : dataRowIndex === undefined ? -1 : viewRowOfDataIndex(viewIndex, dataRowIndex);
     const viewCol = visibleColumns.findIndex((column) => column.id === editing.columnId);
     const onEditCell =
       s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
@@ -55,6 +58,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       return {
         editing: null,
         editingError: null,
+        ...(onDraft ? { spareDraft: null } : {}),
         ...(onEditCell ? { activeCell: null } : {}),
         ...(anchoredOnEditCell ? { selection: { ...s.selection, current: null } } : {}),
       };
@@ -80,7 +84,8 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
     if (active === null) return null;
     const prevRecord = recordKeyAt(s.viewIndex, active.row);
     const columnId = s.visibleColumns[active.col]?.id;
-    if (prevRecord === undefined || columnId === undefined) return undefined;
+    const inBlankColumn = isBlankColumn(s, active.col);
+    if (prevRecord === undefined || (columnId === undefined && !inBlankColumn)) return undefined;
     let row = active.row;
     if (typeof prevRecord === "string") {
       row = viewRowOfGroupId(viewIndex, prevRecord);
@@ -92,7 +97,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       row = nextDataRow === undefined ? -1 : viewRowOfDataIndex(viewIndex, nextDataRow);
     }
     if (row === -1) row = viewRowOfSurvivingParent(s.viewIndex, active.row, viewIndex);
-    const col = visibleColumns[active.col]?.id === columnId ? active.col : visibleColumns.findIndex((column) => column.id === columnId);
+    const col = inBlankColumn || visibleColumns[active.col]?.id === columnId ? active.col : visibleColumns.findIndex((column) => column.id === columnId);
     if (row === -1 || col === -1) return undefined;
     return row === active.row && col === active.col ? active : { row, col };
   };

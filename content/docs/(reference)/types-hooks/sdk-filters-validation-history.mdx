@@ -89,7 +89,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | --- | --- |
 | `createHistory` | Creates an undo and redo stack. |
 | `HistoryOptions` | The options of `createHistory`. |
-| `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. `entryOf` returns the pushed entry behind a change that `undo` or `redo` returned. |
+| `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks, and `top` returns the newest change of one. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. `entryOf` returns the pushed entry behind a change that `undo` or `redo` returned. |
 | `applyChangeWith` | Applies a change to the rows with options. The consumer barrel does not export it. |
 | `ApplyChangeOptions` | The options of `applyChangeWith`. |
 | `buildRollback` | `(change, source, orphans?)` builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
@@ -99,6 +99,12 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `takenRowIdsOf` | Takes `api.store` and a change, and returns the ids that its updates give rows while other rows hold them. `commitChange` skips those updates. |
 | `replayColumnAction` | Takes `api.store`, a `ColumnActionRecord`, and `"undo"` or `"redo"`, and calls the `columnActions` callbacks that undo or redo it. It skips `onBeforeDeleteColumns`. An optional `onInserted(recordedId, columnId)` gets the recorded id and the shown id of each column that an insert adds. The promise gives a `ColumnReplayResult`: `"applied"`, `"failed"`, or `"unavailable"` when the grid has no callback for it. |
 | `spareRowOf` | Takes `api.store` and gives the view row of the spare row while it shows, else `null`. A fill or paste add-on reads it to reach the spare row. |
+| `blankRowsOf` | Takes `api.store` and gives the number of blank rows after the last row, or 0 with `spareRow` set to `true` or `"inline"`. |
+| `blankColumnsOf` | Takes `api.store` and gives the number of blank columns after the last column. |
+| `addBlankColumnsOf` | Takes `api.store` and a column index. Asks the app for the blank columns before that index, and resolves to `true` when they follow the old columns. |
+| `applyCellUpdatesInPlace` | Takes `api.store`, updates, and options, and writes like `applyCellUpdates`. The cursor and the selection stay where they are. Use it for a write that lands after the user moved on. |
+| `BLANK_COLUMN_WIDTH` | The width of a blank column in pixels. |
+| `useDataGridLayoutGeometry` | Gives the row geometry with the blank rows, for an add-on that maps a pointer to a row. |
 | `createSpareRowsOf` | Takes `api.store`, a count, the source `"fill"` or `"paste"`, and a `GateRun`, and calls `createRow` once for each row. It gives the rows or promises of them, or `null` when `createRow` threw. Write them with the `appended` option of `applyCellUpdates`, so the rows and their values are one change. |
 | `dataIndexesOf` | Takes `api.store` and row ids, and returns a map from each id to its data index. A duplicate id maps to its first row. An id with no row is not in the map, and the map can hold more ids than you asked for. It uses the row id map of the grid while the map is current. Otherwise it scans the loaded rows, for example after an insert, a delete, a move, or new `data`. |
 

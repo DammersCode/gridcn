@@ -23,6 +23,8 @@ import { cellErrorKey, completeColumnOrder, flashKeyColumnId, flashKeyRowId, get
 import { apiHandleOf } from "./api";
 import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "./internal-actions";
+import { layoutGeometryOf } from "./spare-row-view";
+import type { RowGeometry } from "../virtualization/row-geometry";
 import { withoutDeadBindings } from "../keyboard/key-syntax";
 import { useDataGridStore, useDataGridRawStore, useOptionalDataGridStore } from "./provider";
 import { savedColumnWidth } from "../columns/resolve-column-width";
@@ -788,4 +790,9 @@ export function allRowsSelectedState(s: DataGridStoreState): "checked" | "indete
 /** Reactive {@link allRowsSelectedState}. */
 export function useDataGridAllRowsSelected(): "checked" | "indeterminate" | "unchecked" {
   return useDataGridStore(allRowsSelectedState);
+}
+
+/** The row geometry with the blank rows after the last row, as the scroll range and the pointer see it. */
+export function useDataGridLayoutGeometry(): RowGeometry {
+  return useDataGridStore(layoutGeometryOf);
 }

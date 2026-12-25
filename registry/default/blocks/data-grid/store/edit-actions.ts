@@ -7,6 +7,8 @@ import type { RowIndexCache } from "./row-index";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
 import { startSpareEdit } from "./spare-row";
+import { isBlankColumn } from "./blank-columns";
+import { startBlankEdit } from "./blank-writes";
 import { isSpareRow } from "./spare-row-view";
 
 type EditActions = Pick<DataGridActions, "startEditing" | "startEditingAt" | "cancelEditing">;
@@ -43,6 +45,7 @@ export function createEditActions(kit: StoreKit): EditActions {
     },
     startEditingAt(coord, initialText) {
       const s = get();
+      if (isBlankColumn(s, coord.col)) return startBlankEdit(kit, coord, initialText);
       if (isSpareRow(s, coord.row)) return startSpareEdit(kit, coord, initialText);
       const target = writableEditTarget(s, coord);
       if (!target || target.cellType.activate) return;

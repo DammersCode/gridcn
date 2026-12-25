@@ -1805,6 +1805,8 @@
       "feature": "Spreadsheet editing",
       "options": [
         "spareRow",
+        "spareColumn",
+        "enablePasteNewColumns",
         "columnActions",
         "onBeforeDeleteColumns"
       ],

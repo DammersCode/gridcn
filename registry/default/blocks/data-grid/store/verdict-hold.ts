@@ -14,11 +14,12 @@ export function createVerdictHold(gates: GateTracker, get: () => DataGridStoreSt
   const hold = <T>(pending: Promise<ValidateResult>, stale: (now: DataGridStoreState) => boolean, apply: (verdict: ValidateResult) => T | PromiseLike<T>): Promise<T | null> => {
     const run = gates.begin("validate", (now) => now.readOnly);
     gates.hold(run);
-    return pending
+    const aborted = new Promise<null>((resolve) => run.signal.addEventListener("abort", () => resolve(null), { once: true }));
+    return Promise.race([pending, aborted])
       .then((verdict) => {
         gates.settle(run);
         const now = get();
-        return run.aborted || now.readOnly || stale(now) ? null : apply(verdict);
+        return verdict === null || run.aborted || now.readOnly || stale(now) ? null : apply(verdict);
       })
       .catch((error: unknown) => {
         reportCallbackError("a callback threw during the write, so the write is cancelled:", error);

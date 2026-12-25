@@ -5,6 +5,7 @@ import { releaseDictionaries } from "./search-columns";
 import { releaseSortKeys } from "./sort-key-cache";
 import { releaseSearchViews } from "./search-view-cache";
 import { withoutMissingFeatures } from "./feature-slots";
+import { getInternalActions } from "./internal-actions";
 import { pruneFlashingCells, type createFlashCells } from "./flash-cells";
 import type { StoreKit } from "./store-kit";
 import type { createSyncPhase } from "./sync-props";
@@ -44,6 +45,8 @@ export function createLifecycleInternals(kit: StoreKit, syncPhase: ReturnType<ty
     },
     _armWrites() {
       dataWrite.disposed = false;
+      // the texts that a hidden grid kept
+      if (kit.get().blankWrites.length > 0) getInternalActions(kit.api)._landBlankWrites();
     },
     _disposeWrites() {
       dataWrite.disposed = true;

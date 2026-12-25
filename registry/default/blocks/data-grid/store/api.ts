@@ -3,7 +3,8 @@ import type { DataGridApi, DataGridStoreWrapper } from "../types";
 import type { ColumnActionRecord, DataGridStoreState } from "./types";
 import type { ColumnReplayResult } from "./column-actions";
 import { holeRowId } from "./compute";
-import { getInternalActions } from "./internal-actions";
+import type { ApplyCellUpdatesOptions } from "./action-types";
+import { applyUpdatesInPlace, getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
@@ -11,7 +12,8 @@ import { firstIndexOfIds } from "../interaction/history";
 import { takenIdUpdates } from "./row-id-claims";
 import type { DataChange } from "../types";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
-import { spareRowShown } from "./spare-row-view";
+import { blankColumnCount, growColumnsUpTo } from "./blank-columns";
+import { blankRowCount, spareRowShown } from "./spare-row-view";
 import { createSpareRows } from "./spare-row";
 import type { GateRun } from "./gate-signal";
 
@@ -67,6 +69,30 @@ export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly stri
 export function spareRowOf(store: DataGridStoreWrapper): number | null {
   const s = storesByWrapper.get(store)?.getState();
   return s && spareRowShown(s) ? s.viewIndex.length : null;
+}
+
+/** How many blank rows a fill can reach after the last row; 0 for the classic spare row. */
+export function blankRowsOf(store: DataGridStoreWrapper): number {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? blankRowCount(s) : 0;
+}
+
+/** How many blank columns a fill can reach after the last column. */
+export function blankColumnsOf(store: DataGridStoreWrapper): number {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? blankColumnCount(s) : 0;
+}
+
+/** Asks the app for the blank columns up to `end`, the first column index that stays blank. `true` when they now follow the columns that were there. */
+export function addBlankColumnsOf(store: DataGridStoreWrapper, end: number): Promise<boolean> {
+  const raw = storesByWrapper.get(store);
+  return raw ? growColumnsUpTo(raw, end) : Promise.resolve(false);
+}
+
+/** `applyCellUpdates` that leaves the cursor and the selection alone, for a write that lands after the user went on. */
+export function applyCellUpdatesInPlace(store: DataGridStoreWrapper, updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions): void {
+  const raw = storesByWrapper.get(store);
+  if (raw) applyUpdatesInPlace(raw, updates, options);
 }
 
 /** The rows a fill or paste into the spare row adds through `createRow` with `source`: results or promises of them; `null` when it threw or the grid has no `createRow`. */

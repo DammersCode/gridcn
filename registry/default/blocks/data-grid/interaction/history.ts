@@ -276,6 +276,8 @@ export type History<TData> = {
   replaceRowIds(swaps: readonly { oldId: string; newId: string; oldRow: TData; newRow: TData }[]): boolean;
   /** Removes the `ops` on `rowIds` from every entry; an entry left without `ops` goes. True when any entry changed. */
   dropRows(rowIds: Iterable<string>): boolean;
+  /** The entry that the next undo or redo takes. */
+  top(direction: "undo" | "redo"): DataChange<TData> | undefined;
   /** The entry that `push` recorded behind a change that `undo()` or `redo()` returned; `undefined` for any other change. */
   entryOf(change: DataChange<TData>): DataChange<TData> | undefined;
   /** Whether `undo()` would return a change. */
@@ -487,6 +489,10 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
         if (ops.length === entry.ops.length) return entry;
         return ops.length === 0 ? null : { ...entry, ops };
       });
+    },
+    top(direction) {
+      const entry = (direction === "undo" ? undoStack : redoStack).at(-1);
+      return entry && rootOf(entry);
     },
     entryOf(change) {
       const record = applied.get(change);

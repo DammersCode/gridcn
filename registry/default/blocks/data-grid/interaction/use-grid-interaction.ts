@@ -21,9 +21,11 @@ import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent } from "./event-ownershi
 import { useDataGridActions, useDataGridRawStore } from "../store";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./portaled-events";
+import { isBlankColumn } from "../store/blank-columns";
+import { isSpareRow, lastCursorRow, layoutGeometryOf } from "../store/spare-row-view";
 import { getInternalActions } from "../store/internal-actions";
 import { dispatchGridAction, hasActivateCell } from "./dispatch-grid-action";
-import { scrollCellIntoView, type InteractionLayout, type ScrollCellOptions } from "./pointer-geometry";
+import { pointerToCell, scrollCellIntoView, type InteractionLayout, type ScrollCellOptions } from "./pointer-geometry";
 import { useGridKeyDown } from "./use-grid-keydown";
 import { useTouchPress } from "./use-touch-press";
 import { useClickOutsideClear } from "./use-click-outside-clear";
@@ -58,6 +60,10 @@ export type GridInteractionHandlers = {
   onCellClick: (coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => void;
   /** Attach to each rendered cell's dblclick. */
   onCellDoubleClick: (coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => void;
+  /** Attach to the blank area after the last row: a press or a tap selects the blank cell under the pointer, and a double click edits it. */
+  onBlankPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onBlankMouseDown: (event: ReactMouseEvent<HTMLElement>) => void;
+  onBlankDoubleClick: (event: ReactMouseEvent<HTMLElement>) => void;
   /**
    * Attach to a header cell's pointerdown: resolves the plain/shift/ctrl click-select gesture
    * immediately and starts a column-range drag so a
@@ -131,12 +137,12 @@ function revealCell(env: RevealEnv, coord: ViewCoord, options?: ScrollCellOption
   if (!scrollElement) return;
   pendingScrollRef.current = null;
   // A reveal or page change in this tick has a new geometry, but the old content height would clamp the scroll: wait for its commit.
-  if (!options?.withDetail && storeApi.getState().rowGeometry !== layoutRef.current.rowGeometry) {
+  if (!options?.withDetail && layoutGeometryOf(storeApi.getState()) !== layoutRef.current.rowGeometry) {
     pendingScrollRef.current = { coord, options };
     return;
   }
   // A detail that opened in this commit is in the store geometry before the layout ref catches up.
-  scrollCellIntoView(scrollElement, coord, options?.withDetail ? { ...layoutRef.current, rowGeometry: storeApi.getState().rowGeometry } : layoutRef.current, options);
+  scrollCellIntoView(scrollElement, coord, options?.withDetail ? { ...layoutRef.current, rowGeometry: layoutGeometryOf(storeApi.getState()) } : layoutRef.current, options);
 }
 
 function contextMenuOnLongPress(env: PressEnv, event: ReactPointerEvent<HTMLElement>): () => void {
@@ -185,6 +191,18 @@ function cellTouchPress(env: PressEnv, coord: ViewCoord, event: ReactPointerEven
       if (hitsCheckbox && !state.readOnly && hasActivateCell(state, coord)) getInternalActions(storeApi)._activateCellAt(coord);
     },
     onLongPress: contextMenuOnLongPress(env, event),
+  });
+}
+
+function blankTouchPress(env: PressEnv, coord: ViewCoord, event: ReactPointerEvent<HTMLElement>): void {
+  env.beginTouchPress(event, {
+    tapKey: `${coord.row}:${coord.col}`,
+    onTap: (doubleTap) => {
+      env.markSelectionPointer("touch");
+      if (!doubleTap) return env.session.actions.selectCellAt(coord);
+      editCellAt(env, coord);
+      env.session.resolvedByClickRef.current = coord;
+    },
   });
 }
 
@@ -257,6 +275,16 @@ function cellClick(env: PressEnv, coord: ViewCoord, event: ReactMouseEvent<HTMLE
   if (!hasActivateCell(storeApi.getState(), coord)) return;
   getInternalActions(storeApi)._activateCellAt(coord);
   resolvedByClickRef.current = coord;
+}
+
+/** The blank cell under the pointer; null for an event of an editor or of its popup, which bubbles through the React tree. */
+function blankCellAt(env: PressEnv, layout: InteractionLayout, event: ReactMouseEvent<HTMLElement>): ViewCoord | null {
+  const { storeApi, scrollRef } = env.session;
+  if (!scrollRef.current || isCellEditorEvent(event) || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return null;
+  if (event.target instanceof Element && event.target.closest("[data-grid-blank-marker]")) return null;
+  const state = storeApi.getState();
+  const coord = pointerToCell(event.clientX, event.clientY, scrollRef.current, layout, lastCursorRow(state) + 1);
+  return coord !== null && (isSpareRow(state, coord.row) || (isBlankColumn(state, coord.col) && coord.row < state.viewIndex.length)) ? coord : null;
 }
 
 function headerPointerDown(env: PressEnv, columnIndex: number, event: ReactPointerEvent<HTMLElement>): void {
@@ -405,7 +433,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     isMacRef.current = isMacPlatform();
     layoutRef.current = layout;
     const pending = pendingScrollRef.current;
-    if (!pending || layout.rowGeometry !== storeApi.getState().rowGeometry) return;
+    if (!pending || layout.rowGeometry !== layoutGeometryOf(storeApi.getState())) return;
     pendingScrollRef.current = null;
     if (scrollRef.current) scrollCellIntoView(scrollRef.current, pending.coord, layout, pending.options);
   }, [layout, scrollRef, storeApi]);
@@ -436,6 +464,38 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   const onCellDoubleClick = useCallback((coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => {
     if (!isCellEditorEvent(event)) editCellAt(env, coord);
   }, [env]);
+  const blankPressRef = useRef<ViewCoord | null>(null);
+  const onBlankPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const coord = event.button === 0 ? blankCellAt(env, layoutRef.current, event) : null;
+    // a touch can start a scroll, so it acts on the release; the mouse selects before the blur of an open editor adds rows under the pointer
+    const touched = event.pointerType === "touch";
+    blankPressRef.current = touched ? null : coord;
+    if (coord && touched) blankTouchPress(env, coord, event);
+    else if (coord) {
+      // the commit of an open editor can remove the pressed line; Safari then sends no mousedown and drops the focus
+      const onRelease = () => {
+        if (blankPressRef.current !== coord) return;
+        blankPressRef.current = null;
+        storeApi.getState().focusImpl?.();
+      };
+      event.currentTarget.ownerDocument.addEventListener("mouseup", onRelease, { once: true });
+      actions.selectCellAt(coord);
+    }
+  }, [env, actions, storeApi]);
+  const onBlankMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    const pressed = blankPressRef.current;
+    blankPressRef.current = null;
+    if (!pressed) return;
+    // the default action moves the focus to the grid root, or leaves it in a text field outside
+    event.preventDefault();
+    const { editing, blankEdit, focusImpl } = storeApi.getState();
+    const edited = (editing ?? blankEdit)?.coord;
+    if (edited?.row !== pressed.row || edited.col !== pressed.col) focusImpl?.();
+  }, [storeApi]);
+  const onBlankDoubleClick = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    const coord = blankCellAt(env, layoutRef.current, event);
+    if (coord) editCellAt(env, coord);
+  }, [env]);
   const onHeaderPointerDown = useCallback((columnIndex: number, event: ReactPointerEvent<HTMLElement>) => headerPointerDown(env, columnIndex, event), [env]);
   const onGroupHeaderPointerDown = useCallback((start: number, end: number, event: ReactPointerEvent<HTMLElement>) => groupHeaderPointerDown(env, { start, end }, event), [env]);
   const onMarkerPointerDown = useCallback((viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => markerPointerDown(env, viewRowIndex, event), [env]);
@@ -447,7 +507,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   useEffect(() => stopAutoScrollLoop, [stopAutoScrollLoop]);
   useClickOutsideClear(scrollRef);
   return useMemo(
-    () => ({ onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, onRootPointerDownCapture: markPortaledPointerDown, cancelColumnSelectDrag, scrollCellIntoView: scrollActiveCellIntoView }),
-    [onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, cancelColumnSelectDrag, scrollActiveCellIntoView],
+    () => ({ onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onBlankPointerDown, onBlankMouseDown, onBlankDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, onRootPointerDownCapture: markPortaledPointerDown, cancelColumnSelectDrag, scrollCellIntoView: scrollActiveCellIntoView }),
+    [onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onBlankPointerDown, onBlankMouseDown, onBlankDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, cancelColumnSelectDrag, scrollActiveCellIntoView],
   );
 }

@@ -4,6 +4,9 @@ import { at } from "../lib/typed";
 /** Absolute floor for any column width: a runaway drag or a zero/negative `minWidth` can never collapse a column to unusable. */
 export const MIN_COLUMN_WIDTH = 32;
 
+/** The width of a column without `width`. */
+export const DEFAULT_COLUMN_WIDTH = 150;
+
 const isFlex = (flex: number | undefined): flex is number => flex !== undefined && flex > 0 && flex !== Infinity;
 
 /** A width that is a finite number >= 0, else `fallback`: the one rule for `width`, `minWidth` and `maxWidth`. */
@@ -23,7 +26,7 @@ export function savedColumnWidth(widths: Record<string, number>, columnId: strin
  * through {@link clampColumnWidth}, which adds the 32px floor on top of `minWidth`.
  */
 export function resolveColumnWidth(column: AnyColumnDef, override: number | undefined): number {
-  const base = usableWidth(override ?? column.width, 150);
+  const base = usableWidth(override ?? column.width, DEFAULT_COLUMN_WIDTH);
   return Math.min(Math.max(base, usableWidth(column.minWidth, 0)), columnMaxWidth(column));
 }
 

@@ -93,7 +93,8 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindow
 
   // dir="rtl" scroll containers report scrollLeft <= 0 growing negative as the user scrolls;
   // normalize to the same rightward-positive axis the cumulative widths are built on.
-  const scrollLeft = Math.abs(snapshot.scrollLeft);
+  // Blank columns follow the content, so the scroll can pass it: the window then stays at the last columns.
+  const scrollLeft = Math.min(Math.abs(snapshot.scrollLeft), contentWidth > 0 && snapshot.clientWidth > 0 ? Math.max(0, contentWidth - snapshot.clientWidth) : Infinity);
 
   // When content is narrower than the viewport, the trailing edge is the content's own edge, not the viewport's.
   const effectiveClientWidth = contentWidth > 0 ? Math.min(snapshot.clientWidth, contentWidth) : snapshot.clientWidth;
@@ -202,6 +203,15 @@ export function useColumnWindow(
   useLayoutEffect(() => {
     indicesRef.current = indices;
   });
+
+  // A scroll that leaves the columns alone keeps the old snapshot, so columns that arrive later need the live position.
+  useLayoutEffect(() => {
+    if (!element) return;
+    const snapshot = getElementStore(element).getSnapshot();
+    const next = computeIndices(snapshot, { widths, pins, overscan, markerWidth, contentWidth }, 0);
+    const shown = new Set(indicesRef.current);
+    if (next.some((index) => !shown.has(index))) setTick((prev) => ({ estimate: prev.estimate, snapshot, token: prev.token + 1 }));
+  }, [element, widths, pins, overscan, markerWidth, contentWidth]);
 
   // Own estimator instance: state lives per hook, not in the shared element store.
   // Same feed discipline as useRowWindow: only the listener/heal paths below update it.

@@ -37,32 +37,30 @@ export function Sheet({ rows }: { rows: Row[] }) {
 }
 ```
 
-- With `spareRow`, the row stays at the bottom of the viewport while the last row is out of view. With `spareRow="inline"`, it shows only after the last row.
+- With `spareRow`, the row stays at the bottom of the viewport while the last row is out of view. With `spareRow="inline"`, it shows only after the last row. A number or `"grow"` shows [blank rows](/docs/editing-cells/sheet-grid) instead.
 - A click or tap on the spare row, or Enter, Space, or F2 on it, adds one empty row with `ctx.source: "spare"`. The cursor goes to its first editable cell. One undo step removes it. On a writable checkbox cell, the keys add the row checked. The row marker shows a "+" button, and the first editable cell shows `labels.spareRow.placeholder`.
 - Typing a character into the spare row calls `createRow(data.length, ctx)` with `ctx.source: "spare"`. The commit adds the row and its value as one change, so one undo step removes it. An empty or unchanged value, or Escape, adds no row. While an async `createRow` runs, the grid keeps the typed text and Enter does nothing. If the cursor leaves the cell, the grid aborts `ctx.signal`.
 - A paste adds every row it needs, with `ctx.source: "paste"`. Once the last row is in view, a fill drag into the spare row adds one row, with `ctx.source: "fill"`.
 - Arrow Down on the last row, or the Enter that commits an edit there, moves the cursor to the spare row.
 - A row made from the spare row stays at the end under a sort, a filter, or a search. The next sort or filter change moves it. With client pages, the grid sorts and filters the new row at once, so a filter can hide it.
 - Row counts, checked rows, copy, export, print, find and replace, the status bar, and the row operations leave the spare row out.
-- On the spare row, `onActiveCellChange` reports `rowId: ""`. `onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` do not fire, and a right-click opens the browser menu.
+- On the spare row, `onActiveCellChange` reports `rowId: ""`, the cell mouse events do not fire, and a right-click opens the browser menu.
 
-Keep `createRow` free of side effects, because the grid drops the row of a cancelled edit. Save the row in `onSave`. Without `createRow`, the grid shows no spare row. A read-only, grouped, tree, or pivot grid has none, and "select all matching" hides it.
+Keep `createRow` free of side effects, because the grid drops the row of a cancelled edit. Save the row in `onSave`. A grid without `createRow` and a read-only, grouped, tree, or pivot grid show none. "Select all matching" hides it.
 
-With client pages (`pageSize`), only the last page has the spare row. On a full last page without a sort or filter, a click, a typed row, or a paste opens the next page. The cursor goes there. A fill, or a commit by a click on a data row, keeps the page. With a controlled `page`, the grid calls `onPageChange` and you turn the page.
+With client pages (`pageSize`), only the last page has the spare row. On a full last page without a sort or filter, a click, a typed row, or a paste opens the next page. A fill, or a commit by a click on a data row, keeps the page. With a controlled `page`, the grid calls `onPageChange` and you turn the page.
 
 ## Server rows [#server-rows]
 
 With `useDataGridServerRows`, the spare row shows after the last row of the result once the grid loads that row. In page mode, only the last page has it. It is always inline.
 
-A row made from it reaches `onSave` as an `insert` operation. If the server refuses the insert, the grid removes the row. The reload after the save shows the new row where the server sorts it. In page mode, an insert on a full last page moves the spare row to the next page. The grid stays on its page, and the cursor goes to the last row.
-
-If you fetch the pages yourself, pass `spareRow` only on the last page.
+A row made from it reaches `onSave` as an `insert` operation. If the server refuses the insert, the grid removes the row. The reload after the save shows the new row where the server sorts it. In page mode, an insert on a full last page moves the spare row to the next page. The grid stays on its page, and the cursor goes to the last row. If you fetch the pages yourself, pass `spareRow` only on the last page.
 
 <ComponentPreview name="data-grid-spreadsheet-server-demo" />
 
 ## Add a column from the header [#header-end]
 
-`renderHeaderEnd` renders one track after the last column. The track is not a column, so copy, export, and the column menus leave it out. `ctx.addColumn` exists when `columnActions.insert` exists and the grid is not `readOnly`. This renderer shows no button without it:
+`renderHeaderEnd` renders one track after the last column. The track is not a column, so copy, export, and the column menus leave it out. `ctx.addColumn` exists when `columnActions.insert` exists and the grid is not `readOnly`. Without it, this renderer shows no button:
 
 ```tsx
 import { PlusIcon } from "lucide-react";
@@ -77,7 +75,7 @@ export const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
   ) : null;
 ```
 
-`ctx.label` holds `labels.headerEnd.addColumn` for the accessible name. The first Tab moves into the grid cells. Shift+Tab from the first cell reaches the button.
+`ctx.label` holds the accessible name. The first Tab moves into the grid cells. Shift+Tab from the first cell reaches the button.
 
 ## Column actions [#column-actions]
 
@@ -85,7 +83,7 @@ export const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
 
 | Callback | Menu item id | Called with |
 | --- | --- | --- |
-| `insert` | `column-insert-left`, `column-insert-right` | `({ index, side, anchorColumnId, column? }, { signal })` |
+| `insert` | `column-insert-left`, `column-insert-right` | `({ index, count, side, anchorColumnId, column? }, { signal })` |
 | `rename` | `column-rename` | `(columnId, title, { signal })` |
 | `remove` | `column-delete` | `(columnIds, { signal })` |
 | `move` | none: a header drag, the menu, and the keyboard call it | `(columnId, toIndex, { signal })` |
@@ -138,10 +136,10 @@ export function useSheetColumns(
 - `actions.startColumnRename(columnId)` scrolls to a column and opens that input. Call it inside `insert` to name a new column at once. It waits up to 5 seconds for the column. Skip it when `at.column` is set, because undo and redo call that insert.
 - `onBeforeDeleteColumns(columnIds, ctx)` confirms a delete. If it returns `false`, or a promise of `false`, the grid does not call `remove`.
 - With `move`, `toIndex` is the index in `columns` after the move. The order of `columns` then wins over a column order that the user dragged before.
-- A promise holds the gesture until it settles or `gateTimeoutMs` ends. A throw or a rejection reaches `onError` with code `column-action-failed`.
+- A promise holds the gesture until it settles or `gateTimeoutMs` ends. An error reaches `onError` with code `column-action-failed`.
 - With `columnActions`, a column that leaves `columns` also leaves the sort and the filters, and a new column shows after its neighbor in `columns`.
 
-With [undo and redo](/docs/clipboard-undo/undo-redo), each column action is one undo step. The move of a column group calls `move` once per column, and each call is one step. Undo calls the inverse callback. Undo of an insert needs `remove`, and undo of a delete needs `insert`. Without that callback, the grid drops the entry.
+With [undo and redo](/docs/clipboard-undo/undo-redo), each column action is one undo step. A column group moves with one `move` call and one step per column. Undo calls the inverse callback. Undo of an insert needs `remove`, and undo of a delete needs `insert`. Without that callback, the grid drops the entry.
 
 Undo of a delete and redo of an insert call `insert` with `at.column`. Insert that definition with its id, and the cell values come back. The grid keeps the deleted values of the loaded rows only. On a server grid, keep the column data on the server and restore it when `at.column` is set.
 
@@ -149,7 +147,7 @@ Undo of a delete and redo of an insert call `insert` with `at.column`. Insert th
 
 | Prop | Component | Type | Default |
 | --- | --- | --- | --- |
-| `spareRow` | `DataGridProvider` | `boolean \| "inline"` | `false` |
+| `spareRow` | `DataGridProvider` | `boolean \| "inline" \| number \| "grow"` | `false` |
 | `columnActions` | `DataGridProvider` | `DataGridColumnActions` | none |
 | `onBeforeDeleteColumns` | `DataGridProvider` | `(columnIds, ctx) => boolean \| void \| Promise<boolean \| void>` | none |
 | `renderHeaderEnd` | `DataGridRoot` | `HeaderEndRenderer` | none |
@@ -158,6 +156,7 @@ Undo of a delete and redo of an insert call `insert` with `at.column`. Insert th
 
 ## Related
 
+- [Growing sheet](/docs/editing-cells/sheet-grid)
 - [Row operations](/docs/rows-pages-menus/row-operations)
 - [Column headers and groups](/docs/columns/column-headers-groups)
 - [Labels](/docs/theme-style-language/labels-i18n)

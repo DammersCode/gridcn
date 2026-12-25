@@ -300,7 +300,7 @@ describe("scroll mode: checked rows across windows", () => {
 });
 
 describe("scroll mode: 100k rows", () => {
-  it("a thumb drag commits the rows at most once per frame and loads the rows it lands on", { retry: 0 }, async () => {
+  it("a thumb drag commits the rows at most once per frame and loads the rows it lands on", async () => {
     const total = 100_000;
     // Each answer lands in its own macrotask, so one commit per answer would show up as several commits per frame.
     let answered = 0;

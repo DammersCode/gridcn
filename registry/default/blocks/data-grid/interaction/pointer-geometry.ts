@@ -3,6 +3,7 @@ import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDir
 import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
 import { getElementStore } from "../virtualization/use-scroll-snapshot";
 import { at } from "../lib/typed";
+import { BLANK_COLUMN_WIDTH } from "../store/blank-columns";
 
 /** Column/row layout the interaction hook needs to translate pointer px <-> view coords and to scroll a cell into view. */
 export type InteractionLayout = {
@@ -10,7 +11,7 @@ export type InteractionLayout = {
   trackLefts: readonly number[];
   /** Cumulative right edge (px) of each visible column's track, data-space index. */
   trackRights: readonly number[];
-  /** Vertical layout of the data rows and their open detail rows: the store's `rowGeometry`. */
+  /** Vertical layout of the data rows and their open detail rows, then the blank rows: the store's `rowGeometry` while no blank row shows. */
   rowGeometry: RowGeometry;
   /** Offset (px) from the scroll element's top to where data row 0 starts: the sticky header track PLUS any pinned-top row band. NOT the header track alone (that's the root context's `headerHeight`). */
   dataRowTop: number;
@@ -22,6 +23,8 @@ export type InteractionLayout = {
   pinnedRightWidth: number;
   /** Per-column pin state, same order/index as trackLefts/trackRights — lets pointer math hit-test the static pinned bands instead of the scrolled content space. */
   pins: readonly (ColumnPin | undefined)[];
+  /** How many blank columns follow the last column, each `BLANK_COLUMN_WIDTH` wide; 0 when omitted. */
+  blankColumnCount?: number | undefined;
   /**
    * Layout direction of the grid. Every physical pointer coordinate is converted to the
    * inline-start-relative axis this layout's offsets are expressed in before any hit-test runs, so
@@ -129,8 +132,11 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
     layout.pinnedRightWidth,
   );
   const row = rowAtY(y, layout.rowGeometry, rowCount);
+  const pastColumns = contentX - (layout.trackRights.at(-1) ?? layout.pinnedLeftWidth);
+  const inBlankColumn = (layout.blankColumnCount ?? 0) > 0 && pastColumns >= 0 && inlineX >= layout.pinnedLeftWidth;
   const geometry = layout.rowGeometry;
   const inDetail = y >= geometry.total || y >= geometry.offsetOf(row) + dataHeightOf(geometry, row);
+  if (inBlankColumn) return { coord: { col: layout.trackRights.length + Math.min((layout.blankColumnCount ?? 1) - 1, Math.floor(pastColumns / BLANK_COLUMN_WIDTH)), row }, inDetail };
   return { coord: { col, row }, inDetail };
 }
 
@@ -182,9 +188,10 @@ function nextScrollLeftFor(scrollElement: HTMLElement, col: number, layout: Inte
   // A pinned cell is always in view sideways; scrolling for it would only move the middle columns.
   if (layout.pins[col] !== undefined) return null;
   const { trackLefts, trackRights, pinnedLeftWidth, pinnedRightWidth } = layout;
-  const cellLeft = trackLefts[col] ?? 0;
-  const cellRight = trackRights[col] ?? cellLeft;
+  const blankOffset = col - trackLefts.length;
+  const cellLeft = trackLefts[col] ?? (blankOffset >= 0 && layout.blankColumnCount ? (trackRights.at(-1) ?? pinnedLeftWidth) + blankOffset * BLANK_COLUMN_WIDTH : 0);
+  const cellRight = trackRights[col] ?? (blankOffset >= 0 && layout.blankColumnCount ? cellLeft + BLANK_COLUMN_WIDTH : cellLeft);
   if (cellLeft < scrollLeft + pinnedLeftWidth) return cellLeft - pinnedLeftWidth;
   const viewWidth = scrollElement.clientWidth - pinnedRightWidth;
   return cellRight > scrollLeft + viewWidth ? cellRight - viewWidth : null;
-}
+}

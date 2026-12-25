@@ -1,10 +1,12 @@
 import { act, render } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import { spareRowShown } from "./spare-row-view";
 import { getInternalActions } from "./internal-actions";
+import { pasteText } from "../clipboard/use-grid-clipboard";
 import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string };
@@ -61,5 +63,71 @@ describe("the spare row at scale", () => {
     const add = (store: StoreApi<DataGridStoreState>) => () => act(() => getInternalActions(store)._addSpareRow());
     expect(pairedMedian(add(small), add(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(60);
     expect(large.getState().data.length).toBe(100_007);
+  });
+});
+
+describe("the blank cells at scale", () => {
+  function mountSheet(count: number): StoreApi<DataGridStoreState> {
+    let api: StoreApi<DataGridStoreState> | null = null;
+    let made = 0;
+    function Probe() {
+      api = useDataGridRawStore();
+      return null;
+    }
+    const start = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `n${i}` }));
+    function Sheet() {
+      const [shown, setShown] = useState(columns);
+      const insert = ({ count: added }: { count: number }) => setShown((prev) => [...prev, ...Array.from({ length: added }, (_, i) => ({ id: `c${prev.length + i}`, header: "New", accessorKey: `c${prev.length + i}` as "name" }))]);
+      return (
+        <DataGridProvider columns={shown} defaultData={start} getRowId={(r: Row) => r.id} spareRow="grow" spareColumn="grow" createRow={() => ({ id: `new${made++}`, name: "" })} columnActions={{ insert }}>
+          <Probe />
+        </DataGridProvider>
+      );
+    }
+    render(<Sheet />);
+    return api!;
+  }
+
+  it("commits a text in a blank row in at most linear time: 100 times the rows take less than 60 times as long", () => {
+    const small = mountSheet(1_000);
+    const large = mountSheet(100_000);
+    expect(pairedMedian(typeIntoSpareRow(small), typeIntoSpareRow(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(60);
+    expect(large.getState().data.length).toBe(100_007);
+  });
+
+  it("lands texts in new columns in at most linear time: 100 times the rows take less than 60 times as long", async () => {
+    const timed = async (store: StoreApi<DataGridStoreState>): Promise<number> => {
+      const started = performance.now();
+      act(() => {
+        const { actions, visibleColumns } = store.getState();
+        actions.startEditingAt({ row: 0, col: visibleColumns.length }, "x");
+        getInternalActions(store)._commitBlankEdit("x");
+      });
+      while (store.getState().blankWrites.length > 0) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+      return performance.now() - started;
+    };
+    const small = mountSheet(1_000);
+    const large = mountSheet(100_000);
+    const ratios: number[] = [];
+    for (let run = 0; run < 7; run++) {
+      const smallMs = await timed(small);
+      ratios.push((await timed(large)) / smallMs);
+    }
+    expect(ratios.sort((a, b) => a - b)[3]).toBeLessThan(60);
+    expect(large.getState().visibleColumns).toHaveLength(8);
+  });
+
+  it("pastes past the edge in at most linear time: 100 times the rows take less than 60 times as long", () => {
+    const text = Array.from({ length: 20 }, () => "x").join("\n");
+    const paste = (store: StoreApi<DataGridStoreState>) => () =>
+      act(() => {
+        const { actions, viewIndex } = store.getState();
+        actions.selectCellAt({ row: viewIndex.length, col: 0 });
+        void pasteText(store.getState(), actions, text, undefined, store);
+      });
+    const small = mountSheet(1_000);
+    const large = mountSheet(100_000);
+    expect(pairedMedian(paste(small), paste(large), (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(60);
+    expect(large.getState().data.length).toBe(100_140);
   });
 });

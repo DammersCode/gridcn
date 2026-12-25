@@ -102,7 +102,7 @@ The result has the members of `grid.history` above, plus `plugin`. `useDataGridH
 
 ## Capped stack [#capped-stack]
 
-`capacity` limits the entries on the undo stack. The default is 100. When the stack is full, the oldest entries drop first. `capacity` counts entries, not operations.
+`capacity` limits the entries on the undo stack. The default is 100. When the stack is full, the oldest entries drop first. `capacity` counts entries, not operations. A write past the last column of a [growing sheet](/docs/editing-cells/sheet-grid) adds one entry per new column and one for the values. One undo runs them together, up to `capacity` entries.
 
 ## Read-only grids [#read-only-grids]
 

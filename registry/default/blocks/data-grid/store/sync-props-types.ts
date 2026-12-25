@@ -157,17 +157,28 @@ export type DataGridSyncProps<TData = unknown> = {
   enableMultiRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default false, as a delete also needs an `onSave` that handles `delete` operations. Without it, the key skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
   enableRowDelete?: boolean | undefined;
-  /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste into the spare row adds rows whenever the spare row shows. */
+  /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste that starts on the spare row or a blank row adds rows whenever that row shows. */
   enablePasteNewRows?: boolean | undefined;
+  /** Whether a paste that runs past the last column adds columns through `columnActions.insert` while `spareColumn` shows blank columns; default `true`. With `false`, and without blank columns, the cells past the last column are dropped. */
+  enablePasteNewColumns?: boolean | undefined;
   /**
    * One empty row after the last row; a click, typing, a paste or a fill on it adds a row through `createRow`. Default `false`.
-   * `true` keeps it at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
+   * A number shows that many blank rows, at most 1,000, and `"grow"` adds more as the user scrolls or moves the cursor to their end.
+   * There a click selects the blank cell, and a write creates every row up to it as one change. So `1` is not the same as `true`.
+   * `true` keeps the row at the bottom of the viewport while the end of the rows is out of view; `"inline"` shows it only after the last row.
    * It is not part of `data`: counts, selection, copy, export, find and row actions leave it out.
    * It needs `createRow` and does not show on a read-only, grouped, tree or pivot grid, or while every matching row is checked.
    * With client pages, only the last page has it. Without a sort or filter, a click, a typed row or a paste on it on a full last page opens the next page.
    * `useDataGridServerRows` shows it after the last row once that row is loaded. If you fetch the pages yourself, pass it only on the last page.
    */
-  spareRow?: boolean | "inline" | undefined;
+  spareRow?: boolean | "inline" | number | "grow" | undefined;
+  /**
+   * Blank columns after the last column, at most 50; `"grow"` adds more as the user scrolls or moves the cursor to their end. Default none.
+   * A click selects a blank cell. Typing there calls `columnActions.insert` for every column up to it, then writes the text as one change.
+   * Tab moves the cell while they show; Escape, then Tab leaves the grid.
+   * It needs `columnActions.insert`. A read-only, grouped, tree, or pivot grid and one with a column pinned to the end show none, and `renderHeaderEnd` draws no track beside them.
+   */
+  spareColumn?: number | "grow" | undefined;
   /** The column gestures the grid offers; each callback adds its header menu items. The app keeps owning `columns` and applies each change. */
   columnActions?: DataGridColumnActions<TData> | undefined;
   /** Confirms a column delete before `columnActions.remove` runs; `false`, or a promise of `false`, cancels it. Undo and redo skip it. */
@@ -521,18 +532,18 @@ export type DataGridSyncProps<TData = unknown> = {
 } & DataGridFeatureProps<TData> & DataGridKeyProps<TData>;
 
 /** Where `columnActions.insert` adds a column. `index` is the position in `columns` the new column takes. `column` is set when undo restores a removed column or redo repeats an insert: insert that definition, with its id. */
-export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; column?: ColumnDefOf<TData> | undefined };
+export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; /** How many columns to add at `index`; more than 1 when a write reaches past the last column. Never above 1 with `column`. */ count: number; column?: ColumnDefOf<TData> | undefined };
 
 /** One column change that a `columnActions` callback applied: what a plugin's `onColumnAction` receives and `useDataGridHistory` undoes. `values` holds the cells of the loaded rows. */
 export type ColumnActionRecord<TData = unknown> =
-  | { kind: "insert"; columnId: string; at: ColumnInsertAt<TData> }
+  | { kind: "insert"; columnId: string; at: ColumnInsertAt<TData>; /** Set when a write past the last column asked for it: the change that fills it follows. */ grown?: true | undefined }
   | { kind: "rename"; columnId: string; title: string; prev: string }
   | { kind: "remove"; columns: { column: ColumnDefOf<TData>; index: number; values: { rowId: string; value: unknown }[] }[] }
   | { kind: "move"; columnId: string; from: number; to: number };
 
 /** The column gestures of `columnActions`. A promise holds the gesture until it settles; a throw or a rejection reaches `onError` with code `"column-action-failed"`. `ctx.signal` aborts when the grid stops waiting. */
 export type DataGridColumnActions<TData = unknown> = {
-  /** Adds a column at `at.index`; the new column is the first id the next `columns` adds. A second insert is refused while an async one runs. */
+  /** Adds `at.count` columns at `at.index`, in one state update, before it returns or its promise settles. When fewer show, the grid calls it again for the rest. A second insert from the menu or the header is refused while an async one runs; a write past the last column waits for it. */
   insert?: ((at: ColumnInsertAt<TData>, ctx: GateContext) => void | Promise<void>) | undefined;
   /** Sets the header title of `columnId`; never called with an empty or unchanged title. */
   rename?: ((columnId: string, title: string, ctx: GateContext) => void | Promise<void>) | undefined;

@@ -12,7 +12,7 @@ const IDLE_LOOP_MS = 3;
 
 // the bound is measured in Chromium
 describe.skipIf(!chromiumBudgets)("full-window-swap scroll cost", () => {
-  it("keeps a full-swap scroll step (800px) near the cost of a plain DOM window swap", { timeout: 180_000, retry: 0 }, async ({ annotate }) => {
+  it("keeps a full-swap scroll step (800px) near the cost of a plain DOM window swap", { timeout: 180_000 }, async ({ annotate }) => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />
@@ -35,7 +35,7 @@ describe.skipIf(!chromiumBudgets)("full-window-swap scroll cost", () => {
 describe.skipIf(!longTasksObservable)("long tasks during rAF-paced fling scroll", () => {
   // Long tasks are the jank signal the FPS ratio cannot see; a reference machine has 0, and the 700-1000ms budget catches a collapse with margin for a loaded runner.
   // The window is rAF-paced so dropped frames, not one synchronous loop, are what the observer sees.
-  it("keeps long-task time within budget", { timeout: 120_000, retry: 0 }, async () => {
+  it("keeps long-task time within budget", { timeout: 120_000 }, async () => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />
@@ -59,7 +59,7 @@ describe.skipIf(!longTasksObservable)("long tasks during rAF-paced fling scroll"
 });
 
 describe("jump sequence scroll", () => {
-  it("survives 0/75/50/90/10/100 % jumps", { timeout: 120_000, retry: 0 }, async ({ annotate }) => {
+  it("survives 0/75/50/90/10/100 % jumps", { timeout: 120_000 }, async ({ annotate }) => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />

@@ -3,6 +3,8 @@ import { EMPTY_GATES_PENDING } from "./gate-signal";
 import { groupLayoutOfView } from "./view-rows";
 import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { resolveSelectionConfig } from "./selection-config";
+import { blankColumnsFor } from "./blank-columns";
+import { blankRowsFor } from "./spare-row-view";
 import { NO_STALE_ROWS } from "./server-stale";
 import type { StoreScope } from "./store-kit";
 import type { DataGridStoreState } from "./types";
@@ -99,8 +101,14 @@ export function initialStoreState(scope: StoreScope): Omit<DataGridStoreState, "
     readOnly: Boolean(init.readOnly),
     serverHeld: Boolean(init.serverHeld),
     atResultEnd: init.atResultEnd ?? true,
+    serverPageSize: init.serverPageSize ?? null,
     renamingColumnId: null,
     spareDraft: null,
+    blankRows: blankRowsFor(0),
+    blankColumns: blankColumnsFor(0),
+    blankEdit: null,
+    blankWrites: [],
+    blankColumnsAsked: 0,
     locale: seed.locale,
     labels: seed.labels,
     rowMoveAnnouncement: "",

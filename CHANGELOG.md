@@ -7,6 +7,23 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2.4.0 - 2026-12-25
+
+- Added a growing sheet: `spareRow="grow"` and `spareColumn="grow"` show blank rows and columns around the data, and more follow as the user scrolls or moves the cursor. A write into a blank cell creates every row and column up to it as one change and one undo step. A paste past the edge and a fill down do the same. A number shows a fixed count. (#114)
+- A drag of the fill handle to the right over blank columns creates the columns it covers and fills them, as one change and one undo.
+- Added `enablePasteNewColumns`: with `false`, a paste past the last column is cut also while blank columns show.
+- Changed Tab in a grid with `spareColumn`: it moves the cell. Escape, then Tab leaves the grid. Other grids keep their Tab.
+- Added to `data-grid-sdk`: `blankRowsOf`, `blankColumnsOf`, `addBlankColumnsOf`, `applyCellUpdatesInPlace`, `BLANK_COLUMN_WIDTH`, `useDataGridLayoutGeometry`, `History.top`, and an optional `end` for `applyInlineScrollDelta`. An inserted column in `onColumnAction` carries `grown: true` when a write past the last column asked for it.
+- **Breaking:** `ColumnInsertAt` requires `count`, the number of columns to add. Code that builds the object by hand, such as a test, needs the field. An `insert` that ignores it still works: the grid calls it again for the missing columns. <!-- row: column-insert-count -->
+- Fixed a row that vanished while its save was pending: with `useDataGridServerRows({ mode: "scroll" })` and a `totalRowCount`, a reload dropped a new last row until the save settled. Two rows typed one after the other could reach the server with the same `index`, and so in reverse order.
+- Fixed a lost edit in a new last row of `useDataGridServerRows({ mode: "scroll" })` with a `totalRowCount`: an edit made while the row was still saving disappeared when an older answer arrived, and the next save sent the row without it.
+- Fixed Delete and the row shortcuts after Ctrl+A or a row selection while the cursor is on the spare row: they did nothing.
+- Fixed the pinned rows of a grid with row markers: the number or checkbox of the row below no longer shows through.
+- Fixed Tab after typing into the spare row: the focus came back to the new row instead of leaving the grid.
+- Fixed an open edit on the spare row that closed, and lost its text, when a push, `insertRows`, or `deleteRows` changed the rows.
+- Fixed the spare row of `useDataGridServerRows` in page mode: it showed before the first answer, and under the rows of the page before while the last page loaded. A row typed there landed at the wrong place.
+- Added a development warning of `validateChange` on the server for a cell whose column the column map does not hold. The value is skipped as before.
+
 ## 2.3.5 - 2026-12-24
 
 - **Breaking:** `getRowId` is required for a row type without a string or number `id` field, also for an optional one such as `id?: string`. This covers `DataGrid`, `DataGridProvider`, `useDataGridStoreProps`, `useDataGridState`, `useDataGridServerRows` in both modes, and `applyChange`. Before, such a grid compiled and threw at the first read of a row id. Pass `getRowId`, or make `id` required in the row type. A wrapper that passes on `DataGridProps<TRow>` needs `TRow extends { id: string | number }`, or `DataGridProps<TRow> & RowIdProps<TRow>` as its props. <!-- row: required-get-row-id -->

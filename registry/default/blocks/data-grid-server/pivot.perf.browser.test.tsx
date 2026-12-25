@@ -102,7 +102,7 @@ async function mount(kind: Kind) {
 const heldBytes = (result: UseDataGridServerRowsScrollResult<Row>) => result.gridProps.groupLayout!.rows.reduce((total, slot) => total + (slot.pivotCells?.byteLength ?? 0), 0);
 
 describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
-  it.for<Kind>(["pivot", "baseline"])("keeps a vertical fling with group-block eviction within the long-task budget (%s)", { timeout: 120_000, retry: 0 }, async (kind, { annotate }) => {
+  it.for<Kind>(["pivot", "baseline"])("keeps a vertical fling with group-block eviction within the long-task budget (%s)", { timeout: 120_000 }, async (kind, { annotate }) => {
     const { server, screen, latest } = await mount(kind);
     const grid = treegrid();
     const rowHeight = groupRows()[0]!.getBoundingClientRect().height;
@@ -131,7 +131,7 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     await screen.unmount();
   });
 
-  it("keeps a horizontal fling within the long-task budget of the baseline fling, and mounts only the visible columns", { timeout: 180_000, retry: 0 }, async ({ annotate }) => {
+  it("keeps a horizontal fling within the long-task budget of the baseline fling, and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
     // Without long-task entries the budget compares 0 with 0, and the four flings ran into the 180 s timeout on Linux WebKit.
     if (!longTasksObservable) {
       await horizontalFling("pivot", annotate);

@@ -34,12 +34,12 @@ The marker column holds `gridcell` cells and a `columnheader` with a screen-read
 | Second | Pinned-top rows. |
 | Third | The error bar row, only while an error shows. `aria-rowcount` includes it. |
 | Fourth | Data rows. |
-| Fifth | The [spare row](/docs/editing-cells/spreadsheet-editing#spare-row), only while it shows. `aria-rowcount` includes it. |
+| Fifth | The [spare row](/docs/editing-cells/spreadsheet-editing#spare-row), only while it shows. `aria-rowcount` includes it, and every [blank row](/docs/editing-cells/sheet-grid). |
 | Last | Pinned-bottom rows. |
 
 Each header row has `aria-rowindex`, starting at 1. A grid without column groups has one header row. A group header has `aria-colindex` for its first column and `aria-colspan` for the columns it covers. A column that spans several header rows has `aria-rowspan`.
 
-The marker column sits outside this index space. It has no `aria-colindex`. `aria-colcount` counts the visible data columns only. Virtualization mounts a subset of columns, and each mounted cell keeps its true `aria-colindex`.
+The marker column sits outside this index space. It has no `aria-colindex`. `aria-colcount` counts the visible data columns, and the blank columns of `spareColumn`. Virtualization mounts a subset of columns, and each mounted cell keeps its true `aria-colindex`.
 
 ### Sort and state [#sort-and-read-only-state]
 

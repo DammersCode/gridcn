@@ -38,7 +38,7 @@ axe-core is a static checker. It does not confirm that a screen reader says the 
 
 ## Tab and the keymap [#keyboard-coverage]
 
-Tab and Shift+Tab move focus out of the grid to the next or previous focusable element. To move between cells with Tab, bind it to the movement actions:
+Tab and Shift+Tab move focus out of the grid to the next or previous focusable element. With [`spareColumn`](/docs/editing-cells/sheet-grid#tab), they move between cells, and Escape, then Tab leaves the grid. To move between cells with Tab, bind it to the movement actions:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -68,7 +68,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 }
 ```
 
-With this binding, Tab moves the active cell. At the last column, Tab leaves the grid. Shift+Tab leaves it at the first column. On a group row, the label is one stop. Shift+Tab leaves the grid from the label. Tab leaves it from the label only when the label covers every column. In a text edit, Tab still commits and moves focus out of the grid.
+With this binding, Tab moves the active cell. At the last column, or at the last blank column with `spareColumn`, Tab leaves the grid. Shift+Tab leaves it at the first column. On a group row, the label is one stop. Shift+Tab leaves the grid from the label. Tab leaves it from the label only when the label covers every column. In a text edit, Tab still commits and moves focus out of the grid.
 
 ## Touch targets [#touch-targets]
 

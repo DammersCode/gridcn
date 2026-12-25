@@ -68,6 +68,21 @@ export function uniformGeometry(count: number, rowHeight: number): RowGeometry {
   };
 }
 
+/** `geometry` with `count` rows of the fallback height after its last row. */
+export function withBlankRows(geometry: RowGeometry, count: number): RowGeometry {
+  const { uniform, total } = geometry;
+  if (uniform !== null) return uniformGeometry(geometry.count + count, uniform);
+  const rowHeight = geometry.heightOf(-1);
+  const tail = uniformGeometry(count, rowHeight);
+  return {
+    ...geometry,
+    count: geometry.count + count,
+    total: total + tail.total,
+    offsetOf: (viewRow) => (viewRow <= geometry.count ? geometry.offsetOf(viewRow) : total + tail.offsetOf(Math.min(count, viewRow - geometry.count))),
+    indexAt: (y) => (y < total ? geometry.indexAt(y) : geometry.count + tail.indexAt(y - total)),
+  };
+}
+
 /**
  * Prefix-sum geometry for rows of different heights. A height of `undefined` (a lazy hole) takes
  * `rowHeight`. Every height is rounded to whole px, since Chromium drifts from the prefix on
