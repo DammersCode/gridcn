@@ -128,7 +128,7 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
     return group(cat(col, raw(" IS NULL OR "), lhs, raw(" NOT IN "), list));
   }
 
-  /** One bound list: a PostgreSQL array cast to the key type, a JSON array text on SQLite. */
+  /** One bound list: a PostgreSQL array of the key type, a JSON array text on SQLite. */
   function idList(column: PlanColumn, t: Extract<Test, { k: "ids" }>): S {
     if (!pg) {
       // A decimal stays a JSON string: the column's affinity then converts it, where a JSON number never matches a text column.
