@@ -52,7 +52,7 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometr
     const inGrid = (row: HTMLElement | null | undefined) => (row?.closest(GRID_ROLE_SELECTOR) === scrollElement ? row : null);
     const rowOf = (target: Element | null) => {
       const line = inGrid(target?.closest<HTMLElement>(LINE_SELECTOR));
-      const dataRow = line && inGrid(scrollElement.querySelector<HTMLElement>(`[role="row"][${GRID_ATTR.rowIndex}="${line.dataset["gridBlankLine"]}"]`));
+      const dataRow = line && [...scrollElement.querySelectorAll<HTMLElement>(`[role="row"][${GRID_ATTR.rowIndex}="${line.dataset["gridBlankLine"]}"]`)].find(inGrid);
       return dataRow ?? line ?? inGrid(target?.closest<HTMLElement>(ROW_SELECTOR));
     };
 

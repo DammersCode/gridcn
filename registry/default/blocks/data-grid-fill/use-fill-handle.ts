@@ -40,6 +40,7 @@ import {
   blankRowsOf,
   blankColumnsOf,
   addBlankColumnsOf,
+  applyCellUpdatesInPlace,
   createSpareRowsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
@@ -345,6 +346,9 @@ function sameFillCells(s: DataGridReadState, source: GridRect, strip: GridRect):
   };
 }
 
+type CellCoord = DataGridReadState["activeCell"];
+type FillWrite = Parameters<typeof applyCellUpdatesInPlace> extends [unknown, ...infer Rest] ? Rest : never;
+
 /** Applies processed fill text: one `applyCellUpdates` batch, held while an async schema validates, and the selection expanded over source and strip. */
 function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   const actions = useDataGridActions();
@@ -352,8 +356,11 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   const guard = useBulkGeneration();
   const gates = useDataGridGateTracker();
   const heldRunRef = useRef<GateRun | null>(null);
+  // `from` is the cursor when the fill started: a user who left it while the app made rows or columns keeps the cursor
   const writeFill = useCallback(
-    (now: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][], appended?: readonly unknown[]) => {
+    (now: ReturnType<typeof storeApi.getState>, from: CellCoord, source: GridRect, strip: GridRect, processed: string[][], appended?: readonly unknown[]) => {
+      const left = now.editing !== null || now.activeCell?.row !== from?.row || now.activeCell?.col !== from?.col;
+      const write = (...[updates, options]: FillWrite) => (left ? applyCellUpdatesInPlace(storeApi, updates, options) : actions.applyCellUpdates(updates, options));
       const s = appended ? withRowsAtEnd(now, appended) : now;
       const { detectSeries } = callbacksRef.current;
       const candidates = buildFillCandidatesFromText(s, strip, processed, plainFillOf(s, source, strip, { detect: detectSeries }));
@@ -372,16 +379,17 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
           const applied = guard.reresolve(current, resolved.writes);
           const flashed = flashCellsFor(current, applied);
           // rejected cells are reported by the write itself (same source, after the write's emit)
-          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings, appended: appended && applied.length > 0 ? appended : undefined });
+          write(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings, appended: appended && applied.length > 0 ? appended : undefined });
           // Pulse the cells that actually landed — the re-resolved batch, not the held one.
           actions.flashCells(flashed);
         }, settle).catch(fillThrew);
       } else {
         const flashed = flashCellsFor(s, resolution.writes);
-        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings, appended: appended && resolution.writes.length > 0 ? appended : undefined });
+        write(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings, appended: appended && resolution.writes.length > 0 ? appended : undefined });
         actions.flashCells(flashed);
       }
 
+      if (left) return;
       // expand selection to combineRects(source, strip): re-derive via the plain selectCell/extendTo
       // primitives (anchor at source's top-left corner, extend to the combined rect's far corner).
       const combined = combineRects(source, strip);
@@ -392,19 +400,19 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   );
   // a strip that reaches past the last row first adds those rows through createRow, then writes with them as one change
   const finishFill = useCallback(
-    (now: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
+    (now: ReturnType<typeof storeApi.getState>, from: CellCoord, source: GridRect, strip: GridRect, processed: string[][]) => {
       const firstSpareRow = spareRowOf(storeApi);
       const missing = firstSpareRow === null ? 0 : strip.y + strip.height - firstSpareRow;
-      if (missing <= 0) return writeFill(now, source, strip, processed);
+      if (missing <= 0) return writeFill(now, from, source, strip, processed);
       const run = gates.begin("createRow", fillRefused);
       const rows = createSpareRowsOf(storeApi, missing, "fill", run);
       if (!rows) return;
-      if (!rows.some(isThenable)) return writeFill(now, source, strip, processed, rows);
+      if (!rows.some(isThenable)) return writeFill(now, from, source, strip, processed, rows);
       const settle = holdRun(gates, heldRunRef, run);
       const inPlace = sameFillCells(now, source, strip);
       void Promise.all(rows).then((resolved) => {
         const current = storeApi.getState();
-        if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === firstSpareRow) writeFill(current, source, strip, processed, resolved);
+        if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === firstSpareRow) writeFill(current, from, source, strip, processed, resolved);
       }, (error: unknown) => {
         if (settle()) reportCallbackError("createRow rejected, so the fill is cancelled:", error, "[data-grid-fill]");
       }).catch(fillThrew);
@@ -414,17 +422,18 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   // a strip that reaches past the last column first asks the app for those columns; the ones it would leave empty stay blank
   const fillStrip = useCallback(
     (now: ReturnType<typeof storeApi.getState>, source: GridRect, wanted: GridRect, processed: string[][]) => {
+      const from = now.activeCell;
       const real = Math.max(0, now.visibleColumns.length - wanted.x);
-      if (wanted.width <= real) return finishFill(now, source, wanted, processed);
+      if (wanted.width <= real) return finishFill(now, from, source, wanted, processed);
       const written = processed.reduce((widest, row) => Math.max(widest, row.reduce((last, text, i) => (text === "" ? last : i + 1), 0)), 0);
       const strip = { ...wanted, width: Math.max(real, Math.min(wanted.width, written)) };
       if (strip.width === 0) return;
-      if (strip.width === real) return finishFill(now, source, strip, processed);
+      if (strip.width === real) return finishFill(now, from, source, strip, processed);
       const settle = holdRun(gates, heldRunRef, gates.begin("columnAction", fillRefused));
       const inPlace = sameFillCells(now, source, source);
       void addBlankColumnsOf(storeApi, strip.x + strip.width).then((added) => {
         const current = storeApi.getState();
-        if (settle() && added && !fillRefused(current) && inPlace(current)) finishFill(current, source, strip, processed);
+        if (settle() && added && !fillRefused(current) && inPlace(current)) finishFill(current, from, source, strip, processed);
       }, settle).catch(fillThrew);
     },
     [finishFill, gates, storeApi],

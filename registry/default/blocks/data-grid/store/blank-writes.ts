@@ -179,7 +179,8 @@ export function createBlankWrites(kit: StoreKit): BlankWriteActions {
       // a grid that turned read-only or left the page refuses nothing for good: the text waits
       if (refused && (dataWrite.disposed || gestureRefusal(get()) !== null)) continue;
       // the text comes back once the user has no other editor open
-      if (refused) await when(kit, (s) => s.editing === null && s.blankEdit === null);
+      // a start leaves its gate just before its editor opens, so look again
+      while (refused && !noEditor(get())) await when(kit, noEditor);
       const latest = get().blankWrites.find((queued) => queued.id === id);
       set({ blankWrites: get().blankWrites.filter((queued) => queued.id !== id) });
       if (refused && latest) await reopen(kit, latest, refused);
@@ -205,6 +206,7 @@ export function createBlankWrites(kit: StoreKit): BlankWriteActions {
         blankEdit: null,
         ...(stayed && movement ? { activeCell: target, selection: selectCellOf(s, target) } : {}),
       });
+      if (stayed && movement) get().scrollToCellImpl?.(target);
       if (text !== "") land([{ coord: edit.coord, rowId: edit.rowId, columnId: edit.columnId, text }]);
     },
     _cancelBlankEdit() {
@@ -215,6 +217,8 @@ export function createBlankWrites(kit: StoreKit): BlankWriteActions {
 
 /** Whether an edit start waits for `createRow` or `onBeforeEditStart`. */
 const editStarts = (s: DataGridStoreState): boolean => s.editing === null && (s.gatesPending.has("createRow") || s.gatesPending.has("onBeforeEditStart"));
+
+const noEditor = (s: DataGridStoreState): boolean => s.editing === null && s.blankEdit === null && !editStarts(s);
 
 /** Gives a refused text back in an open editor: on the new column when it exists, else on the blank one. */
 async function reopen(kit: StoreKit, { coord, text }: BlankWrite, { message }: Refused): Promise<void> {

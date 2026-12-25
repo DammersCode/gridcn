@@ -23,12 +23,12 @@ function rowsChanged(prev: readonly unknown[], next: readonly unknown[]): boolea
 }
 
 /** The cell errors after `change`: its flags merged over the cleared map, pruned to the rows left, then the row verdicts unless the change is a server push. */
-function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChange<unknown>, { nextData, flags, base }: { nextData: readonly unknown[]; flags: readonly CellErrorEntry[] | undefined; base: ReadonlyMap<string, string> }): ReadonlyMap<string, string> {
+function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChange<unknown>, { nextData, flags, base, validated }: { nextData: readonly unknown[]; flags: readonly CellErrorEntry[] | undefined; base: ReadonlyMap<string, string>; validated: DataChange<unknown>["ops"] }): ReadonlyMap<string, string> {
   const cleared = clearErrorsForOps(base, change.ops);
   const opFlags = change.source !== UNVALIDATED_SOURCE ? warnFlagsForOps(s, change.ops, nextData) : [];
   const allFlags = flags ? [...opFlags, ...flags] : opFlags;
   const pruned = pruneCellErrors(allFlags.length > 0 ? mergeCellErrors(cleared, allFlags) : cleared, nextData, s.getRowId);
-  return change.source !== UNVALIDATED_SOURCE ? env.applyRowValidation(s, pruned, nextData, rowsToValidate(change.ops)) : pruned;
+  return change.source !== UNVALIDATED_SOURCE ? env.applyRowValidation(s, pruned, nextData, rowsToValidate(validated)) : pruned;
 }
 
 /** `[rowId, dataIndex]` of each row an update-only change wrote. */
@@ -74,7 +74,7 @@ export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, 
   env.pruneRowValidationKeys(nextData, s.getRowId);
   const newIdOf = new Map(kept.map(({ opIndex, newId }) => [requested.ops[opIndex], newId]));
   const written = newIdOf.size === 0 ? change : { ...change, ops: change.ops.map((op) => { const newId = newIdOf.get(op); return newId === undefined ? op : { ...op, rowId: newId }; }) };
-  const cellErrors = changeCellErrors(env, s, written, { nextData, flags, base: renames.cellErrors });
+  const cellErrors = changeCellErrors(env, s, written, { nextData, flags, base: renames.cellErrors, validated: fillsBlankRows ? written.ops.slice(-1) : written.ops });
   const view = rebuildRowOpView(s, nextData);
   // the view follows the open edit, the checks and the cursor by the new ids
   const r: DataGridStoreState = renames.renamed.length === 0 ? s : { ...s, ...renames.state };
@@ -86,7 +86,8 @@ export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, 
     return;
   }
   const editRemap = remapEditing(r, view.viewIndex, s.visibleColumns, nextData, s.getRowId);
-  const followed = followActiveRow(r, nextData, view.viewIndex);
+  const moved = followActiveRow(r, nextData, view.viewIndex);
+  const followed = fillsBlankRows ? { ...moved, activeCell: s.activeCell, selection: { ...s.selection, rows: moved.selection.rows } } : moved;
   const carried = carryRows(r, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
   const base = editRemap.selection ?? followed.selection;
   writeThenEmit(ctx, s, { next: nextData, change: withMoveNeighbors(change, nextData, s.getRowId) }, () =>

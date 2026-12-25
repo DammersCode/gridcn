@@ -502,6 +502,13 @@ function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
 }
 
 const SPARE_ROW_SKIPS: ReadonlySet<string> = new Set(["selectRow", "toggleRow", "clearContents", "insertRowBelow", "insertRowAbove", "duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown", "toggleDetail", "openLink", "openCellMenu"]);
+const SELECTED_ROW_ACTIONS: ReadonlySet<string> = new Set(["duplicateRow", "deleteRows", "moveRowsUp", "moveRowsDown"]);
+
+/** Whether `action` works on selected cells or rows, wherever the cursor is. */
+function actsOnSelection({ selection }: DataGridStoreState, action: string): boolean {
+  const selected = !selectionIsCursorOnly(selection) || selection.rows.length > 0;
+  return action === "clearContents" ? selected || selection.columns.length > 0 : selected && SELECTED_ROW_ACTIONS.has(action);
+}
 
 /**
  * Executes one already-resolved keymap action against the store — the dispatch shared by the
@@ -524,7 +531,7 @@ export function dispatchGridAction(args: GridActionDispatch): void {
   // the spare row holds no data, so a row or range action has nothing to act on
   const inBlankColumn = isBlankColumn(state, state.activeCell?.col ?? 0);
   if (inBlankColumn && args.action === "selectColumn") return;
-  if ((inBlankColumn || isSpareRow(state, state.activeCell?.row ?? 0)) && (args.action.startsWith("extend") || SPARE_ROW_SKIPS.has(args.action))) return;
+  if ((inBlankColumn || isSpareRow(state, state.activeCell?.row ?? 0)) && (args.action.startsWith("extend") || (SPARE_ROW_SKIPS.has(args.action) && !actsOnSelection(state, args.action)))) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
   if (d.rowCount === 0 && !isSpareRow(state, 0) && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);

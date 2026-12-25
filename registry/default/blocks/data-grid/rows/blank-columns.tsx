@@ -8,6 +8,7 @@ import { COLUMN_BORDER } from "../columns/column-border";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { CELL_INPUT_CLASS } from "../interaction/use-cell-editor";
 import { useDataGridRootContext } from "../layout-context";
+import { GRID_LAYER } from "../layers";
 import { BLANK_COLUMN_WIDTH, blankColumnCount } from "../store/blank-columns";
 import { useDataGridLabels } from "../store/hooks";
 import { getInternalActions } from "../store/internal-actions";
@@ -51,12 +52,18 @@ function BlankColumnEditor({ edit }: { edit: BlankEdit }): ReactNode {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (isComposingKey(event)) return;
     const step = editorKeys[event.key];
+    // a column that arrived has a real cell, which left the focus to this editor
+    const refocus = () => edit.columnId !== null && storeApi.getState().focusImpl?.();
     // the root sees the Escape too, so a Tab after it leaves the grid
-    if (event.key === "Escape") return _cancelBlankEdit();
+    if (event.key === "Escape") {
+      _cancelBlankEdit();
+      refocus();
+    }
     if (!step) return;
     event.preventDefault();
     event.stopPropagation();
     _commitBlankEdit(event.currentTarget.value, event.shiftKey ? { dx: -step.dx, dy: -step.dy } : step);
+    refocus();
   };
   return (
     <Input
@@ -122,6 +129,7 @@ export function DataGridBlankColumns({ start, end, geometry, top, ariaRowIndexOf
     insetInlineStart: col < columns.length ? (layout.trackLefts[col] ?? 0) - layout.totalWidth : (col - columns.length) * BLANK_COLUMN_WIDTH,
     width: layout.widths[col] ?? BLANK_COLUMN_WIDTH,
     height: dataHeightOf(geometry, row),
+    zIndex: col < columns.length ? GRID_LAYER.activeCell + 1 : undefined,
   });
   return (
     <div

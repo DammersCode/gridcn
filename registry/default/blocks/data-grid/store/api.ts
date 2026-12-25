@@ -3,7 +3,8 @@ import type { DataGridApi, DataGridStoreWrapper } from "../types";
 import type { ColumnActionRecord, DataGridStoreState } from "./types";
 import type { ColumnReplayResult } from "./column-actions";
 import { holeRowId } from "./compute";
-import { getInternalActions } from "./internal-actions";
+import type { ApplyCellUpdatesOptions } from "./action-types";
+import { applyUpdatesInPlace, getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
@@ -86,6 +87,12 @@ export function blankColumnsOf(store: DataGridStoreWrapper): number {
 export function addBlankColumnsOf(store: DataGridStoreWrapper, end: number): Promise<boolean> {
   const raw = storesByWrapper.get(store);
   return raw ? growColumnsUpTo(raw, end) : Promise.resolve(false);
+}
+
+/** `applyCellUpdates` that leaves the cursor and the selection alone, for a write that lands after the user went on. */
+export function applyCellUpdatesInPlace(store: DataGridStoreWrapper, updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions): void {
+  const raw = storesByWrapper.get(store);
+  if (raw) applyUpdatesInPlace(raw, updates, options);
 }
 
 /** The rows a fill or paste into the spare row adds through `createRow` with `source`: results or promises of them; `null` when it threw or the grid has no `createRow`. */

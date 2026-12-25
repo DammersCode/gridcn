@@ -127,6 +127,7 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "aggregateNumber",
   "aggregateNumbers",
   "aggregateValues",
+  "applyCellUpdatesInPlace",
   "applyChangeWith",
   "applyInlineScrollDelta",
   "blankColumnsOf",

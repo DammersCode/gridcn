@@ -21,10 +21,12 @@ type Options = {
   remove?: "throws" | "none";
   /** The app gives a column that comes back a fresh id. */
   freshIds?: boolean;
+  /** The app places a new column right of `anchorColumnId`, not at `index`. */
+  byAnchor?: boolean;
   validate?: () => string;
 };
 
-function mount({ extra = {}, insert, remove, freshIds = false, validate }: Options = {}) {
+function mount({ extra = {}, insert, remove, freshIds = false, byAnchor = false, validate }: Options = {}) {
   const inserts: ColumnInsertAt<Row>[] = [];
   const changes: DataChange<Row>[] = [];
   let store!: StoreApi<DataGridStoreState>;
@@ -55,7 +57,7 @@ function mount({ extra = {}, insert, remove, freshIds = false, validate }: Optio
             inserts.push(at);
             await insert?.();
             const added = at.column && !freshIds ? [at.column] : Array.from({ length: at.count }, (): Col => ({ ...col(`n${columnSeq++}`), ...(validate && { validate }) }));
-            setColumns((prev) => prev.toSpliced(at.index, 0, ...added));
+            setColumns((prev) => prev.toSpliced(byAnchor ? prev.findIndex(({ id }) => id === at.anchorColumnId) + 1 : at.index, 0, ...added));
           },
           ...(remove === "none"
             ? {}
@@ -126,6 +128,16 @@ describe("a write past the last column is one undo step", () => {
     expect([grid.sheet(), grid.history().canUndo]).toEqual([start, false]);
     await grid.redo();
     expect([grid.sheet(), grid.history().canRedo]).toEqual([written, false]);
+  });
+
+  it.each([false, true])("redo keeps the order of the columns when the app places them by anchor (fresh column ids: %s)", async (freshIds) => {
+    const grid = mount({ freshIds, byAnchor: true });
+    await grid.paste(0, 2, "1\t2\t3");
+    const written = [["a0", "b0", "1", "2", "3"], ["a1", "b1", "", "", ""]];
+    expect(grid.sheet()).toEqual(written);
+    await grid.undo();
+    await grid.redo();
+    expect(grid.sheet()).toEqual(written);
   });
 
   it("an older step stays its own", async () => {

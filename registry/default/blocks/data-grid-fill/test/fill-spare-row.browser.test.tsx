@@ -286,6 +286,31 @@ describe("a fill into the blank columns of spareColumn=\"grow\"", () => {
     expect([inserts, changes]).toEqual([[2], []]);
   });
 
+  it("lands late without moving the cursor that the user took elsewhere", async () => {
+    let answer!: () => void;
+    await dragRight(1, { insert: () => new Promise<void>((resolve) => (answer = resolve)) });
+    await userEvent.click(cellOf(0, 0));
+    answer();
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(written()).toContain("r1.n3=Q1");
+    await userEvent.keyboard("{F2}");
+    expect(document.activeElement!.closest('[role="gridcell"]')).toBe(cellOf(0, 0));
+  });
+
+  it("lands when an earlier fill still waits for its columns", async () => {
+    const answers: (() => void)[] = [];
+    await dragRight(1, { insert: () => new Promise<void>((resolve) => answers.push(resolve)) });
+    const at = { bubbles: true, button: 0, pointerId: 2, clientX: cellOf(0, 1).getBoundingClientRect().right + 225, clientY: cellOf(0, 1).getBoundingClientRect().top + 5 };
+    const handle = document.querySelector<HTMLElement>(gridAttrSelector("fillHandle"))!;
+    handle.dispatchEvent(new PointerEvent("pointerdown", at));
+    document.dispatchEvent(new PointerEvent("pointermove", at));
+    await frame();
+    document.dispatchEvent(new PointerEvent("pointerup", at));
+    answers[0]!();
+    await vi.waitFor(() => expect(written()).toEqual(["r0.n2=7", "r0.n3=7", "r1.n2=Q1", "r1.n3=Q1"]));
+    expect(inserts).toEqual([2]);
+  });
+
   it("asks for no column when the source is empty", async () => {
     await dragRight(1, { first: "" });
     await new Promise((resolve) => setTimeout(resolve, 200));

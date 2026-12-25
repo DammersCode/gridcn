@@ -104,6 +104,7 @@ export type DataGridBlankRowsProps = {
   start: number;
   end: number;
   count: number;
+  rowHeight: number;
   /** The top of `firstRow` inside the canvas. */
   top: number;
   /** `aria-rowindex` of `firstRow`. */
@@ -111,8 +112,8 @@ export type DataGridBlankRowsProps = {
 };
 
 /** The blank area after the last row. Its rows and columns are lines, not cells: a scroll mounts one element per row. */
-export function DataGridBlankRows({ firstRow, start, end, count, top, ariaRowIndex }: DataGridBlankRowsProps): ReactNode {
-  const { scrollRef, renderedColumns, layout, template, rowHeight, headerHeight, pinnedTopHeight, pinnedBottomHeight, interaction } = useDataGridRootContext();
+export function DataGridBlankRows({ firstRow, start, end, count, rowHeight, top, ariaRowIndex }: DataGridBlankRowsProps): ReactNode {
+  const { scrollRef, renderedColumns, layout, template, headerHeight, pinnedTopHeight, pinnedBottomHeight, interaction } = useDataGridRootContext();
   const labels = useDataGridLabels();
   const content = markerContent(useDataGridRowMarkers());
   const editing = useDataGridStore((s) => (s.editing !== null && editsSpareDraft(s, s.editing) ? s.editing : null));

@@ -2,7 +2,7 @@ import type { ViewCoord } from "../types";
 import type { ValidateResult } from "../validation/validate-cell";
 import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
-import { blankCellAfter, noteOwnRows, type BlankCell } from "./blank-columns";
+import { blankCellAfter, blankColumnCount, noteOwnRows, type BlankCell } from "./blank-columns";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
 import { isColumnSelectable } from "./group-positions";
@@ -158,7 +158,7 @@ function insertSpareRow(env: WriteEnv, s: DataGridStoreState, grown: DataGridSto
   const cursorRow = "page" in page ? cursor.row - s.viewIndex.length : cursor.row;
   const cellErrors = result.validate === false ? s.cellErrors : env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(result.change.ops));
   const lastRow = Math.max(view.viewIndex.length, lastCursorRow({ ...s, ...view, data: nextData }));
-  const activeCell = { row: clampIndex(cursorRow, lastRow), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length - 1)) };
+  const activeCell = { row: clampIndex(cursorRow, lastRow), col: clampIndex(cursor.col, Math.max(0, s.visibleColumns.length + blankColumnCount(s) - 1)) };
   writeThenEmit(ctx, s, { next: nextData, change }, () =>
     land({
       data: nextData,

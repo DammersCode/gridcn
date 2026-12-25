@@ -84,6 +84,7 @@ The grid needs a fixed height, such as `className="h-80"`. Without one, it is as
 - A drag of the [fill handle](/docs/clipboard-undo/fill-handle) down or to the right creates every row or column it covers. It creates no column that stays empty.
 - With [undo and redo](/docs/clipboard-undo/undo-redo), one undo removes the value, the rows, and the columns.
 - While `insert` or `createRow` runs, the user can type on. The grid keeps each text and writes them in order. A text stays with its row and column when other rows or columns arrive.
+- A paste or a fill also waits for `insert` and `createRow`. It lands at its own place and leaves the cursor of a user who moved on. A newer paste replaces a paste that still waits, and a newer fill replaces a fill. An edit that opens in a blank row under a real column drops a waiting paste.
 - If `insert` or `createRow` fails, or a validator refuses the value, the text comes back in an open editor. A column that already exists stays. If the row or column is gone, `onError` reports the lost text.
 - With `onBeforeEditStart`, a text in a blank row is dropped when the cursor leaves before `createRow` answers, because the app decides on each edit.
 - The editor of a blank column is plain text, because the column has no type yet. It calls no `onBeforeEditStart`, `onEditStart`, or `onEditEnd`.

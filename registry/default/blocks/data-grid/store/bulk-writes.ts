@@ -200,7 +200,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(withoutGapRows(s, batch.ops, touchedRows)) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
   const rect = updatedRect(s, updates);
-  const turned = grown && (source === "paste" || (source === "edit" && spareRowShown(s))) ? turnedPage(s, rect.activeCell?.row ?? 0) : null;
+  const turned = grown && (source === "paste" || (source === "edit" && spareRowShown(s))) ? turnedPage(s, (keepCursor ? s.activeCell : rect.activeCell)?.row ?? 0) : null;
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
   // rows grown at the spare row stay last, like a typed one
   const grownView = grown && (viewReordersRows(s) ? viewWithNewLastRows({ ...s, ...page }, batch.nextData) : rebuildRowOpView(s, batch.nextData));

@@ -14,7 +14,8 @@ const plainRows: Row[] = [{ id: "1", a: "x" }];
 
 type Options = {
   rows?: number;
-  extra?: Partial<Pick<DataGridProviderProps<Row>, "spareColumn" | "spareRow" | "rowMarkers" | "readOnly" | "keymap" | "getRowId" | "detail" | "detailHeight" | "defaultDetailExpanded" | "renderDetail" | "onCellKeyDown">>;
+  extra?: Partial<Pick<DataGridProviderProps<Row>, "spareColumn" | "spareRow" | "rowMarkers" | "readOnly" | "keymap" | "getRowId" | "detail" | "detailHeight" | "defaultDetailExpanded" | "renderDetail" | "onCellKeyDown" | "getRowHeight">>;
+  rowHeight?: number;
   /** Runs before the app adds the columns; a rejection refuses them. */
   before?: () => void | Promise<void>;
   define?: (id: string) => Col;
@@ -23,7 +24,7 @@ type Options = {
   blank?: boolean;
 };
 
-async function mount({ rows = 3, extra = {}, before, define = col, first = [col("a"), col("b")], blank = true }: Options = {}) {
+async function mount({ rows = 3, extra = {}, before, define = col, first = [col("a"), col("b")], blank = true, rowHeight }: Options = {}) {
   const inserts: ColumnInsertAt<Row>[] = [];
   const changes: DataChange<Row>[] = [];
   let next = 0;
@@ -36,6 +37,7 @@ async function mount({ rows = 3, extra = {}, before, define = col, first = [col(
         <DataGrid<Row>
           className="h-75 w-[600px]"
           aria-label="Sheet"
+          rowHeight={rowHeight}
           data={data}
           columns={columns}
           spareColumn="grow"
@@ -55,7 +57,7 @@ async function mount({ rows = 3, extra = {}, before, define = col, first = [col(
           }}
           {...extra}
         />
-        <button type="button" data-add-columns="" onClick={() => setColumns((prev) => [...prev, ...["x", "y", "z"].map((id) => col(id))])}>
+        <button type="button" tabIndex={-1} data-add-columns="" onClick={() => setColumns((prev) => [...prev, ...["x", "y", "z"].map((id) => col(id))])}>
           Add columns
         </button>
         <button type="button" data-after="">
@@ -154,6 +156,13 @@ describe("the blank columns on screen", () => {
     await vi.waitFor(() => expect(grid().getAttribute("aria-colcount")).toBe("25"));
     await rest();
     expect([11, 12, 13, 14].map(drawn)).toEqual([true, true, true, true]);
+  });
+
+  it("the lines of the blank rows meet the lines of the blank columns with a fractional row height", async () => {
+    await mount({ rowHeight: 28.5, extra: { getRowHeight: (row) => (row.id === "r0" ? 40 : 28.5) } });
+    const lines = [...document.querySelectorAll('[data-grid-blank-line="9"]')].map((line) => Math.round(line.getBoundingClientRect().bottom));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(new Set(lines).size).toBe(1);
   });
 
   it("a scroll to the end adds columns once, up to 50, and a scroll back gives them back", async () => {
@@ -276,6 +285,31 @@ describe("the blank column editor keeps its text", () => {
     await userEvent.keyboard("!{Enter}");
     await vi.waitFor(() => expect(cellOf(1, 2)?.textContent).toBe("two!"), { timeout: 3000 });
     expect(changes).toHaveLength(2);
+  });
+
+  it.each(["{Escape}", "{Enter}"])("while its own column arrives, takes clicks, and gives the focus back on %s", async (key) => {
+    let answer!: () => void;
+    await mount({ before: () => new Promise<void>((resolve) => (answer = resolve)) });
+    await clickBlank(0, 0);
+    await focused(0, 2);
+    await userEvent.keyboard("one{Enter}");
+    await userEvent.keyboard("two");
+    const input = document.activeElement!;
+    answer();
+    await vi.waitFor(() => expect(cellOf(0, 2)?.textContent).toBe("one"));
+    const box = input.getBoundingClientRect();
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(input);
+    await userEvent.keyboard(key);
+    await focused(key === "{Escape}" ? 1 : 2, 2);
+  });
+
+  it("and Tab from it scrolls the next cell into view", async () => {
+    await mount();
+    await clickBlank(0, 1);
+    await focused(0, 3);
+    await userEvent.keyboard("x{Tab}");
+    await vi.waitFor(() => expect(cellOf(0, 4)).toBeTruthy());
+    await vi.waitFor(() => expect(cellOf(0, 4)!.getBoundingClientRect().right).toBeLessThanOrEqual(grid().getBoundingClientRect().right + 1));
   });
 
   it("for a copy and a paste of text inside it, which the grid leaves alone", async () => {

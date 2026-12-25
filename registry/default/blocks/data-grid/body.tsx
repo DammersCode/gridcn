@@ -533,7 +533,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         {end > start && (layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
         {/* an absolute overlay finds no grid line below the data rows unless an item in the flow makes the tracks */}
         {rowWindow.end > rowCount && <div aria-hidden="true" style={{ gridColumnStart: 1, gridRowStart: rowWindow.end - gridOrigin }} />}
-        {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}
+        {blankCount > 0 && <DataGridBlankRows firstRow={rowCount} start={Math.max(rowWindow.start, rowCount)} end={rowWindow.end} count={blankCount} rowHeight={layoutGeometry.heightOf(rowCount)} top={rowsBottom - canvasBaseOffset} ariaRowIndex={rowGeometry.ariaIndexOf(rowCount) + 1 + ariaRowIndexOffset} />}
         {hasBlankColumns && <DataGridBlankColumns start={rowWindow.start} end={rowWindow.end} geometry={layoutGeometry} top={effectiveHeaderHeight - canvasBaseOffset} ariaRowIndexOf={(row) => rowGeometry.ariaIndexOf(row) + 1 + ariaRowIndexOffset} />}
         {spareMode === "inline" && blankCount === 0 && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>

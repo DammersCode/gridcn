@@ -286,7 +286,7 @@ export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";
 export { buildRollback, rebaseOntoCurrent, type OrphanReverts, type RollbackSource } from "./interaction/rollback";
 export { BLANK_COLUMN_WIDTH } from "./store/blank-columns";
-export { addBlankColumnsOf, blankColumnsOf, blankRowsOf, createSpareRowsOf, dataIndexesOf, replayColumnAction, spareRowOf, takenRowIdsOf } from "./store/api";
+export { addBlankColumnsOf, applyCellUpdatesInPlace, blankColumnsOf, blankRowsOf, createSpareRowsOf, dataIndexesOf, replayColumnAction, spareRowOf, takenRowIdsOf } from "./store/api";
 export type { ColumnReplayResult } from "./store/column-actions";
 export { canonicalLocale, deepMergeLabels, mergeLabelLayers, withLocalLabels, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";

@@ -209,7 +209,8 @@ async function insertAtEnd(kit: StoreKit, count: number): Promise<string[]> {
       emitGridError(kit.api, { code: "column-action-failed", message: get().labels.columnActions.failed, error: new Error("columnActions.insert added no column"), columnId: anchorColumnId ?? undefined });
       break;
     }
-    for (const columnId of shown) emitColumnAction(kit, { ...insertRecord(kit, columnId, anchorColumnId), grown: true });
+    // a redo inserts them one by one, each right of the one before
+    for (const [i, columnId] of shown.entries()) emitColumnAction(kit, { ...insertRecord(kit, columnId, shown[i - 1] ?? anchorColumnId), grown: true });
     added.push(...shown);
   }
   return added;

@@ -49,6 +49,17 @@ function mount(active: ViewCoord): StoreApi<DataGridStoreState> {
 const press = (store: StoreApi<DataGridStoreState>, action: GridAction) =>
   act(() => dispatchGridAction({ action, actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} }));
 
+it.each([{ row: 5, col: 0 }, { row: 1, col: 4 }])("Delete and the row keys act on a selection made while the cursor is on blank cell %o", (active) => {
+  const store = mount(active);
+  press(store, "selectAll");
+  press(store, "clearContents");
+  expect(store.getState().data).toMatchObject([{ name: "" }, { name: "" }]);
+  act(() => store.getState().actions.selectCellAt(active));
+  act(() => store.getState().actions.selectRowAt(0));
+  press(store, "deleteRows");
+  expect(store.getState().data).toMatchObject([{ id: "r1" }]);
+});
+
 const places = [
   ["a blank row", { row: 5, col: 0 }],
   ["a blank column", { row: 1, col: 4 }],

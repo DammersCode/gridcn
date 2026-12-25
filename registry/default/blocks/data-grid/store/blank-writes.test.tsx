@@ -600,3 +600,105 @@ describe("a paste beside blank rows and columns", () => {
     expect(grid.get().data.map((item) => (item as Row)["a"])).toEqual(["a-r0", "p"]);
   });
 });
+
+describe("while the app takes its time", () => {
+  const cells = (grid: ReturnType<typeof mount>) => grid.get().data.map((item) => (item as Row)["b"]);
+  const slowRows = (extra: Extra = {}) => {
+    const waits: (() => void)[] = [];
+    let made = 0;
+    const grid = mount({ extra: { ...extra, createRow: () => new Promise<Row>((resolve) => waits.push(() => resolve({ id: `made${made++}` }))) } });
+    return { grid, nextRow: async () => { await act(async () => waits.shift()?.()); await grid.settle(); }, rowsArrive: async () => { await act(async () => waits.splice(0).forEach((resolve) => resolve())); await grid.settle(); } };
+  };
+
+  it("Tab from the last real column of a blank row goes on to the blank column", async () => {
+    const grid = mount();
+    act(() => grid.get().actions.startEditingAt({ row: 3, col: 1 }, "x"));
+    act(() => grid.get().actions.commitEditing("x", { dx: 1, dy: 0 }));
+    await grid.settle();
+    expect(grid.get().activeCell).toEqual({ row: 3, col: 2 });
+    expect(grid.get().data[3]).toMatchObject({ b: "x" });
+  });
+
+  it("a text typed after a real column was hidden gets the column of its own place", async () => {
+    const grid = mount();
+    grid.type({ row: 0, col: 2 }, "x");
+    await grid.settle();
+    act(() => grid.get().actions.setColumnHidden("b", true));
+    grid.type({ row: 0, col: 2 }, "y");
+    await grid.answer();
+    await grid.answer();
+    expect(grid.extras()).toEqual(["r0.right0=x", "r0.right1=y"]);
+  });
+
+  it("a text that lands on a new page leaves the page of a cursor in the data", async () => {
+    const grid = mount({ extra: { pageSize: 2 } });
+    grid.type({ row: 2, col: 2 }, "x");
+    act(() => grid.get().actions.selectCellAt({ row: 0, col: 0 }));
+    await grid.settle();
+    await grid.answer();
+    expect(grid.extras()).toEqual(["new0.right0=x"]);
+    expect([grid.get().page, grid.get().activeCell]).toEqual([1, { row: 0, col: 0 }]);
+  });
+
+  it("a refused text comes back only after the text that starts in another blank cell", async () => {
+    const { grid, nextRow } = slowRows({ columns: [col("a"), col("b", { type: "number" }), col("c")] });
+    act(() => grid.internal()._landBlankWrites([{ coord: { row: 2, col: 1 }, rowId: null, columnId: "b", text: "abc" }]));
+    await grid.settle();
+    act(() => grid.get().actions.selectCellAt({ row: 2, col: 2 }));
+    act(() => grid.get().actions.startEditingAt({ row: 2, col: 2 }, "x"));
+    for (let i = 0; i < 4; i++) await nextRow();
+    expect(grid.get().editing).toMatchObject({ columnId: "c", initialText: "x" });
+  });
+
+  it("a text that lands in a hidden column leaves the cursor in the blank rows", async () => {
+    const { grid, rowsArrive } = slowRows();
+    grid.type({ row: 4, col: 2 }, "x");
+    await grid.settle();
+    await grid.answer();
+    act(() => grid.get().actions.setColumnHidden("right0", true));
+    act(() => grid.get().actions.selectCellAt({ row: 4, col: 0 }));
+    for (let i = 0; i < 3; i++) await rowsArrive();
+    expect(grid.get().data).toHaveLength(5);
+    expect([grid.extras(), grid.get().activeCell]).toEqual([["made2.right0=x"], { row: 4, col: 0 }]);
+  });
+
+  it("a paste after a paste that still waits lands at its own place", async () => {
+    const grid = mount();
+    grid.paste({ row: 0, col: 2 }, "1\t2\t3");
+    await grid.settle();
+    grid.paste({ row: 1, col: 3 }, "x");
+    await grid.answer();
+    await grid.answer();
+    expect(grid.extras()).toContain("r1.right1=x");
+    expect(grid.ids()).toHaveLength(5);
+  });
+
+  it("a paste beside a waiting text in one blank row lands in that row", async () => {
+    const grid = mount();
+    grid.type({ row: 2, col: 2 }, "x");
+    await grid.settle();
+    grid.paste({ row: 2, col: 3 }, "p");
+    await grid.answer();
+    await grid.answer();
+    expect(grid.extras()).toEqual(["new0.right0=x", "new0.right1=p"]);
+  });
+
+  it("a paste lands while the user types in another cell, and leaves that editor and its cursor alone", async () => {
+    const grid = mount();
+    grid.paste({ row: 0, col: 1 }, "p\tq");
+    await grid.settle();
+    act(() => grid.get().actions.startEditingAt({ row: 1, col: 0 }, "typed"));
+    await grid.answer();
+    expect([cells(grid), grid.extras()]).toEqual([["p", "b-r1"], ["r0.right0=q"]]);
+    expect(grid.get()).toMatchObject({ activeCell: { row: 1, col: 0 }, editing: { coord: { row: 1, col: 0 }, initialText: "typed" } });
+  });
+
+  it("a paste that lands late leaves the cursor where the user went", async () => {
+    const grid = mount();
+    grid.paste({ row: 0, col: 2 }, "p");
+    await grid.settle();
+    act(() => grid.get().actions.selectCellAt({ row: 1, col: 0 }));
+    await grid.answer();
+    expect([grid.extras(), grid.get().activeCell]).toEqual([["r0.right0=p"], { row: 1, col: 0 }]);
+  });
+});

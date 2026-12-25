@@ -13,9 +13,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - A drag of the fill handle to the right over blank columns creates the columns it covers and fills them, as one change and one undo.
 - Added `enablePasteNewColumns`: with `false`, a paste past the last column is cut also while blank columns show.
 - Changed Tab in a grid with `spareColumn`: it moves the cell. Escape, then Tab leaves the grid. Other grids keep their Tab.
-- Added to `data-grid-sdk`: `blankRowsOf`, `blankColumnsOf`, `addBlankColumnsOf`, `BLANK_COLUMN_WIDTH`, `useDataGridLayoutGeometry`, `History.top`, and an optional `end` for `applyInlineScrollDelta`. An inserted column in `onColumnAction` carries `grown: true` when a write past the last column asked for it.
+- Added to `data-grid-sdk`: `blankRowsOf`, `blankColumnsOf`, `addBlankColumnsOf`, `applyCellUpdatesInPlace`, `BLANK_COLUMN_WIDTH`, `useDataGridLayoutGeometry`, `History.top`, and an optional `end` for `applyInlineScrollDelta`. An inserted column in `onColumnAction` carries `grown: true` when a write past the last column asked for it.
 - **Breaking:** `ColumnInsertAt` requires `count`, the number of columns to add. Code that builds the object by hand, such as a test, needs the field. An `insert` that ignores it still works: the grid calls it again for the missing columns. <!-- row: column-insert-count -->
 - Fixed a row that vanished while its save was pending: with `useDataGridServerRows({ mode: "scroll" })` and a `totalRowCount`, a reload dropped a new last row until the save settled. Two rows typed one after the other could reach the server with the same `index`, and so in reverse order.
+- Fixed Delete and the row shortcuts after Ctrl+A or a row selection while the cursor is on the spare row: they did nothing.
 - Fixed the pinned rows of a grid with row markers: the number or checkbox of the row below no longer shows through.
 - Fixed Tab after typing into the spare row: the focus came back to the new row instead of leaving the grid.
 - Fixed an open edit on the spare row that closed, and lost its text, when a push, `insertRows`, or `deleteRows` changed the rows.
