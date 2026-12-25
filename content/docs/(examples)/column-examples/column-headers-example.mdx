@@ -36,8 +36,9 @@ export const columns = defineColumns<Row>()([
     type: "number",
     sortIndicator: false,
     header: (
-      <span>
-        Logins <DataGridSortIndicator columnId="score" />
+      <span className="flex min-w-0 items-center">
+        <span className="truncate">Logins</span>
+        <DataGridSortIndicator columnId="score" />
       </span>
     ),
   },

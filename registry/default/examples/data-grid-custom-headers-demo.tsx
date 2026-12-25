@@ -31,9 +31,9 @@ const columns = defineColumns<DemoRow>()([
     id: "name",
     sortIndicator: false,
     header: (
-      <span className="flex items-center gap-1.5">
+      <span className="flex min-w-0 items-center gap-1.5">
         <User className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        Name
+        <span className="truncate">Name</span>
         <SortStateIcon
           columnId="name"
           unsorted={unsortedIcon}
@@ -51,8 +51,8 @@ const columns = defineColumns<DemoRow>()([
     id: "score",
     sortIndicator: false,
     header: (
-      <span className="flex items-center gap-1.5">
-        Logins (30 days)
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate">Logins (30 days)</span>
         <SortStateIcon
           columnId="score"
           unsorted={unsortedIcon}

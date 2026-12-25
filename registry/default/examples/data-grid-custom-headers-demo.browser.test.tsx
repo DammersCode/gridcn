@@ -28,6 +28,19 @@ function nameOrder(grid: HTMLElement): string[] {
 }
 
 describe("data-grid-custom-headers-demo", () => {
+  it("cuts a custom header that is wider than its column and keeps the icon in view", async () => {
+    await render(<DataGridCustomHeadersDemo />);
+    await vi.waitFor(() => expect(demoGrid()).toBeVisible());
+    const score = headerByLabel(demoGrid(), "Logins (30 days)");
+    score.style.width = "90px";
+    const label = score.querySelector<HTMLElement>(".truncate")!;
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    expect(score.scrollHeight).toBeLessThanOrEqual(score.clientHeight);
+    const icon = score.querySelector("svg")!.getBoundingClientRect();
+    expect(icon.width).toBe(14);
+    expect(icon.right).toBeLessThanOrEqual(score.getBoundingClientRect().right);
+  });
+
   it("clicking a header sorts, and the custom header icons cycle minus -> asc -> desc", { timeout: 30_000 }, async () => {
     await render(<DataGridCustomHeadersDemo />);
     await vi.waitFor(() => expect(headerByLabel(demoGrid(), "Name").querySelector("svg.lucide-minus")).not.toBeNull(), { timeout: 5_000 });
