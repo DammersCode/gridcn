@@ -90,6 +90,11 @@ export function TasksGrid() {
 - `rowScope` applies to every row on the path. A match below a row of another tenant does not keep the rows above that row.
 - An unknown parent id answers an empty list. Store each parent id in the letter case of its key, because `childCount` compares letter case.
 - A row whose parent id matches no row is in no list, and neither is a cycle of rows without a top-level row.
+- Every request counts its list. Keep `rowCount` at its default, because the grid sizes each list from `totalRowCount`.
+
+<Callout type="warn" title="A bulk write reads every level">
+  `selection`, `filterValues`, and `aggregates` read the matching rows at every level. "All matching" includes rows under closed parents, which the grid does not count. It leaves out a parent that a list keeps only for a match below it. Check the count of `selection` before a bulk write. See [Query the selected rows](/docs/rows-live-data/query-selected-rows#which-rows-match).
+</Callout>
 
 A filtered list reads the matching rows of the whole table, then climbs to their parents by primary key. No parent is read twice, so a cycle ends. On the maintainer's machine, a filter that matched 1,000 of 100,000 rows took 20 ms on SQLite and 140 ms on PostgreSQL (PGlite).
 
