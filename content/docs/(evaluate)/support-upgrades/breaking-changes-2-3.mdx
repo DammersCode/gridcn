@@ -6,7 +6,7 @@ type: reference
 aliases: ["2.3 breaking changes", "changed in 2.3"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0`, `## 2.3.2`, `## 2.3.3`, `## 2.3.5`, or `## 2.4.0`. A row tagged "(2.3.3)" changes behavior that 2.3.0 to 2.3.2 had. No prop, hook, or export left the grid.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.3.0`, `## 2.3.2`, `## 2.3.3`, or `## 2.3.5`. A row tagged "(2.3.3)" changes behavior that 2.3.0 to 2.3.2 had. No prop, hook, or export left the grid.
 
 ## Types [#types]
 
@@ -24,7 +24,6 @@ TypeScript reports each of these rows. A grid that does not name the type needs 
 | <span id="required-get-row-id" />`getRowId` of `DataGrid`, `DataGridProvider`, `useDataGridStoreProps`, `useDataGridState`, `useDataGridServerRows`, and `applyChange` (2.3.5) | Optional for every row type | Required for a row type without a string or number `id`, or with an optional `id` | Pass `getRowId`, or make `id` required in the row type. See [Required row ids](#required-row-ids). |
 | <span id="state-result-get-row-id" />`UseDataGridStateResult` (2.3.5) | `getRowId` can be `undefined` | `getRowId` is always a function | Add `getRowId` where you build the result, for example in a test. |
 | <span id="spreadsheet-labels" />`DataGridLabels` | Has no spreadsheet labels | Requires the groups `spareRow`, `headerEnd`, and `columnActions` | Add the groups to a complete labels object. The `labels` prop takes a part and needs no change. |
-| <span id="column-insert-count" />`ColumnInsertAt` (2.4.0) | No `count` | `count` is required | Add `count: 1` to code that builds the object by hand, such as a test. An `insert` that ignores it still works: the grid calls it again for the missing columns. |
 
 ### Required row ids [#required-row-ids]
 
@@ -51,6 +50,7 @@ A literal `data={[]}`, or a grid without `data`, still compiles without `getRowI
 ## Related
 
 - [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2)
+- [2.4 breaking changes](/docs/support-upgrades/breaking-changes-2-4)
 - [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing)
 - [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)
 - [Version policy and changelog](/docs/support-upgrades/version-policy-changelog)

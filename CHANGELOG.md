@@ -7,7 +7,7 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 2.4.0 - 2026-12-25
 
 - Added a growing sheet: `spareRow="grow"` and `spareColumn="grow"` show blank rows and columns around the data, and more follow as the user scrolls or moves the cursor. A write into a blank cell creates every row and column up to it as one change and one undo step. A paste past the edge and a fill down do the same. A number shows a fixed count. (#114)
 - A drag of the fill handle to the right over blank columns creates the columns it covers and fills them, as one change and one undo.

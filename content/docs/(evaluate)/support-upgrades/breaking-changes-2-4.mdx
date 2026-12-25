@@ -1,0 +1,24 @@
+---
+title: 2.4 breaking changes
+icon: TriangleAlert
+description: The breaking change from 2.3 to 2.4 with the 2.3 form, the 2.4 form, and the change to make in your code.
+type: reference
+aliases: ["2.4 breaking changes", "changed in 2.4"]
+---
+
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) under `## 2.4.0`. No prop, hook, or export left the grid.
+
+## Types [#types]
+
+TypeScript reports this row. A grid that does not name the type needs no change.
+
+| Change | 2.3 | 2.4 | What to change |
+|---|---|---|---|
+| <span id="column-insert-count" />`ColumnInsertAt` | No `count` | `count` is required | Add `count: 1` to code that builds the object by hand, such as a test. An `insert` that ignores it still works: the grid calls it again for the missing columns. |
+
+## Related
+
+- [2.3 breaking changes](/docs/support-upgrades/breaking-changes-2-3)
+- [Sheet grid](/docs/editing-cells/sheet-grid)
+- [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)
+- [Version policy and changelog](/docs/support-upgrades/version-policy-changelog)
