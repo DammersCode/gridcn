@@ -7,7 +7,7 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 2.4.1 - 2026-12-25
 
 - Fixed the custom headers of `data-grid-custom-headers-demo` and `data-grid-playground-demo`: in a narrow column the text ends with an ellipsis, as a string header does. It wrapped and left the header row.
 - Fixed the double frame in five demos whose grid sits in a box with its own border, such as `data-grid-date-picker-demo`.
