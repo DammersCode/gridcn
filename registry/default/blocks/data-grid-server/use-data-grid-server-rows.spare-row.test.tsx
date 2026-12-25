@@ -125,6 +125,57 @@ describe("the spare row of a scroll source", () => {
   });
 });
 
+it("keeps an edit of a new last row when an older answer brings that row back", async () => {
+  type Note = Row & { note: string };
+  const noteColumns = defineColumns<Note>()([{ id: "name", header: "Name", accessorKey: "name" }, { id: "note", header: "Note", accessorKey: "note" }] as const);
+  const first = [0, 1].map((index): Note => ({ ...rowAt(index), note: "" }));
+  const added: Note = { id: "new", name: "", note: "" };
+  const requests: { start: number; answer: (rows: Note[], totalRowCount: number) => Promise<void> }[] = [];
+  let server!: UseDataGridServerRowsScrollResult<Note>;
+  let store!: StoreApi<DataGridStoreState>;
+  function Probe() {
+    useStoreProbe((s) => (store = s));
+    return null;
+  }
+  function Harness() {
+    server = useDataGridServerRows<Note>({
+      mode: "scroll",
+      loadDelayMs: 0,
+      blockSize: 2,
+      overscan: 0,
+      fetchRows: ({ start }) => new Promise((resolve) => requests.push({ start, answer: (rows, totalRowCount) => act(async () => resolve({ rows, totalRowCount })) })),
+      onSave: () => new Promise<void>(() => {}),
+    });
+    return (
+      <DataGridProvider {...server.providerProps} columns={noteColumns}>
+        <DataGridRoot>
+          <Probe />
+        </DataGridRoot>
+      </DataGridProvider>
+    );
+  }
+  render(<Harness />);
+  const next = async (start: number) => {
+    await waitFor(() => expect(requests.some((request) => request.start === start)).toBe(true));
+    return requests.splice(requests.findIndex((request) => request.start === start), 1)[0]!;
+  };
+  const showRows = () => act(() => server.gridProps.onRenderedRowsChange?.({ start: 0, end: 3 }));
+  const edit = (prev: Note, row: Note, columnId: "name" | "note") =>
+    act(() => store.getState().actions.commitChange({ source: "edit", ops: [{ type: "update", rowId: "new", row, prev, cells: [{ columnId, value: row[columnId], prev: prev[columnId] }] }] }));
+
+  await (await next(0)).answer(first, 2);
+  showRows();
+  act(() => store.getState().actions.commitChange({ source: "edit", ops: [{ type: "insert", index: 2, rowId: "new", row: added }] }));
+  await (await next(0)).answer(first, 3);
+  showRows();
+  const older = await next(2);
+  const named = { ...added, name: "1" };
+  edit(added, named, "name");
+  edit(named, { ...named, note: "2" }, "note");
+  await older.answer([added], 3);
+  await waitFor(() => expect(store.getState().data[2]).toEqual({ id: "new", name: "1", note: "2" }));
+});
+
 describe("the spare row of a pages source", () => {
   function pagesSetup(total: number) {
     const table = Array.from({ length: total }, (_, i) => rowAt(i));

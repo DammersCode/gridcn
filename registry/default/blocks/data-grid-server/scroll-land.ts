@@ -250,7 +250,14 @@ function pendingTail<TData, TCursor>(env: ScrollEnv<TData, TCursor>, { read, ran
     // a row that stays last must not also return to the slot it had
     tail.forEach((row, index) => row !== undefined && coreOf(env).orphans.delete(idOf(row, known + index)));
     const answered = new Set(read.rows.map((row, index) => (row === undefined ? undefined : idOf(row, range.start + index))));
-    return tail.filter((row, index) => row !== undefined && !answered.has(idOf(row, known + index)));
+    return tail.filter((row, index) => {
+      if (row === undefined) return false;
+      const id = idOf(row, known + index);
+      if (!answered.has(id)) return true;
+      // the block that carries the row reads its local copy from here, with the edits made while it was last
+      coreOf(env).displaced.set(id, row);
+      return false;
+    });
   };
 }
 

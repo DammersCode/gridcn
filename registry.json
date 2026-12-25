@@ -4014,6 +4014,7 @@
       "registryDependencies": [
         "DammersCode/gridcn/data-grid",
         "DammersCode/gridcn/data-grid-fill",
+        "DammersCode/gridcn/data-grid-history",
         "DammersCode/gridcn/data-grid-server"
       ],
       "files": [
