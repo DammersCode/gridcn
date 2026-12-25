@@ -137,7 +137,7 @@ The route must pass `context` when the factory sets `rowScope`. A missing value,
 - Text tests ignore letter case. A filter row of a column with `matchCase` carries `matchCase: true`, and the layer then compares case. Set `caseSensitive` on the column to compare case for every request.
 - Quick search splits the text into words, as the grid does. Every word must match some column with `searchable`, case-insensitive.
 - Every sort ends with the primary key, so a page never repeats a row. NULL values sort last in both directions.
-- The count runs for the first scroll block and for every page. `rowCount: "always"` counts every request. Use it on a scroll grid that writes rows, because the first-block count goes stale after a save. `rowCount: "none"` never counts, and the answer carries `hasMore`.
+- The count runs for the first scroll block, for every page, and for every tree request. `rowCount: "always"` counts every request. Use it on a scroll grid that writes rows, because the first-block count goes stale after a save. `rowCount: "none"` never counts, and the answer carries `hasMore`.
 
 Values reach the database only as bound parameters. A column, an operator, and a direction come from closed tables, never from the request. The request limits cap the size of the filter tree, the lists, and the text.
 

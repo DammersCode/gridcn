@@ -75,6 +75,8 @@ describe.each(NAMES)("tree requests on %s", (name) => {
     expect(shape(await query.fetchRows(ask("1", { sorts })))).toEqual([[3, 0], [7, 0], [2, 1]]);
     const second = await query.fetchRows(ask("1", { sorts }, { page: 2, pageSize: 2 }));
     expect([shape(second), second.totalRowCount]).toEqual([[[2, 1]], 3]);
+    const block = await query.fetchRows(ask("1", { sorts }, { start: 2, end: 4 }));
+    expect([shape(block), block.totalRowCount]).toEqual([[[2, 1]], 3]);
     const uncounted = await harness(name).items({ rowCount: "none" }).fetchRows(ask("1", {}, { start: 0, end: 2 }));
     expect([shape(uncounted), uncounted.hasMore, "totalRowCount" in uncounted]).toEqual([[[2, 1], [3, 0]], true, false]);
   });

@@ -28,7 +28,7 @@ import {
 import { type AggregatesPlan, FALSE, type GroupsPlan, type Operand, type OrderTerm, type PlanOf, type Predicate, type QueryRequestKind, type RowsPlan, TRUE, type Test, type ValuesPlan, combine, leaf, negate, treeWhere } from "./plan";
 import { parseTree } from "./parse-tree";
 
-/** How often a rows request also counts the result: the first scroll block (default), every request, or never. */
+/** How often a rows request also counts the result: the first scroll block (default), every request, or never. The default counts every request of a page or a tree. */
 export type RowCountMode = "firstBlock" | "always" | "none";
 
 /** The options of `parseQuery`. */
@@ -265,7 +265,7 @@ function parseRows(input: Raw, ctx: Ctx, rowCount: RowCountMode, allowGroups: bo
     return plan;
   }
   const orderBy = grouping ? sorts.filter((term) => !grouping.levels.includes(term.column) || ctx.map.tieBreaker.includes(term.column)) : sorts;
-  const runCount = paged ? rowCount !== "none" : rowCount === "always" || (rowCount === "firstBlock" && rowRange.start === 0);
+  const runCount = paged || tree ? rowCount !== "none" : rowCount === "always" || (rowCount === "firstBlock" && rowRange.start === 0);
   return { kind: "rows", where, orderBy, rowRange, runCount, projection: ctx.map.visible, ...(tree ? { tree } : {}) };
 }
 
