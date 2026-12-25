@@ -9,7 +9,7 @@ import { parseSelection, selectionBodyBytes } from "./parse-selection";
 import type { AggregatesPlan, GroupsPlan, Operand, Predicate, RowsPlan, Test, TreePlan, ValuesPlan } from "./plan";
 import { combine, leaf, treeWhere } from "./plan";
 import { type RowScope, rowScopePredicate } from "./row-scope";
-import { serializeRow, serializeValue, significantDigits } from "./serialize-row";
+import { isWhole, serializeRow, serializeValue, significantDigits } from "./serialize-row";
 import { toSafeText } from "./safe-text";
 import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, scopeWrites, validateChange } from "./validate-change";
 import { type ParsedImportRows, readImportRows } from "./parse-import-rows";
@@ -606,7 +606,7 @@ const MAX_AGGREGATE_TEXT = 1024;
 function numberAggregate(raw: unknown): number | string | null {
   const text = typeof raw === "number" ? "" : toSafeText(raw).trim();
   const n = Number(raw);
-  if (text.length <= MAX_AGGREGATE_TEXT && DECIMAL_TEXT.test(text) && significantDigits(text) > 15 && !Number.isSafeInteger(n)) return text;
+  if (text.length <= MAX_AGGREGATE_TEXT && DECIMAL_TEXT.test(text) && significantDigits(text) > 15 && !isWhole(text, n)) return text;
   return Number.isFinite(n) ? n : null;
 }
 

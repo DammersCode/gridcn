@@ -4,6 +4,7 @@ import type { AdapterCapabilities } from "./create-grid-query";
 import { LIKE_ESCAPE, escapeLike } from "./like";
 import type { GroupsPlan, Operand, OrderTerm, Predicate, Test, ValuesPlan } from "./plan";
 import { toSafeText } from "./safe-text";
+import { significantDigits } from "./serialize-row";
 
 /** What a SQL adapter that renders through {@link createSqlRenderer} supports on `dialect`. */
 export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): AdapterCapabilities {
@@ -47,6 +48,15 @@ const KEY_SQL: Readonly<Record<"gt" | "lt" | "eq", string>> = { gt: " > ", lt: "
 
 const PG_ARRAY_TYPES: Readonly<Record<Exclude<NumericType, "float">, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", decimal: "numeric[]" };
 
+/**
+ * The forms of a decimal that equal a stored SQLite value: its digits for a TEXT column, and the double for a stored
+ * number or the `2.0` that SQLite writes for one. A double that loses digits stays out, so it matches no other value.
+ */
+function sqliteDecimalForms(digits: string): (string | number)[] {
+  const n = Number(digits);
+  return significantDigits(digits) <= 15 || String(n) === digits ? [digits, n] : [digits];
+}
+
 const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.toString() : toSafeText(value.v));
 
 /** The CTE that holds the group keys of one pivot page, and its key column. */
@@ -85,6 +95,11 @@ function sqlParts<S>(a: SqlAlgebra<S>) {
     }
   }
 
+  /** The bound values that equal `value`, as an `IN` list holds them: one, or the forms of a SQLite decimal. */
+  function equals(value: Operand, column: PlanColumn): S[] {
+    return !pg && column.numeric === "decimal" ? sqliteDecimalForms(toSafeText(value.v)).map(param) : [operand(value, column)];
+  }
+
   function blank(column: PlanColumn, negate: boolean): S {
     const col = ref(column);
     if (!isTextual(column) || column.keepBlankText || column.native) return cat(col, raw(negate ? " IS NOT NULL" : " IS NULL"));
@@ -110,18 +125,18 @@ function sqlParts<S>(a: SqlAlgebra<S>) {
   const withBlankGuard = (column: PlanColumn, body: S): S =>
     isTextual(column) && !column.keepBlankText && !column.native ? group(cat(body, raw(" AND "), ref(column), raw(" <> ''"))) : body;
 
-  return { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard };
+  return { raw, param, cat, ref, pg, join, group, subject, operand, equals, blank, like, withBlankGuard };
 }
 
 type SqlParts<S> = ReturnType<typeof sqlParts<S>>;
 
 /** The membership tests: a set filter's value list and a bound id list. */
-function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, blank }: SqlParts<S>) {
+function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, equals, blank }: SqlParts<S>) {
   function inList(column: PlanColumn, test: Extract<Test, { k: "in" }>): S {
     const col = ref(column);
     const folded = !test.caseSensitive && isTextual(column);
     const lhs = folded ? cat(raw("lower("), subject(column), raw(")")) : subject(column);
-    const list = group(join(test.values.map((value) => (folded ? cat(raw("lower("), operand(value, column), raw(")")) : operand(value, column))), ", "));
+    const list = group(join(test.values.flatMap((value) => (folded ? cat(raw("lower("), operand(value, column), raw(")")) : equals(value, column))), ", "));
     const member = cat(lhs, raw(" IN "), list);
     if (!test.negate) return test.blank ? group(cat(member, raw(" OR "), blank(column, false))) : member;
     if (test.blank) return group(cat(lhs, raw(" NOT IN "), list, raw(" AND "), blank(column, true)));
@@ -153,7 +168,7 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
 
 /** The filter predicate of a plan over the algebra `a`. */
 function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
-  const { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard } = parts;
+  const { raw, param, cat, ref, pg, join, group, subject, operand, equals, blank, like, withBlankGuard } = parts;
   const { inList, idList } = sqlLists(parts);
 
   /** The matches, and the ids above them: a climb by primary key. `UNION` drops an id already found, so a cycle ends and no row is walked twice. */
@@ -169,14 +184,22 @@ function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: R
     ));
   }
 
+  /** `col = value`, or its negation, over every bound form of the value. */
+  function equality(column: PlanColumn, value: Operand, negate: boolean): S {
+    const forms = equals(value, column);
+    const [only] = forms;
+    if (forms.length === 1 && only !== undefined) return cat(ref(column), raw(negate ? " <> " : " = "), only);
+    return cat(ref(column), raw(negate ? " NOT IN " : " IN "), group(join(forms, ", ")));
+  }
+
   function test(column: PlanColumn, t: Test): S {
     const col = ref(column);
     switch (t.k) {
       case "eq":
       case "exact":
-        return cat(col, raw(" = "), operand(t.value, column));
+        return equality(column, t.value, false);
       case "ne":
-        return group(cat(col, raw(" <> "), operand(t.value, column), raw(" OR "), col, raw(" IS NULL")));
+        return group(cat(equality(column, t.value, true), raw(" OR "), col, raw(" IS NULL")));
       case "blank":
         return blank(column, t.negate);
       case "text": {

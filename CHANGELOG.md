@@ -7,6 +7,11 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Fixed a decimal with a very small fraction, such as `2.000000000000000000001`, in a `decimal` column without `scale`: the query layer answered the number `2` in rows, group keys, and aggregates. A grouped grid then threw, because the key `2` came twice. The value comes as its text. (#149)
+- Fixed the query layer on SQLite for a decimal in a TEXT column: a group of a whole number opened with no rows, and `equals`, `notEquals`, and the set filters missed values such as `2` or `0.00001`. (#149)
+
 ## 2.5.0 - 2026-12-25
 
 - Added tree rows to the query layer. Set `parentKey: true` on the parent id column of the column map, and `fetchRows` of the Drizzle, Kysely, Prisma, and Supabase adapters answers the `tree` requests of `useDataGridServerRows`. Each row carries `childCount` for `hasChildren`. A filter or a search keeps the parents of a match at every level. Without `parentKey`, a `tree` request stays `unsupported`. (#109)

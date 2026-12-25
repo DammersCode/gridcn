@@ -46,9 +46,13 @@ function numberValue(value: unknown, column: PlanColumn): number | string | null
   if (text === "") return null;
   if (column.scale !== undefined) return text;
   const n = Number(text);
-  const exact = Number.isFinite(n) && (Number.isSafeInteger(n) || column.numeric === "float" || (column.numeric === "decimal" && significantDigits(text) <= 15));
+  const exact = Number.isFinite(n) && (isWhole(text, n) || column.numeric === "float" || (column.numeric === "decimal" && significantDigits(text) <= 15));
   return exact ? n : text;
 }
+
+const WHOLE_TEXT = /^-?\d+(?:\.0*)?$/;
+/** Whether `n`, read from `text`, is a whole number with every digit. The text decides, because a tiny fraction rounds to a whole `n`. */
+export const isWhole = (text: string, n: number): boolean => Number.isSafeInteger(n) && WHOLE_TEXT.test(text);
 
 // Every decimal of at most 15 significant digits survives Number and back; a longer one stays a string.
 export function significantDigits(text: string): number {

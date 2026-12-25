@@ -340,6 +340,8 @@ describe("createGridQuery number aggregates", () => {
 
   it("answers a string when the value has more than 15 significant digits", async () => {
     expect(await answerFor({ n: 9007199254740993n, d: "123456789012345.67" })).toEqual({ n: "9007199254740993", d: "123456789012345.67" });
+    expect(await answerFor({ n: 2, d: "2.000000000000000000001" })).toEqual({ n: 2, d: "2.000000000000000000001" });
+    expect(await answerFor({ n: 2, d: "1234567890123456.000" })).toEqual({ n: 2, d: 1234567890123456 });
   });
 
   it("answers avg as a number, also beyond 15 digits", async () => {
