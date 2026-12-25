@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { operatorsForColumnType, MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { defineColumnMap } from "./column-map";
+import { defineColumnMap, mapOf } from "./column-map";
 import { assertCustomOperatorHandlers, createGridQuery, type GroupsAnswer, type QueryExecutor, type RowsAnswer } from "./create-grid-query";
 import { defaultOperatorsFor, describeFilterOperators } from "./describe-filter-operators";
 import { QueryError } from "./errors";
@@ -546,6 +546,11 @@ describe("createGridQuery pivot", () => {
     const { executor } = pivotExecutor(["a"], 1, () => [["12.50"]]);
     const answer = (await createGridQuery({ columns: pivotColumns, executor }).fetchRows(ask(aggregates))) as GroupsAnswer;
     expect(answer.groups[0]!.pivotCells).toEqual([12.5]);
+  });
+
+  it("answers a whole number from a decimal text with a zero fraction, and the text for any other fraction it cannot hold", () => {
+    const column = mapOf(columns).byId.get("note")!;
+    expect(["1234567890123456.000", "-2.000", "0", "2.000000000000000000001", "-1234567890123456.5"].map((text) => serializeValue(text, column))).toEqual([1234567890123456, -2, 0, "2.000000000000000000001", "-1234567890123456.5"]);
   });
 
   it("reads a decimal cell beyond 15 digits as its nearest number", async () => {

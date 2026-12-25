@@ -4,7 +4,7 @@ import type { AdapterCapabilities } from "./create-grid-query";
 import { LIKE_ESCAPE, escapeLike } from "./like";
 import type { GroupsPlan, Operand, OrderTerm, Predicate, Test, ValuesPlan } from "./plan";
 import { toSafeText } from "./safe-text";
-import { significantDigits } from "./serialize-row";
+import { decimalToString, parseDecimal } from "./operands";
 
 /** What a SQL adapter that renders through {@link createSqlRenderer} supports on `dialect`. */
 export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): AdapterCapabilities {
@@ -54,7 +54,8 @@ const PG_ARRAY_TYPES: Readonly<Record<Exclude<NumericType, "float">, string>> = 
  */
 function sqliteDecimalForms(digits: string): (string | number)[] {
   const n = Number(digits);
-  return significantDigits(digits) <= 15 || String(n) === digits ? [digits, n] : [digits];
+  const kept = parseDecimal(String(n));
+  return kept && decimalToString(kept) === digits ? [digits, n] : [digits];
 }
 
 const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.toString() : toSafeText(value.v));
@@ -143,10 +144,24 @@ function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, 
     return group(cat(col, raw(" IS NULL OR "), lhs, raw(" NOT IN "), list));
   }
 
+  /** A SQLite decimal list as one JSON text. `json_each` values take no column affinity, so each double also comes as the text that SQLite writes for it. */
+  function sqliteDecimalIds(values: readonly Operand[]): S {
+    const real = (n: number): string => (/[.e]/.test(String(n)) ? String(n) : `${n}.0`);
+    const items = values.flatMap((value) => sqliteDecimalForms(idText(value))).map((form) => (typeof form === "number" ? real(form) : JSON.stringify(form)));
+    const list = '"gridcn_ids"';
+    return cat(raw(`(WITH ${list} AS (SELECT value FROM json_each(`), param(`[${items.join(",")}]`), raw(`)) SELECT value FROM ${list} UNION ALL SELECT CAST(value AS TEXT) FROM ${list} WHERE typeof(value) = 'real')`));
+  }
+
   /** One bound list: a PostgreSQL array of the key type, a JSON array text on SQLite. */
   function idList(column: PlanColumn, t: Extract<Test, { k: "ids" }>): S {
     if (!pg) {
-      // A decimal stays a JSON string: the column's affinity then converts it, where a JSON number never matches a text column.
+      if (column.numeric === "decimal") {
+        const col = ref(column);
+        if (!t.negate) return cat(col, raw(" IN "), sqliteDecimalIds(t.values));
+        // An excluded `2.5` also excludes a stored text `2.50`, whose row id is the same.
+        const trimmed = cat(raw("CASE WHEN typeof("), col, raw(") = 'text' AND instr("), col, raw(", '.') AND NOT instr(lower("), col, raw("), 'e') THEN rtrim(rtrim("), col, raw(", '0'), '.') ELSE "), col, raw(" END"));
+        return cat(trimmed, raw(" NOT IN "), sqliteDecimalIds(t.values));
+      }
       // An excluded uuid in another case than its stored text would select the row, so exclusion folds case; selection
       // compares the stored form exactly and keeps the key index.
       const folded = t.negate && column.native === "uuid";
@@ -223,7 +238,7 @@ function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: R
       case "key":
         // The bare column, no `::text` cast and no blank guard, so the comparison follows ORDER BY (a native enum sorts by declaration).
         if (t.op === "null" || !t.value) return cat(col, raw(" IS NULL"));
-        // As in `idList`, a SQLite decimal binds as text, so the column's own affinity converts it, never a JS double.
+        // A SQLite decimal binds as text, so the column's own affinity converts it, never a JS double.
         if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL[t.op]), param(t.value.v));
         return cat(col, raw(KEY_SQL[t.op]), operand(t.value, column));
       case "kept":
