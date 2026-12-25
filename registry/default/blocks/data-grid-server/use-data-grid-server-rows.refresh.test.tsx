@@ -141,7 +141,10 @@ describe("refresh in place, pages mode", () => {
 
   it("keeps the value of a row whose save is pending and refreshes the other rows", async () => {
     const t = setupPages();
-    await waitFor(() => expect(t.server().loading).toBe(false));
+    await waitFor(() => {
+      expect(t.server().loading).toBe(false);
+      expect(t.state().data).toBe(t.server().providerProps.data);
+    });
     act(() => t.state().actions.commitCellValue({ rowId: "r3", columnId: "name" }, "Saved"));
     t.setSuffix("!");
     act(() => t.server().refresh());
