@@ -196,7 +196,7 @@ type OptionListProps = { listId: string; label: string; model: EditorModel; togg
 function OptionList({ listId, label, model, toggle, create, createLabel }: OptionListProps) {
   const { list, draft, highlighted, canCreate, optionCount, setActive, text } = model;
   return (
-    <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={label} className={cn("max-h-60 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", optionCount === 0 && "hidden")}>
+    <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={label} className={cn("max-h-60 min-h-9 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", optionCount === 0 && "hidden")}>
       {list.map((entry, index) => {
         const checked = draft.includes(entry.value);
         return (
@@ -270,7 +270,7 @@ export function MultiSelectEditor(props: EditorProps) {
         aria-label={columnLabel}
         align={align}
         dir={dir}
-        className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none"
+        className="flex max-h-(--available-height) w-64 flex-col gap-0 overflow-y-auto p-0 data-open:animate-none data-closed:animate-none"
         // The active cell moved on Enter, so the trigger in the old cell is the wrong target; a control the user moved to keeps the focus.
         finalFocus={() => {
           const holder = document.activeElement;

@@ -1,13 +1,14 @@
 import axe from "axe-core";
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { clickFocusesButton, focusScrollRevealsTextarea, hasCdp, pressWithoutFocus } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { untilStable } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
@@ -98,6 +99,21 @@ describe("comments: accessibility and focus", () => {
     expect(getComputedStyle(popup()!).outlineStyle).toBe("solid");
     await userEvent.keyboard("{ArrowDown}");
     await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
+  });
+
+  it("a long thread stays inside a low window", async () => {
+    await page.viewport(900, 260);
+    onTestFinished(() => page.viewport(414, 896));
+    const defaultComments = Array.from({ length: 8 }, (_, i) => comment({ id: `c${i}`, author: bob }));
+    await render(<Harness options={{ defaultComments }} />);
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell", { name: "Item 1" }).click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    await untilStable(() => JSON.stringify(popup()!.getBoundingClientRect()));
+    const box = popup()!.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(260);
   });
 
   it("a writable thread whose comments have no buttons takes Tab, so the keyboard scrolls it", async ({ skip }) => {

@@ -203,7 +203,7 @@ function SetValueInput(props: SetValueBodyProps & { ariaLabel: string; summary: 
           </Button>
         }
       />
-      <PopoverContent align="start" className="w-64" aria-label={ariaLabel}>
+      <PopoverContent align="start" className="flex max-h-(--available-height) w-64 flex-col overflow-y-auto" aria-label={ariaLabel}>
         <SetValueBody {...body} />
       </PopoverContent>
     </Popover>

@@ -378,8 +378,8 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           </Button>
         }
       />
-      <PopoverContent align="start" className="flex w-max min-w-[min(26.25rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-3.5 p-4">
-        <div data-grid-filter-menu="" className="flex flex-col gap-3.5">
+      <PopoverContent align="start" className="flex max-h-(--available-height) w-max min-w-[min(26.25rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-3.5 overflow-y-auto p-4">
+        <div data-grid-filter-menu="" className="flex min-h-0 flex-col gap-3.5">
           <div className="@container flex items-center justify-between gap-2">
             <PopoverTitle className="leading-none text-muted-foreground">{labels.toolbar.filter}</PopoverTitle>
             <ButtonGroup>
@@ -393,7 +393,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
             {announcement}
           </div>
           {filters.length > 0 && (
-            <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+            <div className="max-h-75 min-h-9 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
               {/* at sm+ no row shrinks below its content, so a deep group scrolls sideways; the scroll padding keeps a focus ring off the fade */}
               <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6 scroll-px-7" onFocus={revealFocusVisible}>
                 <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="sm:min-w-min" />

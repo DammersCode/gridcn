@@ -84,6 +84,7 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   if (!target) return;
   event.preventDefault();
   target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
 }
 
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
@@ -219,7 +220,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         finalFocus={() => !isPressOutsideGrid(pressed.current, triggerRef.current)}
         align={align}
         dir={dir}
-        className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"
+        className="flex max-h-(--available-height) w-auto flex-col gap-0 overflow-y-auto p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key === "Escape" && !isComposingKey(event)) escape();
           wrapTab(event);
@@ -253,20 +254,22 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
           )}
         </div>
         {Calendar ? (
-          <Calendar
-            localeTag={options?.locale ?? "en-US"}
-            labels={gridLabels}
-            mode="single"
-            selected={selected}
-            disabled={disabled}
-            {...(selected ? { defaultMonth: selected } : {})}
-            onSelect={(date) => {
-              if (!date || pending) return;
-              setDraft((draft) => withPickedDay(draft, date));
-              setInvalid(false);
-              inputRef.current?.focus({ preventScroll: true });
-            }}
-          />
+          <div className="min-h-24 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+            <Calendar
+              localeTag={options?.locale ?? "en-US"}
+              labels={gridLabels}
+              mode="single"
+              selected={selected}
+              disabled={disabled}
+              {...(selected ? { defaultMonth: selected } : {})}
+              onSelect={(date) => {
+                if (!date || pending) return;
+                setDraft((draft) => withPickedDay(draft, date));
+                setInvalid(false);
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          </div>
         ) : (
           Calendar === null && <div aria-busy="true" className="h-72 w-64" />
         )}
