@@ -7,7 +7,7 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 2.5.2 - 2026-12-26
 
 - Fixed popups that ran past the edge of a low window, so their last rows and buttons were out of reach: the filter menu, its value list, the header filter, the sort list, the comments popover, and the date, date-time, lookup, and multi-select editors. The popup ends at the window edge and its list, thread, or calendar scrolls with an edge fade. In the filter, sort, date, lookup, and multi-select popups the input and the buttons around the list stay in view.
 - Fixed the keyboard in the scrolled part of a popup: the active option of the `lookup` editor, a sort row moved with the arrow keys, and the calendar day that Shift+Tab reaches scroll into view.
