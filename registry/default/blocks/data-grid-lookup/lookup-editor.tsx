@@ -129,7 +129,9 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       event.preventDefault();
       if (list.length === 0) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((index) => (Math.min(index, list.length - 1) + step + list.length) % list.length);
+      const next = (Math.min(active, list.length - 1) + step + list.length) % list.length;
+      setActive(next);
+      document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (event.key === "Enter") {
@@ -167,7 +169,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate" />}>
         {current?.label ?? ""}
       </PopoverTrigger>
-      <PopoverContent aria-label={columnLabelText(column)} data-grid-cell-editor="" align={align} dir={dir} className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
+      <PopoverContent aria-label={columnLabelText(column)} data-grid-cell-editor="" align={align} dir={dir} className="flex max-h-(--available-height) w-64 flex-col gap-0 overflow-y-auto p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
         <div className="p-1.5">
           <Input
             ref={inputRef}
@@ -187,7 +189,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
             className="h-8 w-full border-none bg-transparent px-2 shadow-none outline-none focus-visible:ring-0"
           />
         </div>
-        <ul id={listId} role="listbox" aria-label={columnLabelText(column)} className={cn("max-h-60 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", list.length === 0 && "hidden")}>
+        <ul id={listId} role="listbox" aria-label={columnLabelText(column)} className={cn("max-h-60 min-h-9 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", list.length === 0 && "hidden")}>
           {list.map((option, index) => (
             <li
               key={option.value}

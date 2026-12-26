@@ -20,6 +20,8 @@ describe("SetFilterList", () => {
   it("keeps one row between the active option and the faded list edge", () => {
     render(<SetFilterList options={options} checked={new Set()} onToggle={() => {}} onEnter={() => {}} idPrefix="t" ariaLabel="Values" />);
     const list = screen.getByRole("listbox");
+    // jsdom has no layout
+    Object.defineProperty(list, "clientHeight", { value: 224 });
     // 8 rows of 28px show; option 6 is the last one with a full row below it.
     for (let i = 0; i < 6; i++) fireEvent.keyDown(list, { key: "ArrowDown" });
     expect(list.scrollTop).toBe(0);

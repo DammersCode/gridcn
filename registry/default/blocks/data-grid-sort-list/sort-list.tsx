@@ -172,7 +172,9 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
     const pendingId = pendingFocusColumnIdRef.current;
     if (!pendingId) return;
     pendingFocusColumnIdRef.current = null;
-    gripRefs.current.get(pendingId)?.focus({ preventScroll: true });
+    const grip = gripRefs.current.get(pendingId);
+    grip?.focus({ preventScroll: true });
+    grip?.scrollIntoView({ block: "nearest" });
   }, [sorts]);
 
   useEffect(() => unlockRootScroll, [unlockRootScroll]);
@@ -245,8 +247,8 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
           </Button>
         }
       />
-      <PopoverContent align="start" className="flex w-full min-w-95 flex-col gap-3.5 p-4">
-        <div data-grid-sort-list="" className="flex flex-col gap-3.5">
+      <PopoverContent align="start" className="flex max-h-(--available-height) w-full min-w-95 flex-col gap-3.5 overflow-y-auto p-4">
+        <div data-grid-sort-list="" className="flex min-h-0 flex-col gap-3.5">
           <PopoverTitle className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</PopoverTitle>
           {sorts.length === 0 && <p className="text-sm text-muted-foreground">{labels.sort.noSortsApplied}</p>}
           <div aria-live="polite" role="status" className="sr-only">
@@ -276,7 +278,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
                 });
               }}
             >
-              <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+              <div role="list" className="flex max-h-75 min-h-9 flex-col gap-2 overflow-y-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
                 {keyedRows.map((row, index) => {
                   const sort = sorts.find((s) => s.columnId === row.columnId);
                   if (!sort) return null;

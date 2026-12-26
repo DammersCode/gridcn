@@ -53,6 +53,7 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   if (!target) return;
   event.preventDefault();
   target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
 }
 
 const MONTH_NAME_PREFIXES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -387,7 +388,7 @@ function DateEditor({
         dir={dir}
         alignOffset={() => -measure().start}
         sideOffset={() => measure().textBottomToCellBottom}
-        className="w-auto p-0 data-open:animate-none data-closed:animate-none"
+        className="flex max-h-(--available-height) w-auto flex-col overflow-y-auto p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
           if (e.key === "Escape" && !isComposingKey(e)) escape();
           wrapTab(e);
@@ -413,23 +414,25 @@ function DateEditor({
           )}
         </div>
         {calendarOpen && (
-          <LazyCalendar
-            localeTag={options?.locale ?? gridLocale}
-            labels={labels.grid}
-            mode="single"
-            selected={selectedDay}
-            {...(selectedDay ? { defaultMonth: selectedDay } : {})}
-            disabled={outsideRange(options)}
-            onSelect={(date) => {
-              if (!date) return;
-              const day = localDateToIsoDatePart(date);
-              // a min or max that is no plain date disables no day, so the check of typed text decides here too
-              if (toIsoDatePart(day, options) === null) return;
-              // a rejected pick stays stashed in the grid, so a later Enter sends the shown text instead
-              touched.current = true;
-              commitValue(day, { dx: 0, dy: 0 });
-            }}
-          />
+          <div className="min-h-24 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+            <LazyCalendar
+              localeTag={options?.locale ?? gridLocale}
+              labels={labels.grid}
+              mode="single"
+              selected={selectedDay}
+              {...(selectedDay ? { defaultMonth: selectedDay } : {})}
+              disabled={outsideRange(options)}
+              onSelect={(date) => {
+                if (!date) return;
+                const day = localDateToIsoDatePart(date);
+                // a min or max that is no plain date disables no day, so the check of typed text decides here too
+                if (toIsoDatePart(day, options) === null) return;
+                // a rejected pick stays stashed in the grid, so a later Enter sends the shown text instead
+                touched.current = true;
+                commitValue(day, { dx: 0, dy: 0 });
+              }}
+            />
+          </div>
         )}
       </PopoverContent>
     </Popover>

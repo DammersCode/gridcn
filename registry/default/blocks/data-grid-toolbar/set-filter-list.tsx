@@ -68,7 +68,7 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
   const reveal = (list: HTMLElement, index: number) => {
     const top = index * SET_FILTER_ROW_HEIGHT;
     if (top - SET_FILTER_ROW_HEIGHT < list.scrollTop) list.scrollTop = Math.max(0, top - SET_FILTER_ROW_HEIGHT);
-    else if (top + 2 * SET_FILTER_ROW_HEIGHT > list.scrollTop + VIEWPORT_HEIGHT) list.scrollTop = top + 2 * SET_FILTER_ROW_HEIGHT - VIEWPORT_HEIGHT;
+    else if (top + 2 * SET_FILTER_ROW_HEIGHT > list.scrollTop + list.clientHeight) list.scrollTop = top + 2 * SET_FILTER_ROW_HEIGHT - list.clientHeight;
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -130,7 +130,8 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
   });
 
   return (
-    <div className={cn("rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring/50", className)}>
+    // Shrinks in a low popup; min-h-22 is the three rows reveal() needs.
+    <div className={cn("flex min-h-22 flex-col rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring/50", className)}>
       <div
         ref={listRef}
         role="listbox"

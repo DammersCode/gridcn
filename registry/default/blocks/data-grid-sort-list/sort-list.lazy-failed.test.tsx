@@ -8,6 +8,9 @@ vi.mock("./sortable", () => {
   throw new Error("chunk offline");
 });
 
+// jsdom has no scrollIntoView
+Element.prototype.scrollIntoView = () => {};
+
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
   vi.useRealTimers();

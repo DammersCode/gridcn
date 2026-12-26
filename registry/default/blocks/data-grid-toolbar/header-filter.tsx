@@ -270,7 +270,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         align="start"
         initialFocus={searchRef}
         aria-label={labels.headerFilterAriaLabel(columnLabel, false)}
-        className="w-64"
+        className="flex max-h-(--available-height) w-64 flex-col overflow-y-auto"
         onContextMenu={(event) => event.stopPropagation()}
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
